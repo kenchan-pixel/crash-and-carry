@@ -226,6 +226,11 @@ function syncDynamicVisuals(dt, events) {
   for (const r of state.racers) {
     const rig = cartRigs.get(r.id);
     if (rig) rig.updateVisuals(r, dt);
+    // A rival squeezing between the camera and Kit would fill the screen, so step around them.
+    if (rig && !r.isPlayer) {
+      const blocksView = state.phase === 'racing' && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 3.9;
+      rig.group.visible = !blocksView;
+    }
   }
 
   for (const item of state.stock.items) {
