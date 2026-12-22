@@ -17,6 +17,7 @@ import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createStoreMenus } from './store-menus.js';
 import { createLapClock } from './lap-clock.js';
+import { createTouchControls, isTouchDevice } from './touch-controls.js';
 import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
@@ -34,6 +35,7 @@ const receiptRoot = document.getElementById('receipt-root');
 const titleRoot = document.getElementById('title-root');
 const pauseRoot = document.getElementById('pause-root');
 const settingsRoot = document.getElementById('settings-root');
+const touchRoot = document.getElementById('touch-root');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -126,7 +128,7 @@ let pendingUseItem = false;
 let pendingPushTap = false;
 let pendingHopTap = false;
 
-const hud = createRaceHud(hudRoot);
+const hud = createRaceHud(hudRoot, { touch: isTouchDevice });
 const lapClock = createLapClock();
 const ui = createStoreMenus({
   titleRoot,
@@ -141,6 +143,15 @@ const ui = createStoreMenus({
     onSettingsChange: (s) => applyRendererSettings(s),
   },
 });
+const touchControls = isTouchDevice
+  ? createTouchControls(touchRoot, {
+      keys,
+      onPush: () => { pendingPushTap = true; },
+      onHop: () => { pendingHopTap = true; },
+      onThrow: () => { pendingUseItem = true; },
+      onPause: () => pauseRace(),
+    })
+  : null;
 const audio = createStoreAudio(() => ui.getSettings());
 const receipt = createCheckoutReceipt(receiptRoot, {
   onContinue: () => continueFromReceipt(),
@@ -366,7 +377,7 @@ function handleRaceEvents(events) {
       audio.playBeep(6);
       hud.showToast(
         `BASKET FULL ${sim.state.player.basket.capacity}/${sim.state.player.basket.capacity}!`,
-        'PRESS E TO THROW TOP ITEM',
+        'THROW THE TOP ITEM TO MAKE ROOM',
         PALETTE.tomato
       );
     } else if (ev.type === 'item-used' && ev.isPlayer) {
@@ -451,7 +462,7 @@ function handleRaceEvents(events) {
 function buildHudPayload() {
   const snap = sim.getHudSnapshot();
   let firstTip = '';
-  if (raceSessionCount === 1 && sim.state.phase === 'racing') {
+  if (raceSessionCount === 1 && !isTouchDevice && sim.state.phase === 'racing') {
     if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
     else if (!firstTipsDone.drift) firstTip = 'HOLD SPACE + A/D TO DRIFT FOR BOOST';
     else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
@@ -572,7 +583,7 @@ function returnToTitle() {
 }
 
 function pauseRace() {
-  if (!sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
+  if (paused || !sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
   paused = true;
   keys.clear();
   pendingUseItem = false;
@@ -628,7 +639,7 @@ window.addEventListener('blur', () => {
 });
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (e.button === 0 && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
+  if (e.button === 0 && !isTouchDevice && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
     pendingUseItem = true;
   }
 });
@@ -712,6 +723,7 @@ if (replayReq) {
       }
       hud.update(buildHudPayload());
     }
+    touchControls?.update({ isRunning: isRaceRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
 
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(rawDt);

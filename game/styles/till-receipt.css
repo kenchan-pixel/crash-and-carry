@@ -38,14 +38,14 @@
 .upgrade-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
 .upgrade-btn:disabled { background: var(--paper); border-style: dashed; cursor: default; }
 
-.receipt-roll > .receipt-footer { flex: 1 1 5rem; min-height: 5rem; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
-.receipt-footer svg { flex: 1; min-height: 0; width: 100%; max-height: 9rem; fill: var(--ink); }
+.receipt-roll > .receipt-footer { flex: 1 1 0; min-height: 2rem; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.receipt-footer svg { flex: 1; min-height: 0; width: 100%; max-height: 14rem; fill: var(--ink); }
 .receipt-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.2rem; padding: 0.6rem 1.6rem 1.2rem; }
 .receipt-actions .print-btn { padding: 1.1rem 0.4rem; font-size: 1.9rem; letter-spacing: 0; white-space: nowrap; }
 .receipt-hurry { padding: 0 0 0.6rem; text-align: center; color: var(--teal); font-size: 1.4rem; }
 
 /* Final place, stuck over the left edge of the roll. */
-.receipt-rank { position: absolute; top: 9rem; right: calc(100% - 1.4rem); width: 24rem; height: 24rem; transform: rotate(-9deg); animation: stick-on 0.22s steps(3, end); }
+.receipt-rank { position: absolute; top: 1rem; right: calc(100% - 0.4rem); width: 23rem; height: 23rem; transform: rotate(-9deg); animation: stick-on 0.22s steps(3, end); }
 .receipt-rank .burst-star { fill: var(--mustard); }
 .receipt-rank.is-first .burst-star { fill: var(--gold); }
 .receipt-rank b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 400; font-size: 10.4rem; line-height: 1; }
