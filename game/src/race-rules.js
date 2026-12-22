@@ -95,6 +95,11 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     melonHitsLanded: 0,
     itemsPickedCount: 0,
     itemsUsedCount: 0,
+    itemUseByGood: {},
+    unstickCount: 0,
+    touchingWall: false,
+    expressStage: 0,
+    expressAbandoned: false,
   };
 }
 
@@ -133,7 +138,7 @@ export function createRaceSimulation(circuit, options = {}) {
     )
   );
   const player = racers.find((r) => r.isPlayer);
-  const stock = createShelfStock(circuit);
+  const stock = createShelfStock(circuit, seed);
   const itemWorld = createItemWorld();
   const droppedGoods = [];
   const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
@@ -168,6 +173,7 @@ export function createRaceSimulation(circuit, options = {}) {
       heading: fl.heading,
     })),
     shutterCooldowns: new Map(),
+    fastForwardTicks: 0,
     eventsQueue: [],
   };
 
@@ -208,11 +214,40 @@ export function createRaceSimulation(circuit, options = {}) {
     });
   }
 
+  // Once the player has crossed, the rest of the field is settled by running the very same
+  // simulation forward (player parked, finished carts untouchable) until everyone is through
+  // or the checkout gate closes. Deterministic, uses the shared seeded rng, conserves goods.
+  const PARKED_INPUT = Object.freeze({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false });
+  function fastForwardToCheckout(dt) {
+    const maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt);
+    let guard = 0;
+    while (!state.gateClosed && state.racers.some((r) => !r.finished) && guard < maxTicks) {
+      state.eventsQueue = [];
+      state.tick += 1;
+      state.fastForwardTicks += 1;
+      simulateRacingTick(PARKED_INPUT, dt);
+      guard += 1;
+    }
+  }
+
   function step(playerInput, dt = SIM.fixedDt) {
     state.eventsQueue = [];
     state.tick += 1;
 
     if (state.phase === 'title' || state.phase === 'finished') {
+      return state.eventsQueue;
+    }
+
+    if (state.phase === 'racing') {
+      simulateRacingTick(playerInput, dt);
+      if (state.player.finished) {
+        const visibleEvents = state.eventsQueue;
+        fastForwardToCheckout(dt);
+        state.eventsQueue = visibleEvents;
+        updateRankings();
+        state.phase = 'finished';
+        state.eventsQueue.push({ type: 'race-complete' });
+      }
       return state.eventsQueue;
     }
 
@@ -233,7 +268,10 @@ export function createRaceSimulation(circuit, options = {}) {
       }
       return state.eventsQueue;
     }
+    return state.eventsQueue;
+  }
 
+  function simulateRacingTick(playerInput, dt) {
     state.raceElapsedSec += dt;
 
     // 1. Step each racer's push-start rhythm, controls & physics; defer finish resolution for exact sub-tick order
@@ -272,6 +310,9 @@ export function createRaceSimulation(circuit, options = {}) {
       if (input.useItem && !racer.finished && !isPushingNow) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld);
         if (useEv) state.eventsQueue.push(useEv);
+        if (useEv && useEv.type === 'item-used') {
+          racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
+        }
       }
 
       const prevS = racer.trackS;
@@ -284,6 +325,9 @@ export function createRaceSimulation(circuit, options = {}) {
           isPlayer: racer.isPlayer,
           tier: phys.releasedTier,
         });
+      }
+      if (phys.wallHit && !phys.hitBarrier && racer.speed > 6) {
+        state.eventsQueue.push({ type: 'wall-bump', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
       }
       if (phys.hitBarrier) {
         state.eventsQueue.push({
@@ -450,8 +494,9 @@ export function createRaceSimulation(circuit, options = {}) {
                 vx: -Math.sin(r.heading) * 2.5,
                 vz: -Math.cos(r.heading) * 2.5,
                 pickupDelay: 0.7,
-                rolling: false,
-                rollTimer: 0,
+                rollingHazardTimer: 0,
+                ownerId: r.id,
+                source: 'shutter',
               });
               state.eventsQueue.push({
                 type: 'shutter-scrape',
@@ -497,27 +542,6 @@ export function createRaceSimulation(circuit, options = {}) {
       }
     }
 
-    if (state.player.finished) {
-      // Settle any unfinished AI racers at projected finish time so full receipt standings show immediately
-      for (const r of state.racers) {
-        if (!r.finished) {
-          const remainingDist = Math.max(
-            2,
-            state.totalLaps * circuit.totalLength - Math.max(0, r.totalProgress)
-          );
-          const estTime = state.raceElapsedSec + remainingDist / Math.max(14, r.speed || 18);
-          const sinceFirst = Math.max(0, estTime - (state.firstFinishTime ?? state.raceElapsedSec));
-          r.finishTime = estTime;
-          r.finishMultiplier = computeCheckoutMultiplier(sinceFirst, false);
-          r.finalGoodsValue = getBasketValue(r.basket);
-          r.finalTotalDue = computeTotalDue(r.finalGoodsValue, r.finishMultiplier);
-        }
-      }
-      state.phase = 'finished';
-      state.eventsQueue.push({ type: 'race-complete' });
-    }
-
-    return state.eventsQueue;
   }
 
   function getHudSnapshot() {
