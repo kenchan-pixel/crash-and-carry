@@ -6,8 +6,8 @@ function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
 
-export function headLine({ circuitName, racerName }) {
-  return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${circuitName} · SHOPPER ${racerName}</span></div>`;
+export function headLine({ circuitName, racerName, mode }) {
+  return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${mode === 'last-basket' ? 'LAST BASKET · ' : ''}${circuitName} · SHOPPER ${racerName}</span></div>`;
 }
 
 // Same goods share a line: "3 MELON  $135". Whatever does not fit is summed up on the last line.
@@ -38,7 +38,8 @@ export function subtotalLine({ goodsValue }) {
   return row('GOODS', dollars(goodsValue), 'is-subtotal');
 }
 
-export function multiplierLine({ finishOrder, multiplier, standings }) {
+export function multiplierLine({ finishOrder, multiplier, standings, outAfterLap }) {
+  if (outAfterLap) return row(`OUT AFTER LAP ${outAfterLap}`, times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
   const player = standings.find((shopper) => shopper.isPlayer);
   const label = finishOrder === 1 ? 'FIRST ACROSS' : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;
@@ -53,10 +54,15 @@ export function shoppingListLine({ shoppingListLabel, shoppingListDone }) {
   return row(`LIST: ${shoppingListLabel}`, shoppingListDone ? '+1 STAMP' : 'MISSED', shoppingListDone ? 'is-list-done' : '');
 }
 
+// Sent home in LAST BASKET: their goods never reached the till.
+function tillCells({ outAfterLap, multiplier, totalDue }) {
+  return outAfterLap ? `<td>LAP ${outAfterLap}</td><td>OUT</td>` : `<td>${times(multiplier)}</td><td>${totalDue}</td>`;
+}
+
 export function standingsTable(standings, howMany) {
   const rows = standings.slice(0, howMany).map((shopper) => `
     <tr class="${shopper.isPlayer ? 'is-player' : ''}"><td>${ordinal(shopper.rank)}</td><td>${shopper.name}</td>
-    <td>${dollars(shopper.goodsValue)}</td><td>${times(shopper.multiplier)}</td><td>${shopper.totalDue}</td></tr>`);
+    <td>${dollars(shopper.goodsValue)}</td>${tillCells(shopper)}</tr>`);
   return `<table class="receipt-standings">${rows.join('')}</table>`;
 }
 

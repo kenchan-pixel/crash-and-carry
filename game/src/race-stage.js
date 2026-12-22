@@ -60,13 +60,18 @@ export function createRaceStage(scene, camera, effects) {
 
   function follow(state, dt, events, { scenery, reducedMotion }) {
 
-    for (const r of state.racers) {
+    // A shopper sent home in LAST BASKET is gone from state.racers; the player's own cart stays in view.
+    const onStage = state.racers.includes(state.player) ? state.racers : [...state.racers, state.player];
+    for (const rig of cartRigs.values()) rig.group.visible = false;
+    for (const r of onStage) {
       const rig = cartRigs.get(r.id);
-      if (rig) rig.updateVisuals(r, dt);
+      if (!rig) continue;
+      rig.group.visible = true;
+      rig.updateVisuals(r, dt);
     }
 
     for (const item of state.stock.items) {
-      const mesh = stockMeshes.get(item.uid);
+      const mesh = stockMeshes.get(item.spotUid ?? item.uid);
       if (mesh) {
         mesh.visible = !item.taken;
         if (mesh.visible) mesh.rotation.y += dt * 1.1;

@@ -1,4 +1,5 @@
 // Rubbing along a shelf or kerb: a low ring of cream puffs with a few paper stars pops out from the cart.
+// The same puff closes over a cart that is sent home in LAST BASKET.
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
@@ -20,7 +21,8 @@ export function createWallScrapePuffs() {
 
   // A long slide reports a bump every step, so each cart rests briefly between puffs
   function noteBumps(events, clock) {
-    for (const { type, racerId, x, z } of events) {
+    const sentHome = events.find((event) => event.type === 'baskets-counted')?.out ?? [];
+    for (const { type, racerId, x, z } of [...events, ...sentHome.map((cart) => ({ ...cart, type: 'wall-bump' }))]) {
       if (type !== 'wall-bump') continue;
       if (scrapes.some((scrape) => scrape.racerId === racerId && clock - scrape.bornAt < REST_SEC)) continue;
       if (scrapes.length === MAX_SCRAPES) scrapes.shift();

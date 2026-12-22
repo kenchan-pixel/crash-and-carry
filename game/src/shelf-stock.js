@@ -1,4 +1,4 @@
-// Non-restocking supermarket shelf stock, pickup resolution, watermelon pyramid hazard,
+// Supermarket shelf stock (never refilled in a normal race), pickup resolution, watermelon pyramid hazard,
 // and strict total-item conservation tracking.
 
 import { GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
@@ -40,6 +40,23 @@ export function createShelfStock(circuit, seed = 1977) {
     pyramidCollapsed: false,
     pyramidMelonsAdded: 0,
   };
+}
+
+// Puts a new good on a share of the empty shelf spots, the same kind as was there. Each one is a new good with
+// its own uid, because the old one is still in a cart, on the floor or used up. Returns how many were added.
+export function restockShelves(stock, share, rng) {
+  const empty = stock.items.filter((item) => item.taken);
+  const refill = Math.ceil(empty.length * share);
+  for (let i = 0; i < refill; i++) {
+    const [spot] = empty.splice(rng.int(0, empty.length - 1), 1);
+    spot.spotUid ??= spot.uid;
+    spot.timesRefilled = (spot.timesRefilled ?? 0) + 1;
+    spot.uid = `${spot.spotUid}-refill-${spot.timesRefilled}`;
+    spot.taken = false;
+    spot.takenBy = null;
+  }
+  stock.restockedCount = (stock.restockedCount ?? 0) + refill;
+  return refill;
 }
 
 export function resolveShelfPickups(stock, racers) {
@@ -159,7 +176,7 @@ export function verifyGoodsConservation(stock, racers, droppedGoods, usedItemsCo
     inBaskets += r.basket.items.length;
   }
   const onFloor = droppedGoods.length;
-  const expectedTotal = stock.initialCount + stock.pyramidMelonsAdded;
+  const expectedTotal = stock.initialCount + stock.pyramidMelonsAdded + (stock.restockedCount ?? 0);
   const actualTotal = onShelf + inBaskets + onFloor + usedItemsCount;
   return {
     balanced: actualTotal === expectedTotal,

@@ -2,6 +2,7 @@
 // the same simulation, physics, rivals and HUD as play, stopped on a chosen tick.
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
+//   ...&rules=last-basket    the same under another mode's house rules
 
 import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
@@ -144,6 +145,7 @@ export function parseReplayQuery(search = '') {
     mode,
     circuitId: params.get('circuit') || preset.circuitId,
     reverse: params.get('reverse') === '1',
+    rules: params.get('rules') || 'quick',
     seed: numberOr('seed', preset.seed),
     targetTicks: numberOr('ticks', preset.ticks),
   };

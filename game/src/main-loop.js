@@ -25,6 +25,7 @@ import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 import { parseReplayQuery, playReplay } from './shot-replays.js';
+import { createLastBasket } from './last-basket.js';
 
 // Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
 await Promise.all(
@@ -60,7 +61,7 @@ const chaseCamera = createChaseCamera(camera);
 let activeCircuitKey = '';
 let circuit = null;
 let scenery = null;
-let currentRaceMode = 'quick'; // 'quick' | 'cup'
+let currentRaceMode = 'quick'; // 'quick' | 'cup' | 'last-basket'
 let activeCircuitId = 'fresh-hall';
 let activeReverse = false;
 let activeManagerBoss = false;
@@ -182,13 +183,15 @@ function handleRaceEvents(events) {
   audio.stopMusic();
   audio.playFinishFanfare();
   const result = fileRaceResult(sim, ui, currentRaceMode === 'cup');
-  lapClock.crossLine(sim.state.player.finishTime);
+  if (!result.outAfterLap) lapClock.crossLine(sim.state.player.finishTime);
   hud.hide();
   receipt.show({ ...result, bestLap: lapClock.best() });
 }
 
 function showRace(dt, events) {
-  stage.follow(sim.state, dt, events, { scenery, reducedMotion: ui.getSettings().reducedMotion });
+  // While a knocked-out player waits for the result, the field races on out of sight.
+  const seen = sim.state.phase === 'settling' ? { ...sim.state, racers: [] } : sim.state;
+  stage.follow(seen, dt, events, { scenery, reducedMotion: ui.getSettings().reducedMotion });
 }
 
 function buildHudPayload() {
@@ -213,16 +216,25 @@ function buildHudPayload() {
   };
 }
 
+// A player who has been sent home keeps the last cards on screen until the receipt covers them.
+function refreshHud() {
+  if (sim.state.racers.includes(sim.state.player)) hud.update(buildHudPayload());
+}
+
 function getCameraMode(reducedMotion) {
   const { phase, player, raceElapsedSec } = sim.state;
   if (phase === 'title') return 'title';
-  if (phase === 'finished') return 'finish';
+  if (phase === 'finished' || phase === 'settling') return 'finish';
   const onFootAtStart = raceElapsedSec < 2.2 && player.push?.mode !== 'seated' && !reducedMotion;
   return phase === 'grid' || onFootAtStart ? 'grid' : 'race';
 }
 
+function houseRulesFor(mode) {
+  return mode === 'last-basket' ? createLastBasket() : null;
+}
+
 function startQuickRace(opts = {}) {
-  currentRaceMode = 'quick';
+  currentRaceMode = opts?.mode ?? 'quick';
   activeManagerBoss = false;
   const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
   const targetRev = Boolean(opts?.reverse);
@@ -265,6 +277,7 @@ function startFreshRace(seedOverride = null) {
     startInTitle: false,
     upgrades: prog.upgrades,
     managerBoss: activeManagerBoss,
+    houseRules: houseRulesFor(currentRaceMode),
   });
   stage.setTheField(sim);
   renderer.compile(scene, camera); // build every shader behind the menu, not on the first corner
@@ -371,7 +384,8 @@ const replayReq = parseReplayQuery(window.location.search);
 
 if (replayReq) {
   loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
-  sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
+  currentRaceMode = replayReq.rules;
+  sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false, houseRules: houseRulesFor(currentRaceMode) });
   stage.setTheField(sim);
   ui.hideMenus();
   hud.show();
@@ -393,7 +407,7 @@ if (replayReq) {
       showReplayTick([], SIM.fixedDt);
     }
   }
-  hud.update(buildHudPayload());
+  refreshHud();
   renderer.render(scene, camera);
 
   window.__CRASH_CARRY_DEBUG__ = () => ({
@@ -420,7 +434,7 @@ if (replayReq) {
     const settings = ui.getSettings();
     let frameEvents = [];
 
-    if (!paused && sim && (sim.state.phase === 'grid' || sim.state.phase === 'racing')) {
+    if (!paused && sim && ['grid', 'racing', 'settling'].includes(sim.state.phase)) {
       accumulator += rawDt;
       while (accumulator >= SIM.fixedDt) {
         const evs = sim.step(controls.read(ui.getSettings().autoPush), SIM.fixedDt);
@@ -430,7 +444,7 @@ if (replayReq) {
         }
         accumulator -= SIM.fixedDt;
       }
-      hud.update(buildHudPayload());
+      refreshHud();
     }
     touchControls?.update({ isRunning: isRaceRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
 

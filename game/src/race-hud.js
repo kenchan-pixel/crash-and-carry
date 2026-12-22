@@ -2,6 +2,7 @@
 
 import { createAisleMinimap } from './aisle-minimap.js';
 import { createDriftMeter } from './drift-meter.js';
+import { createLastBasketStrip } from './last-basket-strip.js';
 import { createLoadBar } from './load-bar.js';
 import { createNextItemCard } from './next-item-card.js';
 import { findParts, print } from './price-lettering.js';
@@ -16,6 +17,7 @@ export function createRaceHud(container, { touch = false } = {}) {
     <div class="position-corner">
       <div class="position-row" data-part="position"></div>
       <div class="running-order paper-card" data-part="standings"></div>
+      <div class="running-order paper-card" data-part="baskets" hidden></div>
     </div>
     <div class="map-corner">
       <div class="shopping-list paper-card" data-part="list"><small data-part="listHead"></small><span data-part="listGoal"></span></div>
@@ -31,6 +33,7 @@ export function createRaceHud(container, { touch = false } = {}) {
 
   const position = createRacePositionCard(parts.position);
   const standings = createStandingsStrip(parts.standings);
+  const lastBasket = createLastBasketStrip(parts.baskets);
   const minimap = createAisleMinimap(parts.map);
   const loadBar = createLoadBar(parts.load);
   const totalDue = createTotalDueSum(parts.till);
@@ -41,7 +44,10 @@ export function createRaceHud(container, { touch = false } = {}) {
 
   function update(race) {
     position.update(race);
-    standings.update(race.racers);
+    parts.standings.hidden = Boolean(race.lastBasket);
+    parts.baskets.hidden = !race.lastBasket;
+    if (race.lastBasket) lastBasket.update(race);
+    else standings.update(race.racers);
     minimap.update(race.circuit, race.racers);
     loadBar.update(race);
     totalDue.update(race);

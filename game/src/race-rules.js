@@ -46,6 +46,8 @@ const SHOPPING_LISTS = [
   },
 ];
 
+const SETTLING_TICKS_PER_STEP = 90;
+
 function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
   const gearMods = computeShopperGearMods(upgrades);
@@ -105,7 +107,9 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
 
 export function createRaceSimulation(circuit, options = {}) {
   const seed = options.seed ?? 1977;
-  const totalLaps = options.totalLaps ?? SIM.totalLaps;
+  // House rules turn a race into another mode (last-basket.js, time-trial.js). A normal race has none.
+  const houseRules = options.houseRules ?? null;
+  const totalLaps = options.totalLaps ?? houseRules?.totalLaps ?? SIM.totalLaps;
   const rng = createSeededRandom(seed);
 
   // Place Dash (1) (or Mr Stackleby #99 in Closing Bell Cup Finale) in P1.. Kit in P8
@@ -176,6 +180,9 @@ export function createRaceSimulation(circuit, options = {}) {
     fastForwardTicks: 0,
     eventsQueue: [],
   };
+  houseRules?.openRace?.(state);
+  // Everyone who started, also those a house rule has taken off the track.
+  const allRacers = () => houseRules?.allRacers?.(state) ?? state.racers;
 
   function updateRankings() {
     const sorted = [...state.racers].sort((a, b) => {
@@ -218,8 +225,7 @@ export function createRaceSimulation(circuit, options = {}) {
   // simulation forward (player parked, finished carts untouchable) until everyone is through
   // or the checkout gate closes. Deterministic, uses the shared seeded rng, conserves goods.
   const PARKED_INPUT = Object.freeze({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false });
-  function fastForwardToCheckout(dt) {
-    const maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt);
+  function fastForwardToCheckout(dt, maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt)) {
     let guard = 0;
     while (!state.gateClosed && state.racers.some((r) => !r.finished) && guard < maxTicks) {
       state.eventsQueue = [];
@@ -238,9 +244,20 @@ export function createRaceSimulation(circuit, options = {}) {
       return state.eventsQueue;
     }
 
+    // A player taken off the track early leaves whole laps to settle: a slice per step, so no frame hangs.
+    if (state.phase === 'settling') {
+      fastForwardToCheckout(dt, SETTLING_TICKS_PER_STEP);
+      const settled = state.gateClosed || state.racers.every((r) => r.finished);
+      state.eventsQueue = settled ? [{ type: 'race-complete' }] : [];
+      if (settled) state.phase = 'finished';
+      return state.eventsQueue;
+    }
+
     if (state.phase === 'racing') {
       simulateRacingTick(playerInput, dt);
-      if (state.player.finished) {
+      if (!state.racers.includes(state.player)) {
+        state.phase = 'settling';
+      } else if (state.player.finished) {
         const visibleEvents = state.eventsQueue;
         fastForwardToCheckout(dt);
         state.eventsQueue = visibleEvents;
@@ -522,6 +539,7 @@ export function createRaceSimulation(circuit, options = {}) {
     );
     state.eventsQueue.push(...dropEvs);
 
+    houseRules?.afterTick?.(state);
     updateRankings();
 
     // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
@@ -571,14 +589,12 @@ export function createRaceSimulation(circuit, options = {}) {
 
     let displayRank = p.liveRank;
     if (state.phase === 'finished') {
-      const sorted = sortFinalStandings(
-        state.racers.map((r) => ({
-          id: r.id,
-          totalDue: r.finalTotalDue,
-          finishTime: r.finishTime,
-          goodsValue: r.finalGoodsValue,
-        }))
-      );
+      const sorted = rankStandings((r) => ({
+        id: r.id,
+        totalDue: r.finalTotalDue,
+        finishTime: r.finishTime,
+        goodsValue: r.finalGoodsValue,
+      }));
       const idx = sorted.findIndex((r) => r.id === p.id);
       if (idx >= 0) displayRank = idx + 1;
     }
@@ -623,11 +639,16 @@ export function createRaceSimulation(circuit, options = {}) {
         label: state.shoppingList.label,
         done: state.shoppingList.check(p),
       },
+      ...houseRules?.hudFields?.(state),
     };
   }
 
+  function rankStandings(toRow) {
+    return houseRules?.standings?.(state, toRow) ?? sortFinalStandings(state.racers.map(toRow));
+  }
+
   function getReceiptData(progressBefore = { totalStamps: 0 }) {
-    const standingsRaw = state.racers.map((r) => ({
+    const sorted = rankStandings((r) => ({
       id: r.id,
       name: r.name,
       number: r.number,
@@ -638,7 +659,6 @@ export function createRaceSimulation(circuit, options = {}) {
       finishTime: r.finishTime,
       finishOrder: r.finishOrder,
     }));
-    const sorted = sortFinalStandings(standingsRaw);
     const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
     const shoppingListDone = state.shoppingList.check(state.player);
@@ -679,13 +699,14 @@ export function createRaceSimulation(circuit, options = {}) {
       nextUpgradeHint,
       shoppingListLabel: state.shoppingList.label,
       shoppingListDone,
+      ...houseRules?.receiptFields?.(state),
     };
   }
 
   function checkConservation() {
     return verifyGoodsConservation(
       state.stock,
-      state.racers,
+      allRacers(),
       state.droppedGoods,
       state.itemWorld.usedCount
     );

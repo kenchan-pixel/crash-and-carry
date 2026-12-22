@@ -1,6 +1,7 @@
 // Plays whole races in real Chrome with real key events, in real time, and reports what a player would meet:
 // frame rate, console errors, finishing place, and whether the next race starts from the receipt.
 //   node tests/play-in-chrome.mjs <gameDir> <outDir> [circuitButtonText ...]
+//   START="LAST BASKET"  starts with that title button instead; SHOTS=3,40,60  picks the seconds to photograph.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -115,8 +116,11 @@ function printHotFunctions({ nodes, samples, timeDeltas }) {
 let failed = false;
 for (const [index, department] of departments.entries()) {
   if (index > 0) { await send('Page.reload'); await sleep(4000); }
-  const picked = await clickButton(department);
-  await clickButton('START');
+  // The START button names the chosen department too, so look only at the department coupons.
+  const picked = await run(`(() => {
+    const coupon = [...document.querySelectorAll('[data-department]')].find((el) => el.textContent.toUpperCase().includes(${JSON.stringify(department)}));
+    coupon?.click(); return Boolean(coupon); })()`);
+  await clickButton(process.env.START ?? 'START');
   await sleep(600);
   await run(HANDS);
   const slug = department.toLowerCase().replace(/\W+/g, '-');
@@ -124,14 +128,14 @@ for (const [index, department] of departments.entries()) {
     await sleep(1000);
     if (process.env.PROFILE && second === 20) { await send('Profiler.enable'); await send('Profiler.start'); }
     if (process.env.PROFILE && second === 30) { printHotFunctions((await send('Profiler.stop')).result.profile); break; }
-    if (second === 3 || second === 25 || second === 60) await shoot(`${slug}-${second}s`);
+    if ((process.env.SHOTS ?? '3,25,60').split(',').includes(String(second))) await shoot(`${slug}-${second}s`);
     if (await run('Boolean(window.__HANDS__.done)')) break;
   }
   await sleep(3500);
   await shoot(`${slug}-receipt`);
   const report = await run(`(() => { const s = window.__CRASH_CARRY_SIM__().state; const h = window.__HANDS__;
     return { phase: s.phase, circuit: s.circuit.id, place: s.player.finishOrder, raceSec: +(s.player.finishTime ?? 0).toFixed(1),
-      due: s.player.finalTotalDue, fps: Math.round(h.frames / (h.playMs / 1000)), slowFrames: h.slow, worstMs: Math.round(h.worst), lateFps: Math.round(1000 / (h.lateMs / h.lateFrames)), canvas: document.getElementById('game-canvas').width }; })()`);
+      outAfterLap: s.player.outAfterLap, due: s.player.finalTotalDue, fps: Math.round(h.frames / (h.playMs / 1000)), slowFrames: h.slow, worstMs: Math.round(h.worst), lateFps: Math.round(1000 / (h.lateMs / h.lateFrames)), canvas: document.getElementById('game-canvas').width }; })()`);
   console.log(department, picked ? '' : '(button not found)', JSON.stringify(report));
   if (report.phase !== 'finished') failed = true;
 }
