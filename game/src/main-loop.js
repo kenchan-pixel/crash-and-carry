@@ -15,7 +15,8 @@ import { createEffectsManager } from './race-effects.js';
 import { createChaseCamera } from './chase-camera.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
-import { createTitleAndSettings } from './title-and-settings.js';
+import { createStoreMenus } from './store-menus.js';
+import { createLapClock } from './lap-clock.js';
 import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
@@ -126,7 +127,8 @@ let pendingPushTap = false;
 let pendingHopTap = false;
 
 const hud = createRaceHud(hudRoot);
-const ui = createTitleAndSettings({
+const lapClock = createLapClock();
+const ui = createStoreMenus({
   titleRoot,
   pauseRoot,
   settingsRoot,
@@ -141,11 +143,7 @@ const ui = createTitleAndSettings({
 });
 const audio = createStoreAudio(() => ui.getSettings());
 const receipt = createCheckoutReceipt(receiptRoot, {
-  onRaceAgain: () => {
-    if (currentRaceMode === 'cup') startCupRace(false);
-    else startFreshRace();
-  },
-  onNextCupRace: () => startCupRace(false),
+  onContinue: () => continueFromReceipt(),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
   onSelectUpgrade: (slotKey) => {
@@ -397,6 +395,7 @@ function handleRaceEvents(events) {
       hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
     } else if (ev.type === 'lap-advance' && ev.isPlayer) {
       audio.playLapChime(ev.isFinalLap);
+      lapClock.crossLine(sim.state.raceElapsedSec);
       audio.startMusic(ev.lap);
       const lap2Note =
         circuit.id === 'frozen-vault'
@@ -442,7 +441,9 @@ function handleRaceEvents(events) {
         };
       }
       ui.saveProgress(savePatch);
-      receipt.show({ ...rec, cupSummary, instant: false });
+      lapClock.crossLine(sim.state.player.finishTime);
+      hud.hide();
+      receipt.show({ ...rec, cupSummary, bestLap: lapClock.best() });
     }
   }
 }
@@ -517,6 +518,15 @@ function startCupRace(resetCup = false) {
   startFreshRace();
 }
 
+function continueFromReceipt() {
+  if (currentRaceMode === 'cup') startCupRace(false);
+  else startFreshRace();
+}
+
+function isRaceRunning() {
+  return !paused && !ui.isModalOpen() && (sim?.state.phase === 'grid' || sim?.state.phase === 'racing');
+}
+
 function startFreshRace(seedOverride = null) {
   raceSessionCount += 1;
   currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
@@ -533,9 +543,8 @@ function startFreshRace(seedOverride = null) {
     managerBoss: activeManagerBoss,
   });
   buildWorldForSim(sim);
-  ui.hideTitle();
-  ui.hidePause();
-  ui.hideSettings();
+  lapClock.reset();
+  ui.hideMenus();
   receipt.hide();
   hud.clearToast();
   hud.show();
@@ -547,8 +556,6 @@ function returnToTitle() {
   paused = false;
   audio.stopMusic();
   receipt.hide();
-  ui.hidePause();
-  ui.hideSettings();
   hud.hide();
   sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: true });
   buildWorldForSim(sim);
@@ -570,14 +577,14 @@ function resumeRace() {
   paused = false;
   keys.clear();
   pendingUseItem = false;
-  ui.hidePause();
+  ui.hideMenus();
   if (sim?.state.phase === 'racing') audio.startMusic(sim.state.player.lap);
 }
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.defaultPrevented) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+  if (isRaceRunning() && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
   if (!paused && !ui.isModalOpen()) {
@@ -596,8 +603,9 @@ window.addEventListener('keydown', (e) => {
   ) {
     pendingUseItem = true;
   }
-  if (e.code === 'KeyR' && !e.repeat && sim && sim.state.phase !== 'title' && !ui.isModalOpen()) {
-    startFreshRace(currentSeed);
+  if (e.code === 'KeyR' && !e.repeat) {
+    if (isRaceRunning()) startFreshRace(currentSeed);
+    else if (receipt.isVisible()) continueFromReceipt();
   }
   if (e.code === 'Escape' && !e.repeat && !ui.isModalOpen() && sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid')) {
     if (paused) resumeRace();
@@ -644,7 +652,7 @@ if (replayReq) {
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
   advanceSimulationToReplayTarget(sim, replayReq.mode, replayReq.targetTicks);
   buildWorldForSim(sim);
-  ui.hideTitle();
+  ui.hideMenus();
   hud.show();
   syncDynamicVisuals(SIM.fixedDt, []);
   hud.update(buildHudPayload());
@@ -659,6 +667,7 @@ if (replayReq) {
 
   if (camMode === 'finish') {
     const rec = sim.getReceiptData({ totalStamps: 5, spentStamps: 0, upgrades: { wheels: 0, basket: 0, sneakers: 0, gloves: 0 } });
+    hud.hide();
     receipt.show({ ...rec, instant: true });
   }
   renderer.render(scene, camera);

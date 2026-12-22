@@ -2,7 +2,7 @@
 
 import { PALETTE } from './tuning.js';
 
-const { ink, paper, paperLight, orange, mustard, tomato, teal, avocado, wood, gold, frostGlow } = PALETTE;
+const { ink, paper, paperLight, orange, mustard, tomato, teal, avocado, wood, gold, frostGlow, frostFloorA } = PALETTE;
 
 const DRAWINGS = {
   tv: `
@@ -36,10 +36,11 @@ const DRAWINGS = {
     <ellipse cx="50" cy="28" rx="12" ry="6.5" fill="${wood}"/>
     <path d="M22 60Q28 70 50 70Q72 70 78 60" fill="none" stroke="${tomato}" stroke-width="8"/>`,
   turkey: `
-    <path d="M70 34L86 18Q83 8 91 7Q96 10 94 15Q99 22 90 25L77 42Z" fill="${paper}"/>
-    <path d="M6 64Q6 30 44 27Q88 24 88 60Q88 86 50 88Q8 90 6 64Z" fill="${frostGlow}"/>
-    <path d="M34 56Q40 42 58 47Q70 52 60 66Q48 78 38 70Z" fill="${paper}" stroke-width="4"/>
-    <path d="M18 50L23 41M20 74L15 68M72 40L78 47M70 78L76 72" stroke="${paper}"/>`,
+    <ellipse cx="50" cy="83" rx="46" ry="10" fill="${mustard}"/>
+    <path d="M8 60Q6 30 40 27Q80 24 85 54Q88 82 48 83Q12 84 8 60Z" fill="${frostGlow}"/>
+    <path d="M72 38L82 26Q78 16 87 14Q93 16 92 21Q99 25 95 32Q90 35 87 32L80 46Z" fill="${paper}"/>
+    <path d="M34 64Q28 44 50 43Q64 43 72 35L82 44Q75 52 73 63Q67 78 51 77Q37 76 34 64Z" fill="${frostFloorA}"/>
+    <path d="M18 54Q20 42 32 38" fill="none" stroke="${paper}"/>`,
   flour: `
     <path d="M22 20L16 90Q50 98 84 90L78 20Z" fill="${paper}"/>
     <path d="M18 7H82L78 22H22Z" fill="${paperLight}"/>
