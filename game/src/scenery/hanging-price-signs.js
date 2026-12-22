@@ -61,14 +61,15 @@ function addBurst(mesh, frame, y, radius, card) {
   mesh.box(frame, [0, (y + radius + ROOF_HOOK) / 2, -0.05], [0.09, ROOF_HOOK - y - radius, 0.09], HEX.ink);
 }
 
-export function buildPriceBursts(circuit, isOpen) {
+export function buildPriceBursts(circuit, banners, isOpen) {
   const { spline, totalLength } = circuit;
-  const mesh = createFlyerMesh({ sunLift: 1.6 });
+  const mesh = createFlyerMesh({ sunLift: 3.2 });
   const count = Math.round(totalLength / BURST_SPACING);
   for (let i = 0; i < count; i++) {
     const s = ((i + 0.5) / count) * totalLength;
     const side = i % 2 === 0 ? -1 : 1;
-    if (!isOpen(s, side) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
+    const hidesBanner = banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength) - 8) < 16);
+    if (hidesBanner || !isOpen(s) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
     const lateral = side * (spline.sampleAtS(s).halfWidth + 0.4);
     addBurst(mesh, frameFacingShoppers(spline, s, lateral), BURST_HEIGHT, 1.95, (i * 3) % BURST_CARDS.length);
   }
@@ -96,7 +97,7 @@ function paintBanners(banners) {
 }
 
 export function buildDepartmentBanners(circuit, banners) {
-  const mesh = createFlyerMesh({ sunLift: 1.6 });
+  const mesh = createFlyerMesh({ sunLift: 3.2 });
   banners.forEach(([, sFrac], i) => {
     const frame = frameFacingShoppers(circuit.spline, sFrac * circuit.totalLength);
     const cell = cellOf(1024, 1536, 0, i * 256, 1024, 256);

@@ -1,7 +1,7 @@
 // The store's outer wall: one continuous 1970s supergraphic that follows the lap. Parallel stripes run
 // along it, sweep round big corners, drop, climb again, and frame a giant half sun on every panel.
 
-import { outerSideOf, traceAisleEdge } from './aisle-edges.js';
+import { insideBendNear, outerSideOf, traceAisleEdge } from './aisle-edges.js';
 import { createFlyerMaterial, createFlyerMesh } from './flyer-mesh.js';
 import { css, paintDisc, paintStripeBundle, paintTexture } from './sign-painter.js';
 
@@ -47,7 +47,10 @@ function paintSupergraphic(wall) {
 
 export function buildSupergraphicWalls(circuit, theme) {
   const side = outerSideOf(circuit.spline);
-  const points = traceAisleEdge(circuit, side, theme.wallOffset, WALL_POINTS).filter((point) => point.clear);
+  const points = traceAisleEdge(circuit, side, theme.wallOffset, WALL_POINTS).filter(
+    // Step back from the tip of tight bends, so no wall corner looms over the aisle.
+    (point) => point.clear && insideBendNear(circuit.spline, point.s, side, 15) < 1 / 45
+  );
   const lengths = points.map((a, i) => {
     const b = points[(i + 1) % points.length];
     return Math.hypot(b.x - a.x, b.z - a.z);
@@ -55,7 +58,7 @@ export function buildSupergraphicWalls(circuit, theme) {
   const total = lengths.reduce((sum, length) => sum + length, 0);
   const scale = Math.max(1, Math.round(total / PANEL_LENGTH)) / total;
 
-  const mesh = createFlyerMesh({ sunLift: 1.3 });
+  const mesh = createFlyerMesh({ sunLift: 2.2 });
   let run = 0;
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length];

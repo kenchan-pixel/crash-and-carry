@@ -4,25 +4,25 @@ import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { createFlyerMaterial, createFlyerMesh } from './flyer-mesh.js';
 
-const TRUSS_SPACING = 13;
-const TRUSS_BOTTOM = 12.3;
+const TRUSS_SPACING = 20;
+const TRUSS_BOTTOM = 12.4;
 const TRUSS_TOP = 14.1;
-const WEB_PITCH = 3.2;
+const WEB_PITCH = 4.6;
 const ROOF = 14.4;
 
 function addTruss(mesh, bounds, z) {
   const frame = { x: bounds.x, z, rightX: 1, rightZ: 0, outX: 0, outZ: 1 };
-  mesh.box(frame, [0, TRUSS_BOTTOM, 0], [bounds.width, 0.34, 0.6], HEX.wood);
-  mesh.box(frame, [0, TRUSS_TOP, 0], [bounds.width, 0.3, 0.6], HEX.wood);
+  mesh.box(frame, [0, TRUSS_BOTTOM, 0], [bounds.width, 0.5, 0.8], HEX.orangeMuted);
+  mesh.box(frame, [0, TRUSS_TOP, 0], [bounds.width, 0.4, 0.8], HEX.orangeMuted);
   const webs = Math.floor(bounds.width / WEB_PITCH);
   const left = bounds.x - bounds.width / 2;
   for (let i = 0; i < webs; i++) {
     const x = left + i * WEB_PITCH;
     const [from, to] = i % 2 === 0 ? [TRUSS_BOTTOM, TRUSS_TOP] : [TRUSS_TOP, TRUSS_BOTTOM];
-    const corners = [[x, from], [x + 0.28, from], [x + WEB_PITCH + 0.28, to], [x + WEB_PITCH, to]];
+    const corners = [[x, from], [x + 0.6, from], [x + WEB_PITCH + 0.6, to], [x + WEB_PITCH, to]];
     const seen = i % 2 === 0 ? corners : [corners[3], corners[2], corners[1], corners[0]];
-    mesh.quad(...seen.map(([px, py]) => [px, py, z + 0.05]), HEX.orangeMuted);
-    mesh.quad(...seen.reverse().map(([px, py]) => [px, py, z - 0.05]), HEX.orangeMuted);
+    mesh.quad(...seen.map(([px, py]) => [px, py, z + 0.05]), HEX.mustard);
+    mesh.quad(...seen.reverse().map(([px, py]) => [px, py, z - 0.05]), HEX.mustard);
   }
 }
 
@@ -42,9 +42,7 @@ export function buildRoof(bounds, theme) {
     addTruss(trusses, bounds, z);
     for (let col = 0; col < columns; col++) {
       const x = left + (col + 0.5) * 20;
-      down(x - 6.3, z + 3.2, x + 6.3, z + TRUSS_SPACING - 3.2, ROOF - 0.1, HEX.orangeMuted);
-      down(x - 6, z + 3.5, x - 0.2, z + TRUSS_SPACING - 3.5, ROOF - 0.2, theme.skylight);
-      down(x + 0.2, z + 3.5, x + 6, z + TRUSS_SPACING - 3.5, ROOF - 0.2, theme.skylight);
+      down(x - 7.5, z + 4, x + 7.5, z + TRUSS_SPACING - 4, ROOF - 0.1, theme.skylight);
     }
   }
   group.add(

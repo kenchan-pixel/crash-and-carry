@@ -31,12 +31,12 @@ function addBoard(mesh, frame, bendsRight) {
 
 export function buildBendChevrons(circuit, isOpen) {
   const { spline, totalLength } = circuit;
-  const mesh = createFlyerMesh({ sunLift: 1.5 });
+  const mesh = createFlyerMesh({ sunLift: 3 });
   const count = Math.round(totalLength / BOARD_SPACING);
   for (const side of [-1, 1]) {
     traceAisleEdge(circuit, side, 0.95, count, 6).forEach((point) => {
       const bend = bendAt(spline, point.s);
-      if (!point.clear || !isOpen(point.s, side) || bend * -side < SHARP_BEND) return;
+      if (!point.clear || !isOpen(point.s) || bend * -side < SHARP_BEND) return;
       addBoard(mesh, frameFacingAisle(spline, point.s, side, 0.95), bend > 0);
     });
   }

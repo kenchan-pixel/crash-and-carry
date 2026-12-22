@@ -11,6 +11,13 @@ const PENNANTS = 13;
 const LAMP_SPACING = 11;
 const LAMP_HEIGHT = 9.6;
 const ROOF_HOOK = 12.2;
+const ARCH_VIEW = 34;
+
+// The run-up to the checkout arch stays empty so the arch is always read whole.
+const hidesArch = (spline, s) => {
+  const ahead = spline.signedDeltaS(s, 0);
+  return ahead > -5 && ahead < ARCH_VIEW;
+};
 
 function addString(mesh, frame, halfSpan, inks) {
   const hang = (t) => STRING_HEIGHT - STRING_SAG * (1 - (2 * t - 1) ** 2);
@@ -28,12 +35,12 @@ function addString(mesh, frame, halfSpan, inks) {
 
 export function buildBunting(circuit, theme, isOpen) {
   const { spline, totalLength } = circuit;
-  const mesh = createFlyerMesh({ sunLift: 1.6 });
+  const mesh = createFlyerMesh({ sunLift: 2.4 });
   const count = Math.round(totalLength / STRING_SPACING);
   for (let i = 0; i < count; i++) {
     const s = (i / count) * totalLength;
-    const nearBanner = theme.banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength)) < 7);
-    if (nearBanner || !isOpen(s, 1) || !isOpen(s, -1)) continue;
+    const nearBanner = theme.banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength) - 10) < 17);
+    if (nearBanner || hidesArch(spline, s) || !isOpen(s)) continue;
     addString(mesh, frameFacingShoppers(spline, s), spline.sampleAtS(s).halfWidth + 1.4, theme.bunting);
   }
   return mesh.toMesh(createFlyerMaterial());
@@ -46,6 +53,7 @@ export function buildGlobeLamps(circuit, theme) {
   const count = Math.round(totalLength / LAMP_SPACING);
   for (let i = 0; i < count; i++) {
     const s = ((i + 0.5) / count) * totalLength;
+    if (hidesArch(spline, s)) continue;
     for (const side of [-1, 1]) {
       const frame = frameFacingShoppers(spline, s, side * 4.6);
       spots.push(frame);
@@ -55,7 +63,7 @@ export function buildGlobeLamps(circuit, theme) {
   }
   const globes = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.56, 1),
-    new THREE.MeshBasicMaterial({ color: theme.lampGlow ?? HEX.gold }),
+    new THREE.MeshBasicMaterial({ color: HEX.gold }),
     spots.length
   );
   const matrix = new THREE.Matrix4();

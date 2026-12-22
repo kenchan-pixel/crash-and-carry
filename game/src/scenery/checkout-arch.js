@@ -161,7 +161,7 @@ export function buildCheckoutArch(circuit) {
   const inside = halfWidth + 0.75;
   const outside = inside + LEG_W;
 
-  const arch = createFlyerMesh({ sunLift: 1.4 });
+  const arch = createFlyerMesh({ sunLift: 2.4 });
   const band = (t, r) => archOutline(inside + (outside - inside) * t, OPENING_H + (ARCH_H - OPENING_H) * t, r);
   const [edge, step1, step2, rim] = [band(0, 2.4), band(0.13, 2.7), band(0.26, 3), band(1, 4.6)];
   addArchBand(arch, frame, edge, step1, ARCH_DEPTH / 2, HEX.gold);

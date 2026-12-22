@@ -98,7 +98,7 @@ export function buildExpressLaneGate(lane) {
   const span = lane.halfWidth * 2 + 1.6;
   const frame = { x: 0, z: 0, rightX: 1, rightZ: 0, outX: 0, outZ: 1 };
 
-  const posts = createFlyerMesh({ sunLift: 1.4 });
+  const posts = createFlyerMesh({ sunLift: 2.4 });
   for (const x of [-span / 2, span / 2]) {
     posts.box(frame, [x, 3.4, 0], [0.8, 6.8, 0.8], HEX.avocado);
     posts.box(frame, [x, 0.5, 0], [1.1, 1, 1.1], HEX.gold);
@@ -113,7 +113,7 @@ export function buildExpressLaneGate(lane) {
 
   // The bar pivots on the left-hand post; the scenery update swings rotation.z between open and shut.
   const expressBarrierMesh = new THREE.Group();
-  expressBarrierMesh.position.set(-span / 2 + 0.2, 1.35, 0.5);
+  expressBarrierMesh.position.set(-span / 2 + 0.2, 1.35, -0.55);
   const length = span - 0.6;
   const bar = new THREE.Mesh(
     new THREE.BoxGeometry(length, 0.34, 0.2).translate(length / 2, 0, 0),

@@ -17,7 +17,8 @@ const PLINTH = 0.32;
 const BOARD_PITCH = 0.84;
 const HEADER = 0.62;
 const EXPRESS_GAP = 4.3;
-const SUN_LIFT = 1.5;
+const FRAME_SUN_LIFT = 1.6;
+const GOODS_SUN_LIFT = 3.2;
 
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
@@ -61,8 +62,8 @@ function buildEndPanel(frames, bay, u, fromY, toY) {
 function stockBay(goods, bay, topY, isFront) {
   const [ink, colourway, second, word, kinds] = bay.section;
   const out = 0.03;
-  const lip = (y0, y1, hex, cell, u0 = 0, u1 = 1) =>
-    goods.quad(bay.at(u0, -out, y0), bay.at(u1, -out, y0), bay.at(u1, -out, y1), bay.at(u0, -out, y1), hex, cell);
+  const lip = (y0, y1, hex, cell, u0 = 0, u1 = 1, lift = out) =>
+    goods.quad(bay.at(u0, -lift, y0), bay.at(u1, -lift, y0), bay.at(u1, -lift, y1), bay.at(u0, -lift, y1), hex, cell);
 
   for (let b = 0; b < bay.boards; b++) {
     const y = PLINTH + b * BOARD_PITCH;
@@ -88,7 +89,7 @@ function stockBay(goods, bay, topY, isFront) {
   // Section header: coloured fascia, with the word on every other bay.
   const headY = topY - HEADER + 0.05;
   lip(headY, topY + 0.03, ink);
-  if (bay.index % 2 === 0) lip(headY + 0.09, topY - 0.06, 0xffffff, headerOf(word), 0.06, 0.94);
+  if (bay.index % 2 === 0) lip(headY + 0.09, topY - 0.06, 0xffffff, headerOf(word), 0.06, 0.94, out * 3);
   // Uprights hide the joint between two straight bays on a bend.
   goods.quad(bay.at(-0.02, -out * 2, 0), bay.at(0.02, -out * 2, 0), bay.at(0.02, -out * 2, topY), bay.at(-0.02, -out * 2, topY), ink);
 }
@@ -98,7 +99,7 @@ function buildSide(circuit, side, sections, isOpen, addBay) {
   const count = Math.round(totalLength / BAY_LENGTH);
   const front = traceAisleEdge(circuit, side, FRONT_GAP, count, EXPRESS_GAP);
   const back = traceAisleEdge(circuit, side, FRONT_GAP + DEPTH, count, EXPRESS_GAP);
-  const stands = (i) => front[i].clear && back[i].clear && isOpen(front[i].s, side);
+  const stands = (i) => front[i].clear && back[i].clear && isOpen(front[i].s);
   const heightOf = (i) => {
     const j = ((i % count) + count) % count;
     return stands(j) && stands((j + 1) % count) ? boardsAt(spline, front[j].s, side) : 0;
@@ -127,7 +128,7 @@ export function buildAisleShelving(circuit, theme, isOpen) {
   for (const [side, sections] of [[-1, theme.shelves.left], [1, theme.shelves.right]]) {
     buildSide(circuit, side, sections, isOpen, (roadBay, hallBay, next, i) => {
       const key = Math.floor(i / BAYS_PER_CHUNK);
-      if (!chunks.has(key)) chunks.set(key, { frames: createFlyerMesh({ sunLift: SUN_LIFT }), goods: createFlyerMesh({ sunLift: SUN_LIFT }) });
+      if (!chunks.has(key)) chunks.set(key, { frames: createFlyerMesh({ sunLift: FRAME_SUN_LIFT }), goods: createFlyerMesh({ sunLift: GOODS_SUN_LIFT }) });
       const { frames, goods } = chunks.get(key);
       const topY = topOf(roadBay.boards);
       buildCarcass(frames, roadBay, topY, true);

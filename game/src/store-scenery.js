@@ -70,7 +70,7 @@ export function buildStoreScenery(scene, circuit) {
     buildSupergraphicWalls(circuit, theme),
     buildRoof(bounds, theme),
     buildDepartmentBanners(circuit, theme.banners),
-    buildPriceBursts(circuit, isOpen),
+    buildPriceBursts(circuit, theme.banners, isOpen),
     buildBunting(circuit, theme, isOpen),
     buildGlobeLamps(circuit, theme),
     archGroup
