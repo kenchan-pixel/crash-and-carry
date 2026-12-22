@@ -1,0 +1,146 @@
+// Gondola shelving down both sides of the lap: smooth runs that follow the bend, crammed with groceries,
+// colour-blocked by section, tall on the outside of bends and low on the inside so the road ahead shows.
+
+import * as THREE from 'three';
+import { HEX } from '../tuning.js';
+import { insideBendNear, traceAisleEdge } from './aisle-edges.js';
+import { createFlyerMaterial, createFlyerMesh } from './flyer-mesh.js';
+import { headerOf, labelOf, LABEL_COUNT, PAPER_STRIP, PRICE_STRIP, printGoodsSheet } from './goods-print-sheet.js';
+import { SHELF_GOODS } from './shelf-goods.js';
+
+const FRONT_GAP = 1.15;
+const DEPTH = 1.35;
+const BAY_LENGTH = 2.7;
+const BAYS_PER_SECTION = 4;
+const BAYS_PER_CHUNK = 12;
+const PLINTH = 0.32;
+const BOARD_PITCH = 0.84;
+const HEADER = 0.62;
+const EXPRESS_GAP = 4.3;
+const SUN_LIFT = 1.5;
+
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function boardsAt(spline, s, side) {
+  const bend = insideBendNear(spline, s, side);
+  if (bend > 1 / 42) return 2;
+  return bend > 1 / 75 ? 3 : 4;
+}
+
+// A bay between two edge points, read left to right by a shopper standing on `face`'s side.
+function createBay(near, far, boards, section, index) {
+  const at = (u, v, y) => {
+    const [x, z] = mix(mix(near[0], near[1], u), mix(far[0], far[1], u), v);
+    return [x, y, z];
+  };
+  const width = Math.hypot(near[1][0] - near[0][0], near[1][1] - near[0][1]);
+  const rightX = (near[1][0] - near[0][0]) / width;
+  const rightZ = (near[1][1] - near[0][1]) / width;
+  return { at, width, rightX, rightZ, outX: -rightZ, outZ: rightX, boards, section, index };
+}
+
+function buildCarcass(frames, bay, topY, isFront) {
+  const [ink] = bay.section;
+  const back = 0.42;
+  frames.quad(bay.at(0, 0, 0), bay.at(1, 0, 0), bay.at(1, 0, PLINTH), bay.at(0, 0, PLINTH), HEX.ink);
+  frames.quad(bay.at(0, back, PLINTH), bay.at(1, back, PLINTH), bay.at(1, back, topY), bay.at(0, back, topY), HEX.wood);
+  for (let b = 0; b < bay.boards; b++) {
+    const y = PLINTH + b * BOARD_PITCH;
+    frames.quad(bay.at(0, 0, y), bay.at(1, 0, y), bay.at(1, back, y), bay.at(0, back, y), ink);
+  }
+  if (isFront) frames.quad(bay.at(0, 0, topY), bay.at(1, 0, topY), bay.at(1, 1, topY), bay.at(0, 1, topY), ink);
+}
+
+function buildEndPanel(frames, bay, u, fromY, toY) {
+  const [ink] = bay.section;
+  const corners = [bay.at(u, 0, fromY), bay.at(u, 1, fromY), bay.at(u, 1, toY), bay.at(u, 0, toY)];
+  if (u === 1) frames.quad(...corners, ink);
+  else frames.quad(corners[1], corners[0], corners[3], corners[2], ink);
+}
+
+function stockBay(goods, bay, topY, isFront) {
+  const [ink, colourway, second, word, kinds] = bay.section;
+  const out = 0.03;
+  const lip = (y0, y1, hex, cell, u0 = 0, u1 = 1) =>
+    goods.quad(bay.at(u0, -out, y0), bay.at(u1, -out, y0), bay.at(u1, -out, y1), bay.at(u0, -out, y1), hex, cell);
+
+  for (let b = 0; b < bay.boards; b++) {
+    const y = PLINTH + b * BOARD_PITCH;
+    lip(y - 0.17, y + 0.05, 0xffffff, b % 2 === 0 ? PRICE_STRIP : PAPER_STRIP);
+    const kind = SHELF_GOODS[kinds[b]];
+    // Distant backs of gondolas get wide flat packs; only the aisle side carries modelled groceries.
+    const pitch = isFront ? kind.w : 0.9;
+    const count = Math.max(1, Math.floor((bay.width - 0.06) / pitch));
+    const [sideHex] = bay.section;
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const blockColour = (Math.floor(bay.index / 2) + b) % 2 === 0 ? colourway : second;
+      const label = labelOf(blockColour, (bay.index >> 1) * 3 + b * 5 + (bay.section[3].length % LABEL_COUNT));
+      if (isFront) {
+        const [x, , z] = bay.at(u, 0.2, 0);
+        kind.place(goods, { x, z, rightX: bay.rightX, rightZ: bay.rightZ, outX: bay.outX, outZ: bay.outZ }, 0, y, label, sideHex);
+      } else {
+        const half = 0.42 / count;
+        goods.quad(bay.at(u - half, 0.12, y), bay.at(u + half, 0.12, y), bay.at(u + half, 0.12, y + 0.62), bay.at(u - half, 0.12, y + 0.62), 0xffffff, label);
+      }
+    }
+  }
+  // Section header: coloured fascia, with the word on every other bay.
+  const headY = topY - HEADER + 0.05;
+  lip(headY, topY + 0.03, ink);
+  if (bay.index % 2 === 0) lip(headY + 0.09, topY - 0.06, 0xffffff, headerOf(word), 0.06, 0.94);
+  // Uprights hide the joint between two straight bays on a bend.
+  goods.quad(bay.at(-0.02, -out * 2, 0), bay.at(0.02, -out * 2, 0), bay.at(0.02, -out * 2, topY), bay.at(-0.02, -out * 2, topY), ink);
+}
+
+function buildSide(circuit, side, sections, isOpen, addBay) {
+  const { spline, totalLength } = circuit;
+  const count = Math.round(totalLength / BAY_LENGTH);
+  const front = traceAisleEdge(circuit, side, FRONT_GAP, count, EXPRESS_GAP);
+  const back = traceAisleEdge(circuit, side, FRONT_GAP + DEPTH, count, EXPRESS_GAP);
+  const stands = (i) => front[i].clear && back[i].clear && isOpen(front[i].s, side);
+  const heightOf = (i) => {
+    const j = ((i % count) + count) % count;
+    return stands(j) && stands((j + 1) % count) ? boardsAt(spline, front[j].s, side) : 0;
+  };
+  for (let i = 0; i < count; i++) {
+    const boards = heightOf(i);
+    if (!boards) continue;
+    const j = (i + 1) % count;
+    const section = sections[Math.floor(i / BAYS_PER_SECTION) % sections.length];
+    const p = (edge, k) => [edge[k].x, edge[k].z];
+    // A shopper facing the right-hand shelf sees the lap run right to left, the left-hand shelf left to right.
+    const [l, r] = side > 0 ? [j, i] : [i, j];
+    const roadBay = createBay([p(front, l), p(front, r)], [p(back, l), p(back, r)], boards, section, i);
+    const hallBay = createBay([p(back, r), p(back, l)], [p(front, r), p(front, l)], boards, section, i);
+    addBay(roadBay, hallBay, { before: heightOf(i - 1), after: heightOf(i + 1), startsAtLeft: side < 0 }, i);
+  }
+}
+
+export function buildAisleShelving(circuit, theme, isOpen) {
+  const group = new THREE.Group();
+  const frameMaterial = createFlyerMaterial();
+  const goodsMaterial = createFlyerMaterial(printGoodsSheet());
+  const topOf = (boards) => PLINTH + boards * BOARD_PITCH + HEADER;
+  const chunks = new Map();
+
+  for (const [side, sections] of [[-1, theme.shelves.left], [1, theme.shelves.right]]) {
+    buildSide(circuit, side, sections, isOpen, (roadBay, hallBay, next, i) => {
+      const key = Math.floor(i / BAYS_PER_CHUNK);
+      if (!chunks.has(key)) chunks.set(key, { frames: createFlyerMesh({ sunLift: SUN_LIFT }), goods: createFlyerMesh({ sunLift: SUN_LIFT }) });
+      const { frames, goods } = chunks.get(key);
+      const topY = topOf(roadBay.boards);
+      buildCarcass(frames, roadBay, topY, true);
+      buildCarcass(frames, hallBay, topY, false);
+      stockBay(goods, roadBay, topY, true);
+      stockBay(goods, hallBay, topY, false);
+      const [startU, endU] = next.startsAtLeft ? [0, 1] : [1, 0];
+      if (next.before < roadBay.boards) buildEndPanel(frames, roadBay, startU, next.before ? topOf(next.before) : 0, topY);
+      if (next.after < roadBay.boards) buildEndPanel(frames, roadBay, endU, next.after ? topOf(next.after) : 0, topY);
+    });
+  }
+  for (const { frames, goods } of chunks.values()) {
+    group.add(frames.toMesh(frameMaterial, { castShadow: true }), goods.toMesh(goodsMaterial));
+  }
+  return group;
+}
