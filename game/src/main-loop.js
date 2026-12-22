@@ -386,6 +386,8 @@ function returnToTitle() {
 function pauseRace() {
   if (!sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
   paused = true;
+  keys.clear();
+  pendingUseItem = false;
   audio.stopMusic();
   ui.showPause();
 }
@@ -393,41 +395,68 @@ function pauseRace() {
 function resumeRace() {
   if (!paused) return;
   paused = false;
+  keys.clear();
+  pendingUseItem = false;
   ui.hidePause();
   if (sim?.state.phase === 'racing') audio.startMusic(sim.state.player.lap);
 }
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
+  if (e.defaultPrevented) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
-  keys.add(e.code);
-  if ((e.code === 'KeyE' || e.code === 'KeyF') && !e.repeat) pendingUseItem = true;
+  if (!paused && !ui.isModalOpen()) {
+    keys.add(e.code);
+  }
+  if (
+    (e.code === 'KeyE' || e.code === 'KeyF') &&
+    !e.repeat &&
+    !paused &&
+    !ui.isModalOpen() &&
+    sim?.state.phase === 'racing'
+  ) {
+    pendingUseItem = true;
+  }
   if (e.code === 'KeyR' && !e.repeat && sim && sim.state.phase !== 'title' && !ui.isModalOpen()) {
     startFreshRace(currentSeed);
   }
-  if (e.code === 'Escape' && !e.repeat && sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid')) {
+  if (e.code === 'Escape' && !e.repeat && !ui.isModalOpen() && sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid')) {
     if (paused) resumeRace();
     else pauseRace();
   }
 });
 
 window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => {
+  keys.clear();
+  pendingUseItem = false;
+});
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (e.button === 0 && sim && sim.state.phase === 'racing' && !paused) {
+  if (e.button === 0 && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
     pendingUseItem = true;
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && sim && sim.state.phase === 'racing' && !paused) {
-    pauseRace();
+  if (document.hidden) {
+    keys.clear();
+    pendingUseItem = false;
+    if (sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid') && !paused) {
+      pauseRace();
+    }
   }
 });
 
 window.addEventListener('resize', () => applyRendererSettings(ui.getSettings()));
+
+window.__CRASH_CARRY_MEM__ = () => ({
+  geometries: renderer.info.memory.geometries,
+  textures: renderer.info.memory.textures,
+  restarts: raceSessionCount,
+});
 
 // Boot sequence: support deterministic ?replay=... mode or clean Title Screen
 applyRendererSettings(ui.getSettings());

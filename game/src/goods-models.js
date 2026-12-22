@@ -12,8 +12,10 @@ import {
 } from './ink-outline.js';
 
 const GOOD_GEO_CACHE = new Map();
+const HAZARD_GEO_CACHE = new Map();
 const MELON_TEX_CACHE = new Map();
 const PRICE_TAG_MAT_CACHE = new Map();
+let oilHazardMats = null;
 
 function buildTvGeometry() {
   const parts = [
@@ -245,26 +247,35 @@ export function createHazardMesh(kind) {
   }
 
   if (kind === 'oil') {
-    const puddleMat = createMatteMaterial(HEX.mustard, {
-      unlit: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-    const innerMat = createMatteMaterial(HEX.wood, {
-      unlit: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    const rimMat = createMatteMaterial(HEX.ink, {
-      unlit: true,
-      polygonOffset: true,
-      polygonOffsetFactor: 0,
-      polygonOffsetUnits: 0,
-    });
-    const ringGeo = new THREE.CircleGeometry(1.18, 14);
-    ringGeo.rotateX(-Math.PI * 0.5);
+    if (!oilHazardMats) {
+      oilHazardMats = {
+        puddleMat: createMatteMaterial(HEX.mustard, {
+          unlit: true,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+        innerMat: createMatteMaterial(HEX.wood, {
+          unlit: true,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+        rimMat: createMatteMaterial(HEX.ink, {
+          unlit: true,
+          polygonOffset: true,
+          polygonOffsetFactor: 0,
+          polygonOffsetUnits: 0,
+        }),
+      };
+    }
+    const { puddleMat, innerMat, rimMat } = oilHazardMats;
+    if (!HAZARD_GEO_CACHE.has('oil-ring')) {
+      const g = new THREE.CircleGeometry(1.18, 14);
+      g.rotateX(-Math.PI * 0.5);
+      HAZARD_GEO_CACHE.set('oil-ring', g);
+    }
+    const ringGeo = HAZARD_GEO_CACHE.get('oil-ring');
     const rim = new THREE.Mesh(ringGeo, rimMat);
     rim.position.y = 0.032;
     rim.scale.set(1.08, 1, 0.9);
@@ -290,17 +301,19 @@ export function createHazardMesh(kind) {
   }
 
   if (kind === 'tp') {
-    // Stretched wavy paper-white ribbon trail + tumbled mini roll at trailing end
-    const parts = [];
-    for (let i = 0; i < 6; i++) {
-      const z = -1.25 + i * 0.46;
-      const x = Math.sin(i * 1.2) * 0.22;
-      parts.push(
-        { geo: new THREE.BoxGeometry(0.46, 0.025, 0.48), colorHex: HEX.paper, pos: [x, 0.04, z], rot: [0, Math.cos(i) * 0.2, 0] },
-        { geo: new THREE.BoxGeometry(0.47, 0.03, 0.05), colorHex: HEX.teal, pos: [x, 0.045, z + 0.18], rot: [0, Math.cos(i) * 0.2, 0] }
-      );
+    if (!HAZARD_GEO_CACHE.has('tp-ribbon')) {
+      const parts = [];
+      for (let i = 0; i < 6; i++) {
+        const z = -1.25 + i * 0.46;
+        const x = Math.sin(i * 1.2) * 0.22;
+        parts.push(
+          { geo: new THREE.BoxGeometry(0.46, 0.025, 0.48), colorHex: HEX.paper, pos: [x, 0.04, z], rot: [0, Math.cos(i) * 0.2, 0] },
+          { geo: new THREE.BoxGeometry(0.47, 0.03, 0.05), colorHex: HEX.teal, pos: [x, 0.045, z + 0.18], rot: [0, Math.cos(i) * 0.2, 0] }
+        );
+      }
+      HAZARD_GEO_CACHE.set('tp-ribbon', mergeColoredParts(parts));
     }
-    const ribbon = new THREE.Mesh(mergeColoredParts(parts), getVertexColorMatteMaterial());
+    const ribbon = new THREE.Mesh(HAZARD_GEO_CACHE.get('tp-ribbon'), getVertexColorMatteMaterial());
     ribbon.userData.noOutline = true;
     const roll = createGoodMesh('tp', { scale: 0.78 });
     roll.position.set(0.15, 0.18, 1.38);
@@ -311,11 +324,16 @@ export function createHazardMesh(kind) {
 
   if (kind === 'tv') {
     const tv = createGoodMesh('tv', { scale: 1.05 });
-    const bracketGeo = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(0.1, 0.14, 0.26), colorHex: HEX.mustard, pos: [-0.26, 0.22, -0.28] },
-      { geo: new THREE.BoxGeometry(0.1, 0.14, 0.26), colorHex: HEX.mustard, pos: [0.26, 0.22, -0.28] },
-    ]);
-    const brackets = new THREE.Mesh(bracketGeo, getVertexColorMatteMaterial());
+    if (!HAZARD_GEO_CACHE.has('tv-brackets')) {
+      HAZARD_GEO_CACHE.set(
+        'tv-brackets',
+        mergeColoredParts([
+          { geo: new THREE.BoxGeometry(0.1, 0.14, 0.26), colorHex: HEX.mustard, pos: [-0.26, 0.22, -0.28] },
+          { geo: new THREE.BoxGeometry(0.1, 0.14, 0.26), colorHex: HEX.mustard, pos: [0.26, 0.22, -0.28] },
+        ])
+      );
+    }
+    const brackets = new THREE.Mesh(HAZARD_GEO_CACHE.get('tv-brackets'), getVertexColorMatteMaterial());
     addInkOutline(brackets, 0.024);
     group.add(tv, brackets);
     return group;

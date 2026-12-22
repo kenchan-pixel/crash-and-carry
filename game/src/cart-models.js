@@ -172,17 +172,47 @@ function getSpinStarMaterial() {
   return sharedSpinStarMat;
 }
 
+const chassisGeoCache = new Map();
+const shopperGeoCache = new Map();
+let sharedAxleGeo = null;
+let sharedPlateGeo = null;
+
+function getCachedChassisGeo(colorHex) {
+  if (!chassisGeoCache.has(colorHex)) {
+    chassisGeoCache.set(colorHex, buildCartChassisGeometry(colorHex));
+  }
+  return chassisGeoCache.get(colorHex);
+}
+
+function getCachedAxleGeo() {
+  if (!sharedAxleGeo) sharedAxleGeo = buildAxleGeometry();
+  return sharedAxleGeo;
+}
+
+function getCachedPlateGeo() {
+  if (!sharedPlateGeo) sharedPlateGeo = new THREE.PlaneGeometry(0.68, 0.46);
+  return sharedPlateGeo;
+}
+
+function getCachedShopperGeo(racerSpec) {
+  const key = `${racerSpec.id}_${racerSpec.hatStyle}_${racerSpec.hatHex}`;
+  if (!shopperGeoCache.has(key)) {
+    shopperGeoCache.set(key, buildShopperGeometry(racerSpec));
+  }
+  return shopperGeoCache.get(key);
+}
+
 export function createCartRig(racerSpec) {
   const group = new THREE.Group();
   group.name = `cart_${racerSpec.id}`;
   const bodyPivot = new THREE.Group();
   group.add(bodyPivot, createGroundShadow(CART.width + 0.35, CART.length + 0.35));
 
-  const chassisMesh = new THREE.Mesh(buildCartChassisGeometry(racerSpec.colorHex), getVertexColorMatteMaterial());
+  const chassisMesh = new THREE.Mesh(getCachedChassisGeo(racerSpec.colorHex), getVertexColorMatteMaterial());
   addInkOutline(chassisMesh, 0.028);
   bodyPivot.add(chassisMesh);
 
-  const axleGeo = buildAxleGeometry();
+  const axleGeo = getCachedAxleGeo();
   const frontAxle = new THREE.Mesh(axleGeo, getVertexColorMatteMaterial());
   frontAxle.position.set(0, 0.3, 0.86);
   addInkOutline(frontAxle, 0.028);
@@ -193,7 +223,7 @@ export function createCartRig(racerSpec) {
   const wheelMeshes = [frontAxle, rearAxle];
 
   const numberPlate = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.68, 0.46),
+    getCachedPlateGeo(),
     getNumberPlateMaterial(racerSpec.number, racerSpec.colorHex)
   );
   numberPlate.position.set(0, 0.72, -1.29);
@@ -203,7 +233,7 @@ export function createCartRig(racerSpec) {
 
   const shopperGroup = new THREE.Group();
   shopperGroup.position.set(0, 0.9, 0.56);
-  const shopperMesh = new THREE.Mesh(buildShopperGeometry(racerSpec), getVertexColorMatteMaterial());
+  const shopperMesh = new THREE.Mesh(getCachedShopperGeo(racerSpec), getVertexColorMatteMaterial());
   addInkOutline(shopperMesh, 0.028);
   shopperGroup.add(shopperMesh);
   bodyPivot.add(shopperGroup);

@@ -50,9 +50,12 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
   const memoryStore = Object.create(null);
 
   function safeRead(key) {
+    if (storageBlocked) {
+      return memoryStore[key] || null;
+    }
     try {
       const raw = window.localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
+      return raw ? JSON.parse(raw) : (memoryStore[key] || null);
     } catch {
       storageBlocked = true;
       return memoryStore[key] || null;
@@ -203,9 +206,9 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
         <div class="circular-card modal-card">
           <div class="modal-banner">CONTROLS &amp; SETTINGS</div>
           <div class="controls-grid">
-            <div>W / UP : PUSH / GAS</div><div>S / DOWN : BRAKE / REV</div>
-            <div>A / D / ARROWS : STEER</div><div>SHIFT : DRIFT BOOST</div>
-            <div>E / SPACE : THROW / USE</div><div>R : RESTART · ESC : PAUSE</div>
+            <div>W / UP : GAS</div><div>S / DOWN : BRAKE / REV</div>
+            <div>A / D / ARROWS : STEER</div><div>SPACE / SHIFT : DRIFT BOOST</div>
+            <div>E / F / CLICK : THROW ITEM</div><div>R : RESTART · ESC : PAUSE</div>
           </div>
           <div class="setting-row"><label for="opt-music">MUSIC VOLUME</label><input id="opt-music" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume}"><span class="setting-val" data-val="music">${pct(settings.musicVolume)}</span></div>
           <div class="setting-row"><label for="opt-sfx">SFX VOLUME</label><input id="opt-sfx" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume}"><span class="setting-val" data-val="sfx">${pct(settings.sfxVolume)}</span></div>
@@ -250,12 +253,12 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
 
   window.addEventListener('keydown', (e) => {
     if (settingsVisible) {
-      if (e.code === 'Escape') { e.preventDefault(); hideSettings(); }
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hideSettings(); }
       return;
     }
     if (pauseVisible) {
-      if (e.code === 'Escape') { e.preventDefault(); hidePause(); callbacks.onResume?.(); }
-      else if (e.code === 'KeyR') { e.preventDefault(); hidePause(); callbacks.onRestart?.(); }
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hidePause(); callbacks.onResume?.(); }
+      else if (e.code === 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); hidePause(); callbacks.onRestart?.(); }
       else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveFocus(pauseRoot, 1); }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveFocus(pauseRoot, -1); }
       return;
@@ -265,6 +268,7 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveFocus(titleRoot, -1); }
       else if ((e.code === 'Enter' || e.code === 'Space') && !titleRoot.contains(document.activeElement)) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         hideTitle();
         callbacks.onPlayRace?.();
       }

@@ -58,6 +58,7 @@ function createRacerState(spec, slot, gridIndex) {
     lateralOffset: slot.lateral,
     totalProgress: -(6.5 + Math.floor(gridIndex / 2) * 4.1),
     lap: 1,
+    sector: 0,
     passedHalfway: false,
     liveRank: gridIndex + 1,
     basket: createBasket(CART.loadCap),
@@ -201,7 +202,8 @@ export function createRaceSimulation(circuit, options = {}) {
 
     state.raceElapsedSec += dt;
 
-    // 1. Step each racer's controls & physics
+    // 1. Step each racer's controls & physics; defer final finish resolution to sort sub-tick crossings accurately
+    const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
       if (racer.fullAlertCooldown > 0) racer.fullAlertCooldown = Math.max(0, racer.fullAlertCooldown - dt);
@@ -238,16 +240,32 @@ export function createRaceSimulation(circuit, options = {}) {
         });
       }
 
-      // Halfway checkpoint and finish-line lap crossing
+      // Sequential 3-sector forward checkpoint validation (blocks reverse lap cheating!)
       const L = circuit.totalLength;
-      if (racer.trackS > L * 0.42 && racer.trackS < L * 0.68) {
-        racer.passedHalfway = true;
+      const ds = circuit.spline.signedDeltaS(prevS, racer.trackS);
+      if (ds > 0) {
+        if (racer.sector === 0 && racer.trackS >= L * 0.22 && racer.trackS < L * 0.45) {
+          racer.sector = 1;
+        } else if (racer.sector === 1 && racer.trackS >= L * 0.45 && racer.trackS < L * 0.72) {
+          racer.sector = 2;
+          racer.passedHalfway = true;
+        } else if (racer.sector === 2 && racer.trackS >= L * 0.72 && racer.trackS < L * 0.96) {
+          racer.sector = 3;
+        }
       }
-      if (racer.passedHalfway && prevS > L * 0.78 && racer.trackS < L * 0.22) {
+
+      const crossedStartForward =
+        ds > 0 && prevS > L * 0.78 && racer.trackS < L * 0.22;
+      const minValidProgress = racer.lap * L - 80;
+      if (crossedStartForward && racer.sector === 3 && racer.totalProgress >= minValidProgress) {
+        racer.sector = 0;
         racer.passedHalfway = false;
         if (!racer.finished) {
           if (racer.lap >= state.totalLaps) {
-            finishRacer(racer, state.raceElapsedSec);
+            const distToLine = L - prevS;
+            const frac = Math.max(0, Math.min(1, distToLine / Math.max(1e-4, ds)));
+            const exactFinishTime = Math.max(0, state.raceElapsedSec - dt + frac * dt);
+            tickFinishers.push({ racer, exactFinishTime, distToLine });
           } else {
             racer.lap += 1;
             state.eventsQueue.push({
@@ -259,6 +277,17 @@ export function createRaceSimulation(circuit, options = {}) {
             });
           }
         }
+      }
+    }
+
+    if (tickFinishers.length > 0) {
+      tickFinishers.sort((a, b) =>
+        a.exactFinishTime !== b.exactFinishTime
+          ? a.exactFinishTime - b.exactFinishTime
+          : a.distToLine - b.distToLine
+      );
+      for (const f of tickFinishers) {
+        finishRacer(f.racer, f.exactFinishTime);
       }
     }
 

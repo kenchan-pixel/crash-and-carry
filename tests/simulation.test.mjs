@@ -168,3 +168,104 @@ test('full 3-lap headless bot race completes cleanly in ~95-130s with zero stuck
   }
   assert.ok(winners.size >= 2, `Expected multiple winners across 6 seeds, got ${[...winners]}`);
 });
+
+test('regression B1: reversing to 67% and returning to start does NOT advance lap', () => {
+  const circuit = createFreshHallCircuit();
+  const sim = createRaceSimulation(circuit, { seed: 2026 });
+  // Advance past countdown into racing
+  for (let i = 0; i < 160; i++) {
+    sim.step({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
+  }
+  assert.equal(sim.state.phase, 'racing');
+  const p = sim.state.player;
+  const L = circuit.totalLength;
+  // Simulate reversing backward through 0 -> 0.85 -> 0.65 then driving forward to start
+  for (const sFrac of [0.95, 0.80, 0.66, 0.82, 0.96, 0.03]) {
+    const pt = circuit.spline.sampleAtS(sFrac * L);
+    p.x = pt.x;
+    p.z = pt.z;
+    p.heading = pt.heading;
+    p.speed = sFrac === 0.03 ? 12 : -6;
+    sim.step({ throttle: sFrac === 0.03 ? 1 : 0, brake: sFrac === 0.03 ? 0 : 1, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
+  }
+  assert.equal(p.lap, 1, 'Reverse lap shortcut must never increment lap');
+});
+
+test('regression B2: same-tick finish awards x5 to truly closer sub-tick crosser regardless of array order', () => {
+  const circuit = createFreshHallCircuit();
+  const sim = createRaceSimulation(circuit, { seed: 2026 });
+  sim.state.phase = 'racing';
+  sim.state.raceElapsedSec = 90.0;
+  const L = circuit.totalLength;
+
+  const dash = sim.state.racers.find((r) => r.id === 'dash');
+  const kit = sim.state.player;
+  assert.ok(sim.state.racers.indexOf(dash) < sim.state.racers.indexOf(kit));
+
+  // Place Kit closer to finish line (0.03m away) and Dash further (0.27m away), same speed 24 m/s
+  const ptKit = circuit.spline.sampleAtS(L - 0.03);
+  const ptDash = circuit.spline.sampleAtS(L - 0.27);
+  for (const [r, pt, lat] of [
+    [kit, ptKit, -2.5],
+    [dash, ptDash, 2.5],
+  ]) {
+    r.lap = 3;
+    r.sector = 3;
+    r.passedHalfway = true;
+    r.totalProgress = 3 * L - 1;
+    r.x = pt.x + pt.rightX * lat;
+    r.z = pt.z + pt.rightZ * lat;
+    r.trackS = pt.s;
+    r.heading = pt.heading;
+    r.speed = 24;
+    pushBasketItem(r.basket, { uid: `fin-${r.id}`, goodId: 'watermelon' });
+  }
+
+  sim.step({ throttle: 1, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
+  assert.equal(kit.finishOrder, 1, 'Kit crossed first sub-tick and must get finishOrder 1');
+  assert.equal(kit.finishMultiplier, 5, 'Kit must receive x5 multiplier');
+  assert.equal(dash.finishOrder, 2, 'Dash crossed second sub-tick and must get finishOrder 2');
+  assert.equal(dash.finishMultiplier, 3, 'Dash must receive x3 multiplier');
+});
+
+test('regression I4: Oil slick and TP trail TV shield-block events include isPlayer flag', () => {
+  const circuit = createFreshHallCircuit();
+  const sim = createRaceSimulation(circuit, { seed: 77 });
+  sim.state.phase = 'racing';
+  const p = sim.state.player;
+  const dash = sim.state.racers.find((r) => r.id === 'dash');
+
+  // Oil slick hitting shielded player
+  p.shieldActive = true;
+  sim.state.itemWorld.slicks.push({
+    uid: 'oil-test',
+    kind: 'oil',
+    ownerId: dash.id,
+    x: p.x,
+    z: p.z,
+    radius: 2.0,
+    ttl: 10,
+    graceTimer: 0,
+    hitIds: new Set(),
+  });
+  let evs = sim.step({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
+  const oilBlock = evs.find((e) => e.type === 'shield-block' && e.racerId === p.id);
+  assert.equal(oilBlock?.isPlayer, true);
+
+  // TP trail hitting shielded player
+  p.shieldActive = true;
+  const fx = Math.sin(dash.heading);
+  const fz = Math.cos(dash.heading);
+  p.x = dash.x - fx * 4.2;
+  p.z = dash.z - fz * 4.2;
+  sim.state.itemWorld.trails.push({
+    uid: 'tp-test',
+    kind: 'tp',
+    ownerId: dash.id,
+    ttl: 3.0,
+    hitIds: new Set(),
+  });
+  evs = sim.step({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
+  const tpBlock = evs.find((e) => e.type === 'shield-block' && e.racerId === p.id);
+  assert.equal(tpBlock?.isPlayer, true);
+});
