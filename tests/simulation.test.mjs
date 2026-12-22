@@ -433,3 +433,16 @@ test('2nd-edition goods: Frozen Turkey pierces 2 racers and Flour Sack slows riv
   assert.ok(flEvs.some((e) => e.type === 'flour-cloud' && e.racerId === 'c'));
   assert.ok(rival.slowTimer > 0 && rival.slowFactor < 1);
 });
+
+test('a shopper still in the aisles when the gate closes gets no stamps, list or crossing', () => {
+  const sim = createRaceSimulation(createFreshHallCircuit(), { seed: 2045 });
+  for (let i = 0; i < 60 * 240 && sim.state.phase !== 'finished'; i++) sim.step({}, SIM.fixedDt);
+  assert.equal(sim.state.phase, 'finished');
+  assert.equal(sim.state.player.timedOut, true);
+  const receipt = sim.getReceiptData({ totalStamps: 4 });
+  assert.equal(receipt.timedOut, true);
+  assert.equal(receipt.stampsEarned, 0);
+  assert.equal(receipt.totalStamps, 4);
+  assert.equal(receipt.shoppingListDone, false);
+  assert.ok(sim.state.racers.some((r) => !r.isPlayer && !r.timedOut), 'rivals did reach the checkout');
+});
