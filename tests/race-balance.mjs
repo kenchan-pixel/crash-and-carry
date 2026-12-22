@@ -3,11 +3,13 @@
 // automatic unstick resets, lap/finish times and rival item use per circuit direction.
 //
 // Usage: node tests/race-balance.mjs [seedCount=20] [firstSeed=1977] [--json]
+//        node tests/race-balance.mjs [seedCount=30] --upgrades   win rate stock vs fully upgraded, and part by part
 
 import { SIM } from '../game/src/tuning.js';
 import { createCircuit } from '../game/src/circuits/index.js';
 import { createRaceSimulation } from '../game/src/race-rules.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
+import { MAX_UPGRADE_LEVEL, UPGRADE_SPECS } from '../game/src/stamp-card.js';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const asJson = process.argv.includes('--json');
@@ -15,11 +17,11 @@ const SEED_COUNT = Number(args[0] ?? 20);
 const FIRST_SEED = Number(args[1] ?? 1977);
 const CIRCUITS = ['fresh-hall', 'frozen-vault', 'loading-bay', 'closing-bell'];
 
-export function runBalancedRace(circuitId, reverse, seed) {
+export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = 'finish' } = {}) {
   const circuit = createCircuit(circuitId, { reverse });
-  const sim = createRaceSimulation(circuit, { seed });
+  const sim = createRaceSimulation(circuit, { seed, upgrades });
   sim.startRace();
-  const provider = createScriptedInputProvider('finish');
+  const provider = createScriptedInputProvider(driver);
   const itemUse = {};
   const hits = { melonHits: 0, spins: 0 };
   let ticks = 0;
@@ -74,6 +76,39 @@ export function runBalancedRace(circuitId, reverse, seed) {
 
 function pct(n, d) {
   return d ? `${Math.round((n / d) * 100)}%` : '-';
+}
+
+// The same seeds on every track and in both directions, once per set of upgrades. The 'finish' driver
+// carries a middling load, the 'cover' driver fills the basket.
+function reportUpgrades() {
+  const slots = Object.keys(UPGRADE_SPECS);
+  const only = (wanted) => Object.fromEntries(slots.map((slot) => [slot, wanted.includes(slot) ? MAX_UPGRADE_LEVEL : 0]));
+  const sets = [['stock', only([])], ['full', only(slots)], ...slots.map((slot) => [`only ${slot}`, only([slot])])];
+  const rows = [];
+  for (const [name, upgrades] of sets) {
+    const row = { upgrades: name };
+    let wins = 0;
+    let races = 0;
+    let rankSum = 0;
+    for (const driver of ['finish', 'cover']) {
+      let driverWins = 0;
+      for (const id of CIRCUITS) {
+        for (const reverse of [false, true]) {
+          for (let i = 0; i < SEED_COUNT; i++) {
+            const race = runBalancedRace(id, reverse, FIRST_SEED + i, { upgrades, driver });
+            driverWins += race.playerRank === 1 ? 1 : 0;
+            rankSum += race.playerRank;
+          }
+        }
+      }
+      const driven = CIRCUITS.length * 2 * SEED_COUNT;
+      row[`${driver} driver`] = `${((driverWins / driven) * 100).toFixed(1)}%`;
+      wins += driverWins;
+      races += driven;
+    }
+    rows.push({ ...row, 'all wins': `${((wins / races) * 100).toFixed(1)}%`, 'average place': (rankSum / races).toFixed(2), races });
+  }
+  console.table(rows);
 }
 
 function main() {
@@ -133,5 +168,6 @@ function main() {
 }
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('race-balance.mjs')) {
-  main();
+  if (process.argv.includes('--upgrades')) reportUpgrades();
+  else main();
 }

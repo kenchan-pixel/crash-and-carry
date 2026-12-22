@@ -70,13 +70,12 @@ export function popItemsUpToLoad(basket, targetLoad) {
 }
 
 export function computeLoadPerformance(load) {
-  const clamped = Math.max(0, Math.min(CART.loadCap, load));
-  const topSpeed = CART.baseTopSpeed * (1 - clamped * CART.speedPenaltyPerLoad);
-  const zeroToTopSec = CART.emptyZeroToTopSec + clamped * CART.accelPenaltyPerLoadSec;
+  const topSpeed = CART.baseTopSpeed * (1 - load * CART.speedPenaltyPerLoad);
+  const zeroToTopSec = CART.emptyZeroToTopSec + load * CART.accelPenaltyPerLoadSec;
   const accelRate = topSpeed / zeroToTopSec;
-  const turnRate = CART.baseTurnRate * (1 - clamped * CART.turnPenaltyPerLoad);
+  const turnRate = CART.baseTurnRate * (1 - load * CART.turnPenaltyPerLoad);
   return {
-    load: clamped,
+    load,
     topSpeed,
     zeroToTopSec,
     accelRate,

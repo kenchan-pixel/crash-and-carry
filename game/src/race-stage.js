@@ -33,13 +33,7 @@ export function createRaceStage(scene, camera, effects) {
   function setTheField(activeSim) {
     clearDynamicWorld();
     for (const r of activeSim.state.racers) {
-      const rigUpgrades = {
-        wheels: r.cartMods?.wheelsLevel ?? 0,
-        basket: r.cartMods?.basketLevel ?? 0,
-        sneakers: r.gearMods?.sneakersLevel ?? 0,
-        gloves: r.gearMods?.glovesLevel ?? 0,
-      };
-      const rig = createCartRig(r.spec, rigUpgrades);
+      const rig = createCartRig(r.spec, r.upgrades);
       rig.updateVisuals(r, SIM.fixedDt);
       rig.group.traverse((o) => { if (o.isMesh && !o.userData.isInkOutline && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
       worldRoot.add(rig.group);

@@ -6,6 +6,7 @@ import { createSeededRandom } from '../game/src/seeded-random.js';
 import { computeCheckoutMultiplier, computeTotalDue } from '../game/src/time-multiplier.js';
 import { computeCartUpgradeMods } from '../game/src/cart-upgrades.js';
 import { computeShopperGearMods } from '../game/src/shopper-gear.js';
+import { rivalUpgradesFor } from '../game/src/stamp-card.js';
 
 const STRATEGIES = [
   { id: 'sprinter', targetLoad: 6, avgPricePerLoad: 12.2, express: true },
@@ -26,12 +27,7 @@ export function runBalanceSimulation({ races = 30000, seed = 1978, playerUpgrade
 
   const pCart = computeCartUpgradeMods(playerUpgrades);
   const pGear = computeShopperGearMods(playerUpgrades);
-  const aiUpgrades = {
-    wheels: Math.floor((playerUpgrades.wheels ?? 0) / 2),
-    basket: Math.floor((playerUpgrades.basket ?? 0) / 2),
-    sneakers: Math.floor((playerUpgrades.sneakers ?? 0) / 2),
-    gloves: Math.floor((playerUpgrades.gloves ?? 0) / 2),
-  };
+  const aiUpgrades = rivalUpgradesFor(playerUpgrades);
   const aiCart = computeCartUpgradeMods(aiUpgrades);
   const aiGear = computeShopperGearMods(aiUpgrades);
 
@@ -97,7 +93,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/')}`) {
     runBalanceSimulation({
       races: 30000,
       seed: 1979,
-      playerUpgrades: { wheels: 3, basket: 3, sneakers: 3, gloves: 3 },
+      playerUpgrades: { wheels: 3, basket: 3, handlebar: 3, bumper: 3, sneakers: 3, gloves: 3 },
     })
   );
   console.log(

@@ -1,35 +1,47 @@
-// Cart hardware upgrades (Wheels, Basket): zero top-speed buffs, balanced trade-offs.
+// Cart parts bought with loyalty stamps: wheels, basket, handlebar and bumper, three levels each.
+// Every part gives a little and costs a little, and none of them ever adds top speed.
+// Each list below reads by level: [no part, level 1, level 2, level 3].
 
-import { CART } from './tuning.js';
+import { CART, SPIN_AND_DROP } from './tuning.js';
+
+const WHEELS = { cornerGrip: [0, 0.01, 0.02, 0.03], extraSpinSec: [0, 0.05, 0.1, 0.15] };
+const BASKET = { extraLoad: [0, 1, 2, 3], straightLoss: [0, 0.0003, 0.0006, 0.001] };
+const HANDLEBAR = { extraReach: [0, 0.05, 0.1, 0.15], throwDelaySec: [0, 0.03, 0.06, 0.1] };
+const BUMPER = { softHits: [0, 1, 2, Infinity], straightLoss: [0, 0.0003, 0.0006, 0.001] };
+
+const percent = (share) => `${+(share * 100).toFixed(2)}%`;
 
 export const CART_UPGRADE_SPECS = Object.freeze({
   wheels: Object.freeze({
-    id: 'wheels',
-    label: 'WIDE WHEELS',
-    maxLevel: 3,
-    benefit: '+0.25% CORNER GRIP',
-    tradeoff: '+0.15S SPIN TIME',
+    label: 'WHEELS',
+    gives: (level) => `+${percent(WHEELS.cornerGrip[level])} CORNER GRIP`,
+    costs: (level) => `SPINS +${WHEELS.extraSpinSec[level]}S`,
   }),
   basket: Object.freeze({
-    id: 'basket',
-    label: 'TALL BASKET',
-    maxLevel: 3,
-    benefit: 'CAP 20 → 23 LOAD',
-    tradeoff: '-0.1% STRAIGHT',
+    label: 'BASKET',
+    gives: (level) => `HOLDS ${CART.loadCap + BASKET.extraLoad[level]} LOAD`,
+    costs: (level) => `-${percent(BASKET.straightLoss[level])} SPEED`,
+  }),
+  handlebar: Object.freeze({
+    label: 'HANDLEBAR',
+    gives: (level) => `+${percent(HANDLEBAR.extraReach[level])} REACH`,
+    costs: (level) => `THROWS +${HANDLEBAR.throwDelaySec[level]}S`,
+  }),
+  bumper: Object.freeze({
+    label: 'BUMPER',
+    gives: (level) => `${['', 'FIRST HIT', 'FIRST 2 HITS', 'ALL HITS'][level]}: DROP 1 LESS`,
+    costs: (level) => `-${percent(BUMPER.straightLoss[level])} SPEED`,
   }),
 });
 
-export function computeCartUpgradeMods(upgrades = {}) {
-  const wheelsLv = Math.max(0, Math.min(3, Math.floor(Number(upgrades.wheels) || 0)));
-  const basketLv = Math.max(0, Math.min(3, Math.floor(Number(upgrades.basket) || 0)));
-
+export function computeCartUpgradeMods({ wheels = 0, basket = 0, handlebar = 0, bumper = 0 } = {}) {
   return {
-    wheelsLevel: wheelsLv,
-    basketLevel: basketLv,
-    // Strictly never increases top straight speed (basket slightly trims straight by -0.1% at Lv 3)
-    straightSpeedMult: 1 - (basketLv / 3) * 0.001,
-    cornerTurnMult: 1 + (wheelsLv / 3) * 0.025,
-    extraSpinSec: (wheelsLv / 3) * 0.15,
-    basketCapacity: CART.loadCap + basketLv, // 20 -> 21 -> 22 -> 23
+    straightSpeedMult: 1 - BASKET.straightLoss[basket] - BUMPER.straightLoss[bumper],
+    cornerTurnMult: 1 + WHEELS.cornerGrip[wheels],
+    extraSpinSec: WHEELS.extraSpinSec[wheels],
+    basketCapacity: CART.loadCap + BASKET.extraLoad[basket],
+    pickupReach: SPIN_AND_DROP.pickupRadius * (1 + HANDLEBAR.extraReach[handlebar]),
+    throwDelaySec: HANDLEBAR.throwDelaySec[handlebar],
+    softHits: BUMPER.softHits[bumper],
   };
 }

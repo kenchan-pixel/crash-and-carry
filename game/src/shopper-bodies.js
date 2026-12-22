@@ -5,6 +5,7 @@ import { HEX } from './tuning.js';
 import { ball, block, painted, roundedBox, tube } from './toy-shapes.js';
 import { buildHat } from './shopper-hats.js';
 import { buildHead } from './shopper-faces.js';
+import { GLOVE_HEXES, KICKS_HEXES } from './spare-kicks-and-gloves.js';
 
 const WARDROBE = {
   kit: { shirtHex: HEX.orange, bandHexes: [HEX.paper, HEX.tomato], flaresHex: HEX.rivalNavy, skinHex: HEX.floorB, hairHex: HEX.orangeMuted, hair: 'shag', scarfHex: HEX.tomato },
@@ -17,9 +18,6 @@ const WARDROBE = {
   dash: { shirtHex: HEX.tomato, bandHexes: [HEX.paper], flaresHex: HEX.paper, skinHex: HEX.floorB, hairHex: HEX.ink, hair: 'crop', extra: 'goggles' },
   stackleby: { shirtHex: HEX.ink, bandHexes: [HEX.tomato], flaresHex: HEX.ink, skinHex: HEX.paperLight, hairHex: HEX.ink, hair: 'crop', extra: 'moustache' },
 };
-
-const GLOVE_HEXES = [HEX.wood, HEX.teal, HEX.tomato, HEX.gold];
-const TRAINER_HEXES = [HEX.paper, HEX.teal, HEX.mustard, HEX.tomato];
 
 function buildTorso({ shirtHex, bandHexes, scarfHex }, collarHex) {
   const bone = 'torso';
@@ -48,17 +46,18 @@ function buildTorso({ shirtHex, bandHexes, scarfHex }, collarHex) {
 
 function buildArm(bone, { shirtHex, bandHexes }, glovesLevel) {
   const gloveHex = GLOVE_HEXES[glovesLevel];
+  const mitt = 1 + glovesLevel * 0.14;
   return [
     painted(roundedBox(0.22, 0.5, 0.24, 0.1), shirtHex, [0, -0.2, 0], { bone }),
     painted(block(0.23, 0.08, 0.25), bandHexes[0], [0, -0.26, 0], { bone, ink: 0.2 }),
     painted(block(0.23, 0.1, 0.25), HEX.paper, [0, -0.45, 0], { bone }),
-    painted(ball(0.15, 7), gloveHex, [0, -0.58, 0.01], { bone }),
+    painted(ball(0.15 * mitt, 7), gloveHex, [0, -0.58, 0.01], { bone }),
     painted(ball(0.07, 5), gloveHex, [0, -0.52, 0.15], { bone, ink: 0.6 }),
   ];
 }
 
 function buildLeg(bone, { flaresHex }, sneakersLevel) {
-  const trainerHex = TRAINER_HEXES[sneakersLevel];
+  const trainerHex = KICKS_HEXES[sneakersLevel];
   return [
     painted(tube(0.14, 0.23, 0.52, 9), flaresHex, [0, -0.24, 0], { bone }),
     painted(roundedBox(0.27, 0.2, 0.48, 0.09), trainerHex, [0, -0.56, 0.09], { bone }),

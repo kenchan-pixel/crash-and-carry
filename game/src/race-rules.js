@@ -8,12 +8,12 @@ import { createDriftState, applyBoost } from './drift-boost.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
 import { evaluateExpressLane } from './express-lane.js';
 import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
-import { createItemWorld, useTopGoodAsItem, stepItemWorld } from './goods-as-items.js';
+import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
 import { createPushState, beginStartPush, stepPushMechanic } from './push-start.js';
 import { computeCartUpgradeMods } from './cart-upgrades.js';
 import { computeShopperGearMods } from './shopper-gear.js';
-import { getStampCardView } from './stamp-card.js';
+import { getStampCardView, rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import {
   computeCheckoutMultiplier,
   computeLiveMultiplierForRacer,
@@ -72,8 +72,10 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     basket: createBasket(cartMods.basketCapacity),
     drift: createDriftState(),
     push: createPushState(),
+    upgrades,
     cartMods,
     gearMods,
+    throwWindup: 0,
     aiPushJitter,
     shieldActive: false,
     spinTimer: 0,
@@ -121,13 +123,8 @@ export function createRaceSimulation(circuit, options = {}) {
     RACERS[0], // Kit (Player) P8
   ];
 
-  const playerUpgrades = options.upgrades ?? {};
-  const rivalUpgrades = {
-    wheels: Math.floor((Number(playerUpgrades.wheels) || 0) / 2),
-    basket: Math.floor((Number(playerUpgrades.basket) || 0) / 2),
-    sneakers: Math.floor((Number(playerUpgrades.sneakers) || 0) / 2),
-    gloves: Math.floor((Number(playerUpgrades.gloves) || 0) / 2),
-  };
+  const playerUpgrades = sanitizeUpgrades(options.upgrades);
+  const rivalUpgrades = rivalUpgradesFor(playerUpgrades);
 
   const racers = orderedSpecs.map((spec, idx) =>
     createRacerState(
@@ -307,7 +304,8 @@ export function createRaceSimulation(circuit, options = {}) {
       }
 
       const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
-      if (input.useItem && !racer.finished && !isPushingNow) {
+      const handsFree = !racer.finished && !isPushingNow;
+      if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld);
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {

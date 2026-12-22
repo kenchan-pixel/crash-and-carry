@@ -34,7 +34,8 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
   target.timesSpun += 1;
   cancelDriftCharge(target.drift);
 
-  const dropped = popItemsUpToLoad(target.basket, SPIN_AND_DROP.dropTargetLoad);
+  const softened = target.timesSpun <= (target.cartMods?.softHits ?? 0) ? 1 : 0;
+  const dropped = popItemsUpToLoad(target.basket, SPIN_AND_DROP.dropTargetLoad - softened);
   const droppedInfo = [];
 
   for (let i = 0; i < dropped.length; i++) {
@@ -73,7 +74,6 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
 
 export function stepDroppedGoods(droppedGoods, racers, circuit, dt, onPyramidHit) {
   const events = [];
-  const pickupSq = SPIN_AND_DROP.pickupRadius * SPIN_AND_DROP.pickupRadius;
 
   for (let i = droppedGoods.length - 1; i >= 0; i--) {
     const g = droppedGoods[i];
@@ -119,14 +119,14 @@ export function stepDroppedGoods(droppedGoods, racers, circuit, dt, onPyramidHit
 
     // Pickup resolution (anyone can pick up dropped goods!)
     let bestRacer = null;
-    let bestD2 = pickupSq;
+    let bestD2 = Infinity;
     for (const racer of racers) {
       if (racer.finished || racer.spinTimer > 0) continue;
       if (g.pickupDelay > 0 && racer.id === g.ownerId) continue;
       const dx = racer.x - g.x;
       const dz = racer.z - g.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= bestD2) {
+      if (d2 <= racer.cartMods.pickupReach ** 2 && d2 <= bestD2) {
         bestD2 = d2;
         bestRacer = racer;
       }

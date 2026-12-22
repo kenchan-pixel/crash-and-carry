@@ -1,7 +1,7 @@
 // Non-restocking supermarket shelf stock, pickup resolution, watermelon pyramid hazard,
 // and strict total-item conservation tracking.
 
-import { GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
+import { GOODS_CATALOG } from './tuning.js';
 import { canFitItem, pushBasketItem, getGoodPrice } from './cart-load.js';
 
 const GOLD_ROTATION = Object.freeze(Object.keys(GOODS_CATALOG));
@@ -44,21 +44,20 @@ export function createShelfStock(circuit, seed = 1977) {
 
 export function resolveShelfPickups(stock, racers) {
   const events = [];
-  const rSq = SPIN_AND_DROP.pickupRadius * SPIN_AND_DROP.pickupRadius;
 
   for (const stockItem of stock.items) {
     if (stockItem.taken) continue;
 
     // Nearest eligible cart wins if two carts touch simultaneously.
     let bestRacer = null;
-    let bestD2 = rSq;
+    let bestD2 = Infinity;
 
     for (const racer of racers) {
       if (racer.finished || racer.spinTimer > 0) continue;
       const dx = racer.x - stockItem.x;
       const dz = racer.z - stockItem.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= bestD2) {
+      if (d2 <= racer.cartMods.pickupReach ** 2 && d2 <= bestD2) {
         bestD2 = d2;
         bestRacer = racer;
       }

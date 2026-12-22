@@ -13,6 +13,8 @@ import { buildShopper } from './shopper-bodies.js';
 import { SHOPPER_JOINTS, createAnimatedShopperRig } from './shopper-animation.js';
 import { createBasketPile } from './basket-pile.js';
 import { createHazardMesh } from './goods-models.js';
+import { buildSpareGear } from './spare-kicks-and-gloves.js';
+import { sanitizeUpgrades } from './stamp-card.js';
 
 const JOINT_NAMES = ['body', 'frontAxle', 'rearAxle', ...SHOPPER_JOINTS];
 const STRIPES = {
@@ -21,17 +23,16 @@ const STRIPES = {
 };
 const parkedRigs = new Map();
 
-const upgradeLevel = (level) => Math.max(0, Math.min(3, Math.floor(Number(level) || 0)));
-
 function buildRacerGeometry(spec, levels) {
   const colors = { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
   return mergePainted(
     [
-      ...buildCartBody({ ...colors, basketLevel: levels.basket }),
+      ...buildCartBody(colors, levels),
       ...buildSilhouette(spec.id, colors),
       ...buildAxle(FRONT_AXLE, { bone: 'frontAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildAxle(REAR_AXLE, { bone: 'rearAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildShopper(spec, { glovesLevel: levels.gloves, sneakersLevel: levels.sneakers }),
+      ...buildSpareGear(levels),
     ],
     JOINT_NAMES
   );
@@ -95,12 +96,7 @@ function assembleRig(spec, levels) {
 
 // Rigs are parked and reused between races, so restarting never uploads new geometry or textures.
 export function createCartRig(racerSpec, upgrades = {}) {
-  const levels = {
-    wheels: upgradeLevel(upgrades.wheels),
-    basket: upgradeLevel(upgrades.basket),
-    sneakers: upgradeLevel(upgrades.sneakers),
-    gloves: upgradeLevel(upgrades.gloves),
-  };
+  const levels = sanitizeUpgrades(upgrades);
   const key = `${racerSpec.id}:${Object.values(levels).join('')}`;
   const parked = parkedRigs.get(key);
   if (parked && !parked.group.parent) return parked;

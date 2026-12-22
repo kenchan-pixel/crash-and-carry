@@ -282,7 +282,7 @@ function returnToTitle() {
   audio.stopMusic();
   receipt.hide();
   hud.hide();
-  sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: true });
+  sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: true, upgrades: ui.loadProgress().upgrades });
   stage.setTheField(sim);
   chaseCamera.snapTo('title', sim.state.player, circuit);
   ui.showTitle();
@@ -435,7 +435,7 @@ if (replayReq) {
     touchControls?.update({ isRunning: isRaceRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
 
     if (receipt.isVisible()) receipt.update(rawDt);
-    audio.update(rawDt);
+    audio.update(paused ? null : sim.state, frameEvents);
 
     showRace(rawDt, frameEvents);
     chaseCamera.update(getCameraMode(settings.reducedMotion), sim.state.player, circuit, rawDt, settings.reducedMotion);
