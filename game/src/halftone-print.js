@@ -27,6 +27,20 @@ float newsprintDot(float coverage) {
 }
 `;
 
+// Snaps the filtered shadow edge to a clean printed line, about one texel wide.
+const CRISP_SHADOW = /* glsl */ `
+#ifdef USE_SHADOWMAP
+float crispShadow(sampler2D map, vec2 size, float strength, float bias, float radius, vec4 coord) {
+  return smoothstep(0.38, 0.62, getShadow(map, size, strength, bias, radius, coord));
+}
+#endif
+`;
+
+const LIGHTS_WITH_CRISP_SHADOW = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'getShadow( directionalShadowMap',
+  'crispShadow( directionalShadowMap'
+);
+
 const HALFTONE_BODY = /* glsl */ `
   float inkBase = max(dot(diffuseColor.rgb, vec3(1.0)), 0.0001);
   float sunlight = dot(reflectedLight.directDiffuse, vec3(1.0)) / inkBase;
@@ -43,7 +57,8 @@ export function createPrintMaterial(parameters = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, printUniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `${HALFTONE_HEAD}\nvoid main() {`)
+      .replace('void main() {', `${HALFTONE_HEAD}${CRISP_SHADOW}\nvoid main() {`)
+      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_CRISP_SHADOW)
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
         HALFTONE_BODY
@@ -53,25 +68,37 @@ export function createPrintMaterial(parameters = {}) {
   return material;
 }
 
+const SHADOW_REACH = 32;
+const SHADOW_MAP_SIZE = 4096;
+const SHADOW_TEXEL = (SHADOW_REACH * 2) / SHADOW_MAP_SIZE;
+const SUN_OFFSET = new THREE.Vector3(-34, 62, -22);
+
 // One sun only: the dot screen reads its strength directly, so never add a second directional light.
 export function createSkylightSun(castShadows = true) {
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
   sun.castShadow = castShadows;
-  sun.shadow.mapSize.set(2048, 2048);
-  const reach = 46;
+  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+  const reach = SHADOW_REACH;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 160 });
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
   return sun;
 }
 
-// Keep the shadow window centred ahead of the shopper, snapped to texels so edges never crawl.
+const sunRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_OFFSET).normalize();
+const sunUp = new THREE.Vector3().crossVectors(SUN_OFFSET, sunRight).normalize();
+const focus = new THREE.Vector3();
+
+// Keep the shadow window centred ahead of the shopper, stepping by whole shadow texels in the sun's own
+// plane so printed edges never crawl.
 export function aimSkylightSun(sun, focusX, focusZ) {
-  const texel = 92 / 2048;
-  const x = Math.round(focusX / (texel * 16)) * texel * 16;
-  const z = Math.round(focusZ / (texel * 16)) * texel * 16;
-  sun.target.position.set(x, 0, z);
-  sun.position.set(x - 34, 62, z - 22);
+  focus.set(focusX, 0, focusZ);
+  const across = focus.dot(sunRight);
+  const up = focus.dot(sunUp);
+  focus.addScaledVector(sunRight, Math.round(across / SHADOW_TEXEL) * SHADOW_TEXEL - across);
+  focus.addScaledVector(sunUp, Math.round(up / SHADOW_TEXEL) * SHADOW_TEXEL - up);
+  sun.target.position.copy(focus);
+  sun.position.copy(focus).add(SUN_OFFSET);
   sun.target.updateMatrixWorld();
 }
 
