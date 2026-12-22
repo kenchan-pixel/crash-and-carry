@@ -3,7 +3,7 @@
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
 
-import { SIM } from './tuning.js';
+import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 
 export const SHOT_REPLAYS = Object.freeze({
@@ -119,8 +119,8 @@ export function createScriptedInputProvider(mode) {
     let drift = false;
     if (driftTurn) {
       drift = true;
-      // A drifting cart already turns 0.62 toward the bend, so steer only for the difference.
-      steer = player.drift.active ? clampUnit((-aim * 1.7 - driftTurn * 0.62) / 0.68) : driftTurn * 0.6;
+      // A drifting cart already turns toward the bend, so steer only for the difference.
+      steer = player.drift.active ? clampUnit((-aim * 2.2 - driftTurn * DRIFT.baseSteer) / DRIFT.steerRange) : driftTurn * 0.6;
     }
 
     const top = peekTopItem(player.basket);

@@ -76,21 +76,39 @@ export function evaluateExpressLane(racer, circuit) {
   return { inExpress: false, hitBarrier: false, nearGate };
 }
 
+// Wrap-aware position of s relative to the lane start: negative while approaching,
+// 0..span while inside the shortcut window, > span once past the exit.
+export function getExpressProgress(s, lane, spline) {
+  const span = spline.wrapS(lane.endS - lane.startS);
+  const rel = spline.wrapS(s - lane.startS);
+  // Map the far half of the loop to "approaching" (negative) so 24 m before entry reads as -24
+  const signedRel = rel > span + (spline.totalLength - span) * 0.5 ? rel - spline.totalLength : rel;
+  return { rel: signedRel, span };
+}
+
+export function getExpressMidpointS(lane, spline) {
+  return spline.wrapS(lane.startS + spline.wrapS(lane.endS - lane.startS) * 0.54);
+}
+
+// Waypoint stages only ever advance (entry -> mid -> exit) while a racer is inside the
+// shortcut window, so a rival can never turn back toward an earlier waypoint and loop.
 export function getExpressWaypoint(racer, circuit) {
   const lane = circuit.expressLane;
   if (!lane) return null;
-  const s = racer.trackS;
-  const preEntry = circuit.spline.wrapS(lane.startS - 24);
-  const inApproach =
-    lane.startS > preEntry
-      ? s >= preEntry && s <= lane.endS
-      : s >= preEntry || s <= lane.endS;
+  const { rel, span } = getExpressProgress(racer.trackS, lane, circuit.spline);
+  const inApproach = rel >= -24 && rel <= span;
+  if (!inApproach) {
+    racer.expressStage = 0;
+    return null;
+  }
 
-  if (!inApproach) return null;
-
+  let stage = racer.expressStage ?? 0;
   const dEntry = Math.hypot(racer.x - lane.entryPos.x, racer.z - lane.entryPos.z);
   const dMid = Math.hypot(racer.x - lane.midPos.x, racer.z - lane.midPos.z);
-  if (dEntry > 7 && s < lane.startS + 16) return lane.entryPos;
-  if (dMid > 6 && s < (lane.startS + lane.endS) * 0.54) return lane.midPos;
+  if (stage === 0 && (dEntry <= 7 || rel >= 16)) stage = 1;
+  if (stage === 1 && (dMid <= 6 || rel >= span * 0.54)) stage = 2;
+  racer.expressStage = stage;
+  if (stage === 0) return lane.entryPos;
+  if (stage === 1) return lane.midPos;
   return lane.exitPos;
 }
