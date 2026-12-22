@@ -9,6 +9,9 @@ const printUniforms = {
   uStoreDim: { value: 0.0 },
   uShadeInk: { value: new THREE.Color(0.47, 0.27, 0.22) },
   uDimInk: { value: new THREE.Color(0.42, 0.26, 0.3) },
+  uBankStart: { value: 0 },
+  uBankWidth: { value: 1 },
+  uBanksOff: { value: 0 },
 };
 
 const HALFTONE_HEAD = /* glsl */ `
@@ -16,6 +19,10 @@ uniform float uDotSize;
 uniform float uStoreDim;
 uniform vec3 uShadeInk;
 uniform vec3 uDimInk;
+uniform float uBankStart;
+uniform float uBankWidth;
+uniform float uBanksOff;
+varying float vHallX;
 
 // 1.0 where the shade ink lands on paper, for a screen turned 27 degrees off the page.
 float newsprintDot(float coverage) {
@@ -52,7 +59,9 @@ vec3 printInk(vec3 ink, float sunlight) {
   float coverage = 1.0 - smoothstep(0.1, 0.62, sunlight);
   float shade = coverage > 0.96 ? 1.0 : coverage < 0.04 ? 0.0 : newsprintDot(coverage * 0.8);
   vec3 printed = mix(ink, ink * uShadeInk, shade * 0.82);
-  return mix(printed, printed * uDimInk, uStoreDim);
+  // The shop lights hang in banks across the hall and go out one bank at a time.
+  float bank = floor((vHallX - uBankStart) / uBankWidth);
+  return mix(printed, printed * uDimInk, uStoreDim * clamp(uBanksOff - bank, 0.0, 1.0));
 }
 `;
 
@@ -62,6 +71,19 @@ const LIGHTS_WITH_CRISP_SHADOW = THREE.ShaderChunk.lights_fragment_begin.replace
   'getShadow( directionalShadowMap',
   'crispShadow( directionalShadowMap'
 );
+
+// Tells every pixel how far along the hall it stands, for the light banks.
+const HALL_POSITION = /* glsl */ `
+  #include <project_vertex>
+  vec4 hallSpot = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    hallSpot = instanceMatrix * hallSpot;
+  #endif
+  vHallX = (modelMatrix * hallSpot).x;
+`;
+
+const standInHall = (vertexShader) =>
+  vertexShader.replace('void main() {', 'varying float vHallX;\nvoid main() {').replace('#include <project_vertex>', HALL_POSITION);
 
 const PRINT_ROUND_SURFACE = /* glsl */ `
   float inkBase = max(dot(diffuseColor.rgb, vec3(1.0)), 0.0001);
@@ -74,6 +96,7 @@ export function createPrintMaterial(parameters = {}) {
   const material = new THREE.MeshLambertMaterial(parameters);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, printUniforms);
+    shader.vertexShader = standInHall(shader.vertexShader);
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${PRINT_FUNCTIONS}\nvoid main() {`)
       .replace('#include <lights_fragment_begin>', LIGHTS_WITH_CRISP_SHADOW)
@@ -104,6 +127,7 @@ varying float vSunlight;
 #include <color_pars_fragment>
 #include <uv_pars_fragment>
 #include <map_pars_fragment>
+#include <fog_pars_fragment>
 #include <shadowmap_pars_fragment>
 ${PRINT_FUNCTIONS}
 void main() {
@@ -120,6 +144,7 @@ void main() {
   vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight);
   #include <opaque_fragment>
   #include <colorspace_fragment>
+  #include <fog_fragment>
 }
 `;
 
@@ -129,7 +154,7 @@ export function createFlatPrintMaterial(parameters = {}) {
   const material = new THREE.MeshLambertMaterial(parameters);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, printUniforms);
-    shader.vertexShader = shader.vertexShader
+    shader.vertexShader = standInHall(shader.vertexShader)
       .replace('void main() {', 'varying float vSunlight;\nvoid main() {')
       .replace('#include <beginnormal_vertex>', FLAT_SUNLIGHT);
     shader.fragmentShader = PRINT_FLAT_SURFACE;
@@ -180,9 +205,17 @@ export function aimSkylightSun(sun, focusX, focusZ) {
   sun.target.updateMatrixWorld();
 }
 
-// 0 = shop lights on, 1 = after-hours.
-export function setStoreDim(amount) {
-  printUniforms.uStoreDim.value = Math.max(0, Math.min(1, amount));
+// Splits the hall into equal banks of lights along x.
+export function layOutLightBanks(startX, bankWidth) {
+  printUniforms.uBankStart.value = startX;
+  printUniforms.uBankWidth.value = bankWidth;
+}
+
+// `banksOff` counts dark banks from the start of the hall (2.5 = two out, the third half way down).
+// `depth` runs from 0, no darker, to 1, after-hours.
+export function setLightsOut(banksOff, depth) {
+  printUniforms.uBanksOff.value = banksOff;
+  printUniforms.uStoreDim.value = depth;
 }
 
 export function setPrintDotSize(pixelRatio, viewportHeight) {

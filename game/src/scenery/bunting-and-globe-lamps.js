@@ -68,12 +68,22 @@ export function buildGlobeLamps(circuit, theme) {
   }
   const globes = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.56, 1),
-    new THREE.MeshBasicMaterial({ color: theme.lampGlow }),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
     spots.length
   );
   const matrix = new THREE.Matrix4();
   spots.forEach((spot, i) => globes.setMatrixAt(i, matrix.makeTranslation(spot.x, LAMP_HEIGHT, spot.z)));
-  const group = new THREE.Group();
-  group.add(fittings.toMesh(createFlyerMaterial()), globes);
-  return group;
+  const lit = new THREE.Color(theme.lampGlow);
+  const dark = new THREE.Color(HEX.wood);
+
+  // `isOff(x)` tells whether the lights at that place in the hall are out.
+  function switchOff(isOff) {
+    spots.forEach((spot, i) => globes.setColorAt(i, isOff(spot.x) ? dark : lit));
+    globes.instanceColor.needsUpdate = true;
+  }
+  switchOff(() => false);
+
+  const lampGroup = new THREE.Group();
+  lampGroup.add(fittings.toMesh(createFlyerMaterial()), globes);
+  return { lampGroup, switchOff };
 }
