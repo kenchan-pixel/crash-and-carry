@@ -1,5 +1,4 @@
-// 1970s flat-matte material helpers, ink-outline inflation, vertex-color part merger,
-// and flat ground shadows. Strictly enforces the CRASH & CARRY palette and matte rules.
+// Flat printed materials in palette inks only, and the thick brown ink outline around every toy.
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
@@ -7,11 +6,9 @@ import { createPrintMaterial } from './halftone-print.js';
 
 const ALLOWED_HEX_SET = new Set(Object.values(HEX));
 const MATERIAL_CACHE = new Map();
-const INFLATED_GEO_CACHE = new WeakMap();
 
 let sharedInkOutlineMat = null;
-let sharedShadowGeo = null;
-let sharedShadowMat = null;
+let sharedToyMat = null;
 let sharedVertexColorMat = null;
 
 function sanitizePaletteHex(colorHex) {
@@ -91,117 +88,69 @@ export function getVertexColorMatteMaterial() {
   return sharedVertexColorMat;
 }
 
+// Smooth-shaded ink for rounded toys, so the dot screen wraps around curves instead of stepping.
+export function getToyMaterial() {
+  sharedToyMat ??= createPrintMaterial({ color: 0xffffff, vertexColors: true, flatShading: false });
+  return sharedToyMat;
+}
+
+// The outline is the same mesh drawn inside out and grown along its `outlineDir` attribute.
+// It grows a little with distance, so far carts keep a line you can still see.
 function getInkOutlineMaterial() {
-  if (!sharedInkOutlineMat) {
-    sharedInkOutlineMat = new THREE.MeshBasicMaterial({
-      color: HEX.ink,
-      side: THREE.BackSide,
-    });
-  }
+  if (sharedInkOutlineMat) return sharedInkOutlineMat;
+  sharedInkOutlineMat = new THREE.MeshBasicMaterial({ color: HEX.ink, side: THREE.BackSide });
+  sharedInkOutlineMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'attribute vec3 outlineDir;\nvoid main() {')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec4 outlineCentre = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        #else
+          vec4 outlineCentre = vec4(0.0, 0.0, 0.0, 1.0);
+        #endif
+        float viewDistance = -(modelViewMatrix * outlineCentre).z;
+        transformed += outlineDir * clamp(0.013 + viewDistance * 0.0021, 0.022, 0.075);`
+      );
+  };
+  sharedInkOutlineMat.customProgramCacheKey = () => 'ink-outline';
   return sharedInkOutlineMat;
 }
 
-function buildInflatedGeometry(sourceGeo, thickness) {
-  let byThickness = INFLATED_GEO_CACHE.get(sourceGeo);
-  if (!byThickness) {
-    byThickness = new Map();
-    INFLATED_GEO_CACHE.set(sourceGeo, byThickness);
-  }
-  const key = Math.round(thickness * 10000);
-  const cached = byThickness.get(key);
-  if (cached) return cached;
+const outlineGeometries = new WeakMap();
 
-  const geo = sourceGeo.clone();
-  if (!geo.attributes.normal) {
-    geo.computeVertexNormals();
-  }
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-
-  // Average normals per quantized vertex position so sharp edges inflate without cracking
-  const buckets = new Map();
-  for (let i = 0; i < pos.count; i++) {
-    const k = `${Math.round(pos.getX(i) * 500)},${Math.round(pos.getY(i) * 500)},${Math.round(pos.getZ(i) * 500)}`;
-    let acc = buckets.get(k);
-    if (!acc) {
-      acc = [0, 0, 0];
-      buckets.set(k, acc);
+function getOutlinedPart(geometry) {
+  if (!outlineGeometries.has(geometry)) {
+    const inked = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      if (name !== 'color' && name !== 'normal') inked.setAttribute(name, attribute);
     }
-    acc[0] += norm.getX(i);
-    acc[1] += norm.getY(i);
-    acc[2] += norm.getZ(i);
+    inked.setDrawRange(0, geometry.userData.inkedCount);
+    inked.boundingSphere = geometry.boundingSphere;
+    outlineGeometries.set(geometry, inked);
   }
-
-  for (let i = 0; i < pos.count; i++) {
-    const k = `${Math.round(pos.getX(i) * 500)},${Math.round(pos.getY(i) * 500)},${Math.round(pos.getZ(i) * 500)}`;
-    const acc = buckets.get(k);
-    const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
-    pos.setXYZ(
-      i,
-      pos.getX(i) + (acc[0] / len) * thickness,
-      pos.getY(i) + (acc[1] / len) * thickness,
-      pos.getZ(i) + (acc[2] / len) * thickness
-    );
-  }
-  pos.needsUpdate = true;
-  geo.deleteAttribute('color');
-  geo.deleteAttribute('uv');
-  byThickness.set(key, geo);
-  return geo;
+  return outlineGeometries.get(geometry);
 }
 
-// ONLY use on carts, shoppers, and goods — NEVER on shelves, floor, or ceiling.
-export function addInkOutline(target, thickness = 0.03) {
-  if (!target) return target;
-
-  if (target.isMesh) {
-    if (target.userData.isInkOutline || target.userData.noOutline) return target;
-    for (const child of target.children) {
-      if (child.userData.isInkOutline) return child;
-    }
-    const inflated = buildInflatedGeometry(target.geometry, thickness);
-    const outline = new THREE.Mesh(inflated, getInkOutlineMaterial());
-    outline.userData.isInkOutline = true;
-    outline.name = `${target.name || 'mesh'}_outline`;
-    target.add(outline);
-    return outline;
+// Adds the outline as a child that shares geometry (and skeleton or instances) with the toy.
+export function addInkOutline(toy) {
+  const geometry = getOutlinedPart(toy.geometry);
+  let outline;
+  if (toy.isSkinnedMesh) {
+    outline = new THREE.SkinnedMesh(geometry, getInkOutlineMaterial());
+    outline.bind(toy.skeleton, toy.bindMatrix);
+    outline.boundingSphere = toy.boundingSphere;
+  } else if (toy.isInstancedMesh) {
+    outline = new THREE.InstancedMesh(geometry, getInkOutlineMaterial(), toy.instanceMatrix.count);
+    outline.instanceMatrix = toy.instanceMatrix;
+    outline.frustumCulled = toy.frustumCulled;
+  } else {
+    outline = new THREE.Mesh(geometry, getInkOutlineMaterial());
   }
-
-  if (target.isObject3D) {
-    const meshes = [];
-    target.traverse((obj) => {
-      if (obj.isMesh && !obj.userData.isInkOutline && !obj.userData.noOutline) {
-        meshes.push(obj);
-      }
-    });
-    for (const mesh of meshes) {
-      addInkOutline(mesh, thickness);
-    }
-  }
-  return target;
-}
-
-export function createGroundShadow(width, length) {
-  if (!sharedShadowGeo) {
-    sharedShadowGeo = new THREE.CircleGeometry(0.5, 16);
-    sharedShadowGeo.rotateX(-Math.PI * 0.5);
-  }
-  if (!sharedShadowMat) {
-    sharedShadowMat = createMatteMaterial(HEX.ink, {
-      unlit: true,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-  }
-  const shadow = new THREE.Mesh(sharedShadowGeo, sharedShadowMat);
-  shadow.scale.set(width, 1, length);
-  shadow.position.y = 0.03;
-  shadow.userData.noOutline = true;
-  return shadow;
+  outline.userData.isInkOutline = true;
+  toy.add(outline);
+  return outline;
 }
 
 // Merges an array of { geo, colorHex, pos, rot, scale } into one non-indexed vertex-colored BufferGeometry.

@@ -1,0 +1,41 @@
+// Racing number plates: the race number as large as the plate allows, printed on paper.
+
+import * as THREE from 'three';
+import { PALETTE } from './tuning.js';
+import { createMatteMaterial } from './ink-outline.js';
+
+const WIDTH = 256;
+const HEIGHT = 160;
+const plateMaterials = new Map();
+let plateGeometry = null;
+
+function drawPlate(number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = PALETTE.paper;
+  ctx.beginPath();
+  ctx.roundRect(12, 12, WIDTH - 24, HEIGHT - 24, 22);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = '400 128px "Bowlby One"';
+  ctx.textAlign = 'center';
+  const text = String(number);
+  const { actualBoundingBoxAscent: rise, actualBoundingBoxDescent: fall } = ctx.measureText(text);
+  ctx.fillText(text, WIDTH / 2, HEIGHT / 2 + (rise - fall) / 2, WIDTH - 48);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+export function createNumberPlate(number) {
+  if (!plateMaterials.has(number)) {
+    plateMaterials.set(number, createMatteMaterial(0xffffff, { map: drawPlate(number), unlit: true }));
+  }
+  plateGeometry ??= new THREE.PlaneGeometry(0.92, 0.575);
+  return new THREE.Mesh(plateGeometry, plateMaterials.get(number));
+}
