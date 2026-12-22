@@ -138,5 +138,5 @@ export function frameFacingAisle(spline, s, side, out) {
 export const LOCAL_FRAME = Object.freeze({ x: 0, z: 0, rightX: 1, rightZ: 0, outX: 0, outZ: 1 });
 
 export function createFlyerMaterial(map = null, options = {}) {
-  return createPrintMaterial({ color: 0xffffff, vertexColors: true, map, ...options });
+  return createPrintMaterial({ color: 0xffffff, vertexColors: true, map, shadowSide: THREE.DoubleSide, ...options });
 }
