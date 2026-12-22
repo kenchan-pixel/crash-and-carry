@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { outerSideOf, traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, placeInFrame } from './flyer-mesh.js';
@@ -33,7 +33,7 @@ function paintBelt() {
 export function buildConveyorBelts(spline, zones) {
   const conveyorGroup = new THREE.Group();
   const beltTexture = paintBelt();
-  const material = createPrintMaterial({ color: 0xffffff, map: beltTexture });
+  const material = createFlatPrintMaterial({ color: 0xffffff, map: beltTexture });
   for (const zone of zones) {
     conveyorGroup.add(buildZoneRibbon(spline, zone.startS, zone.endS, { y: 0.03, inset: 1.2, repeatLength: 7, material }));
   }

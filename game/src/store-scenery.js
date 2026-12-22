@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { EXPRESS_LANE, HEX } from './tuning.js';
-import { aimSkylightSun, createSkylightSun, setStoreDim } from './halftone-print.js';
+import { aimSkylightSun, createSkylightSun, setShadowQuality, setStoreDim } from './halftone-print.js';
 import { buildDrivenAisle, buildHallFloor, buildKerbsAndPaint } from './scenery/aisle-floor-and-kerbs.js';
 import { buildAisleShelving } from './scenery/aisle-shelving.js';
 import { buildBendChevrons } from './scenery/bend-chevrons.js';
@@ -40,6 +40,12 @@ function createClearanceCheck(circuit) {
   return (s) => gaps.every((gap) => Math.abs(circuit.spline.signedDeltaS(s, gap.s)) > gap.reach);
 }
 
+// Big flat backdrops are drawn after everything that stands in front of them, so hidden parts cost no ink.
+function drawLast(backdrop) {
+  backdrop.traverse((part) => { part.renderOrder = 1; });
+  return backdrop;
+}
+
 function leadingLap(racers) {
   let lap = 1;
   for (const racer of racers) if (racer.lap > lap) lap = racer.lap;
@@ -60,20 +66,21 @@ export function buildStoreScenery(scene, circuit) {
 
   const sun = createSkylightSun();
   const { archGroup, finishArchSign } = buildCheckoutArch(circuit);
+  const trimmings = new THREE.Group();
+  trimmings.add(buildTinPyramids(circuit, bounds), buildBunting(circuit, theme, isOpen));
   group.add(
     sun,
     sun.target,
-    buildHallFloor(bounds, theme.hallFloor),
-    buildDrivenAisle(spline, theme.floorTiles),
+    drawLast(buildDrivenAisle(spline, theme.floorTiles)),
+    drawLast(buildHallFloor(bounds, theme.hallFloor)),
     buildKerbsAndPaint(circuit, theme),
     buildAisleShelving(circuit, theme, isOpen),
     buildBendChevrons(circuit, isOpen),
-    buildTinPyramids(circuit, bounds),
-    buildSupergraphicWalls(circuit, theme),
-    buildRoof(bounds, theme),
+    trimmings,
+    drawLast(buildSupergraphicWalls(circuit, theme)),
+    drawLast(buildRoof(bounds, theme)),
     buildDepartmentBanners(circuit, theme.banners),
     buildPriceBursts(circuit, theme.banners, isOpen),
-    buildBunting(circuit, theme, isOpen),
     buildGlobeLamps(circuit, theme),
     archGroup
   );
@@ -109,6 +116,12 @@ export function buildStoreScenery(scene, circuit) {
   // Only meshes are cleared when the circuit changes; the sun hands back its own shadow map.
   group.addEventListener('removed', () => sun.dispose());
 
+  // Low quality keeps everything a racer needs to read the road and drops the trimmings.
+  function setQuality(quality) {
+    setShadowQuality(sun, quality);
+    trimmings.visible = quality !== 'low';
+  }
+
   const freezerFog = circuit.fogStartLap ? new THREE.FogExp2(HEX.frostFloorB, 0.008) : null;
   let barrierAngle = BARRIER_OPEN;
   let storeDim = 0;
@@ -137,5 +150,5 @@ export function buildStoreScenery(scene, circuit) {
     }
   }
 
-  return { group, root: group, pyramidGroup, expressBarrierMesh, finishArchSign, updateScenery };
+  return { group, root: group, pyramidGroup, expressBarrierMesh, finishArchSign, updateScenery, setQuality };
 }

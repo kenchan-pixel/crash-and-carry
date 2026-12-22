@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { bendAt, distanceToExpressLane, traceAisleEdge } from './aisle-edges.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { createFlyerMaterial, createFlyerMesh } from './flyer-mesh.js';
 import { css, paintTexture } from './sign-painter.js';
 
@@ -38,7 +38,7 @@ export function buildHallFloor(bounds, hex) {
   map.repeat.set(bounds.width / 8, bounds.depth / 8);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(bounds.width, bounds.depth).rotateX(-Math.PI / 2),
-    createPrintMaterial({ color: 0xffffff, map })
+    createFlatPrintMaterial({ color: 0xffffff, map })
   );
   floor.position.set(bounds.x, -0.01, bounds.z);
   floor.receiveShadow = true;
@@ -66,7 +66,7 @@ export function buildDrivenAisle(spline, tiles) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geo.setIndex(index);
-  const aisle = new THREE.Mesh(geo, createPrintMaterial({ color: 0xffffff, map: paintChecker(tiles), side: THREE.DoubleSide }));
+  const aisle = new THREE.Mesh(geo, createFlatPrintMaterial({ color: 0xffffff, map: paintChecker(tiles), side: THREE.DoubleSide }));
   aisle.receiveShadow = true;
   return aisle;
 }

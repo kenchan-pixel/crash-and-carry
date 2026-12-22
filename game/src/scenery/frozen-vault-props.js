@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
@@ -33,7 +33,7 @@ function paintIce() {
 
 function buildIceSheets(spline, iceZones) {
   const group = new THREE.Group();
-  const material = createPrintMaterial({ color: 0xffffff, map: paintIce() });
+  const material = createFlatPrintMaterial({ color: 0xffffff, map: paintIce() });
   for (const zone of iceZones) {
     group.add(buildZoneRibbon(spline, zone.startS, zone.endS, { y: 0.028, inset: 0.8, repeatLength: 8, material }));
   }

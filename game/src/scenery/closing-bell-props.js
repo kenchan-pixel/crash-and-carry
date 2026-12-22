@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingShoppers, LOCAL_FRAME } from './flyer-mesh.js';
 import { css, paintBurst, paintDisc, paintTexture, paintWord } from './sign-painter.js';
 
@@ -89,7 +89,7 @@ function addShutterRails(rails, span) {
 
 export function buildClosingBellProps(circuit) {
   const closingGroup = new THREE.Group();
-  const slats = createPrintMaterial({ color: 0xffffff, map: paintShutterSlats() });
+  const slats = createFlatPrintMaterial({ color: 0xffffff, map: paintShutterSlats() });
   const railMaterial = createFlyerMaterial();
   const shutters = circuit.shutterGates.map((gate) => {
     const stand = new THREE.Group();

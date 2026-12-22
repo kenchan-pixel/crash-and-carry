@@ -188,7 +188,7 @@ export function buildAisleShelving(circuit, theme, isOpen) {
     });
   }
   for (const { frames, goods } of chunks.values()) {
-    group.add(frames.toMesh(frameMaterial, { castShadow: true }), goods.toMesh(goodsMaterial));
+    group.add(frames.toMesh(frameMaterial, { castShadow: true, centred: true }), goods.toMesh(goodsMaterial, { centred: true }));
   }
   return group;
 }

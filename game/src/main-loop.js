@@ -57,6 +57,7 @@ scene.fog = new THREE.Fog(HEX.paper, 95, 240);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
 const chaseCamera = createChaseCamera(camera);
 
+let printQuality = 'high';
 let activeCircuitKey = '';
 let circuit = null;
 let scenery = null;
@@ -98,6 +99,7 @@ function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
   scene.fog = new THREE.Fog(HEX.paper, 95, 240);
   circuit = createCircuit(circuitId, { reverse });
   scenery = buildStoreScenery(scene, circuit);
+  scenery.setQuality(printQuality);
   activeCircuitKey = key;
   activeCircuitId = circuitId;
   activeReverse = Boolean(reverse);
@@ -167,8 +169,10 @@ const receipt = createCheckoutReceipt(receiptRoot, {
 const framePace = createFramePace(() => applyRendererSettings(ui.getSettings()));
 
 function applyRendererSettings(settings) {
-  const capDpr = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr) * framePace.scale());
+  printQuality = settings.quality;
+  const sharpness = printQuality === 'low' ? 0.75 : printQuality === 'medium' ? 1.25 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpness) * framePace.scale());
+  scenery.setQuality(printQuality);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
