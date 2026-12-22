@@ -19,8 +19,8 @@ export function computeLiveMultiplierForRacer(racer, firstFinishTime, raceElapse
     return racer.finishMultiplier;
   }
   if (firstFinishTime === null) {
-    // Before anyone crosses: 1st place projects x5, everyone else projects x3
-    return racer.liveRank === 1 ? MULTIPLIER.firstAcross : MULTIPLIER.trailingStart;
+    // Until the first shopper crosses, the x5 is still open to everyone.
+    return MULTIPLIER.firstAcross;
   }
   return computeCheckoutMultiplier(Math.max(0, raceElapsedSec - firstFinishTime), false);
 }

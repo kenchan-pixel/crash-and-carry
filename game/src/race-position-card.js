@@ -1,0 +1,27 @@
+// Top-left card: place out of eight, lap, and the gap to the leader.
+
+import { findParts, ordinalSuffix, print } from './price-lettering.js';
+
+export function createRacePositionCard(row) {
+  row.innerHTML = `
+    <div class="place-card paper-card" data-part="place">
+      <span class="place-number" data-part="number"></span>
+      <span class="place-suffix" data-part="suffix"></span>
+      <span class="place-field" data-part="field"></span>
+    </div>
+    <div class="lap-card paper-card" data-part="lap"><span class="print-label">LAP</span><span class="lap-number" data-part="lapNumber"></span></div>
+    <div class="gap-tag paper-card" data-part="gap"></div>`;
+  const parts = findParts(row);
+
+  function update({ rank, racerCount, lap, totalLaps, gapText }) {
+    print(parts.number, rank);
+    print(parts.suffix, ordinalSuffix(rank));
+    print(parts.field, `/${racerCount}`);
+    print(parts.lapNumber, `${lap}/${totalLaps}`);
+    print(parts.gap, gapText);
+    parts.place.classList.toggle('is-first', rank === 1);
+    parts.lap.classList.toggle('is-final', lap === totalLaps);
+  }
+
+  return { update };
+}

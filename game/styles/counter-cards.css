@@ -1,0 +1,44 @@
+/* Cards laid on the checkout counter: pause, settings, how to play, album, credits. */
+
+.counter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(59, 33, 23, 0.6); pointer-events: auto; }
+.counter-card { display: flex; flex-direction: column; gap: 1.4rem; width: 78rem; max-width: 96vw; max-height: 96vh; padding: 0 2.4rem 2.2rem; overflow-y: auto; box-shadow: 0.8rem 0.8rem 0 var(--ink); }
+.counter-card--narrow { width: 48rem; }
+.counter-card--wide { width: 104rem; }
+.counter-title { flex: none; margin: 0 -2.4rem 0.4rem; padding: 1.2rem 2.4rem; background: var(--teal); color: var(--paper); border-bottom: 0.4rem solid var(--ink); font-family: var(--font-display); font-size: 3.4rem; line-height: 1; }
+.counter-title--orange { background: var(--orange); }
+
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 5rem; border-bottom: 0.2rem dashed var(--ink); font-size: 2.2rem; line-height: 1; }
+.setting-row > span:first-child { flex: 1; }
+.setting-row input { width: 26rem; height: 2rem; accent-color: var(--orange); }
+.setting-row input:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.3rem; }
+.setting-row output { width: 6rem; font-family: var(--font-display); font-size: 1.8rem; text-align: right; }
+.option-row { display: flex; gap: 0.8rem; }
+.option-btn { min-width: 8rem; font-size: 2rem; }
+
+.rule-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; }
+.rule { display: flex; flex-direction: column; align-items: center; padding: 1rem; border: 0.3rem dashed var(--ink); text-align: center; }
+.rule b { margin-top: 0.8rem; font-family: var(--font-display); font-weight: 400; font-size: 2rem; line-height: 1; }
+.rule p { margin: 0.7rem 0 0; font-size: 1.8rem; line-height: 1.1; }
+.rule-picture { position: relative; width: 9rem; height: 9rem; }
+.rule-burst b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 3.6rem; }
+.rule-note { margin: 1.2rem 0; font-size: 1.9rem; line-height: 1.1; text-align: center; color: var(--tomato); }
+.key-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem 2.4rem; font-size: 1.9rem; line-height: 1; }
+.key-list div { display: flex; align-items: center; gap: 1rem; }
+.key-list kbd { padding: 0.4rem 0.8rem; background: var(--ink); color: var(--paper); font: inherit; }
+
+.album-prizes { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1.4rem; font-size: 1.8rem; line-height: 1; }
+.album-prizes b { margin-right: auto; font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; }
+.album-prize { padding: 0.6rem 0.9rem; border: 0.2rem dashed var(--ink); }
+.album-prize.is-won { background: var(--gold); border-style: solid; }
+.album-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1rem; }
+.album-entry { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1rem 0.4rem; border: 0.3rem solid var(--ink); text-align: center; line-height: 1; }
+.album-entry b { height: 3.8rem; font-size: 1.9rem; }
+.album-entry small { font-size: 1.6rem; }
+.album-picture { width: 8rem; height: 8rem; }
+.album-picture.is-missing { opacity: 0.35; }
+.album-stamps { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; padding: 0 0.8rem; }
+.album-stamp { padding: 0.5rem 0; border: 0.2rem dashed var(--ink); font-size: 1.7rem; }
+.album-stamp.is-collected { border-style: solid; }
+.album-stamp--got.is-collected { background: var(--avocado); color: var(--paper); }
+.album-stamp--gold.is-collected { background: var(--gold); }
+.album-stamp--used.is-collected { background: var(--orange); color: var(--paper); }

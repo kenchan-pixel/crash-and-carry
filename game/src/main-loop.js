@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { HEX, PALETTE, SIM } from './tuning.js';
 import { createCircuit } from './circuits/index.js';
-import { getBasketLoad, getGoodPrice, getGoodSpec } from './cart-load.js';
+import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
 import { setPrintDotSize } from './halftone-print.js';
 import { buildStoreScenery } from './store-scenery.js';
@@ -15,7 +15,8 @@ import { createEffectsManager } from './race-effects.js';
 import { createChaseCamera } from './chase-camera.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
-import { createTitleAndSettings } from './title-and-settings.js';
+import { createStoreMenus } from './store-menus.js';
+import { createLapClock } from './lap-clock.js';
 import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
@@ -126,7 +127,8 @@ let pendingPushTap = false;
 let pendingHopTap = false;
 
 const hud = createRaceHud(hudRoot);
-const ui = createTitleAndSettings({
+const lapClock = createLapClock();
+const ui = createStoreMenus({
   titleRoot,
   pauseRoot,
   settingsRoot,
@@ -141,11 +143,7 @@ const ui = createTitleAndSettings({
 });
 const audio = createStoreAudio(() => ui.getSettings());
 const receipt = createCheckoutReceipt(receiptRoot, {
-  onRaceAgain: () => {
-    if (currentRaceMode === 'cup') startCupRace(false);
-    else startFreshRace();
-  },
-  onNextCupRace: () => startCupRace(false),
+  onContinue: () => continueFromReceipt(),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
   onSelectUpgrade: (slotKey) => {
@@ -397,6 +395,7 @@ function handleRaceEvents(events) {
       hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
     } else if (ev.type === 'lap-advance' && ev.isPlayer) {
       audio.playLapChime(ev.isFinalLap);
+      lapClock.crossLine(sim.state.raceElapsedSec);
       audio.startMusic(ev.lap);
       const lap2Note =
         circuit.id === 'frozen-vault'
@@ -442,29 +441,20 @@ function handleRaceEvents(events) {
         };
       }
       ui.saveProgress(savePatch);
-      receipt.show({ ...rec, cupSummary, instant: false });
+      lapClock.crossLine(sim.state.player.finishTime);
+      hud.hide();
+      receipt.show({ ...rec, cupSummary, bestLap: lapClock.best() });
     }
   }
 }
 
 function buildHudPayload() {
   const snap = sim.getHudSnapshot();
-  const top = snap.nextItem;
-  const enrichedItem = top
-    ? {
-        goodId: top.goodId,
-        label: getGoodSpec(top.goodId).shortLabel,
-        shortLabel: getGoodSpec(top.goodId).shortLabel,
-        price: getGoodPrice(top),
-        golden: top.golden,
-      }
-    : null;
-
   let firstTip = '';
   if (raceSessionCount === 1 && sim.state.phase === 'racing') {
     if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
     else if (!firstTipsDone.drift) firstTip = 'HOLD SPACE + A/D TO DRIFT FOR BOOST';
-    else if (!firstTipsDone.throwItem && top) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
+    else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
   }
 
   return {
@@ -472,10 +462,10 @@ function buildHudPayload() {
     pushPrompt: snap.pushPrompt
       ? { ...snap.pushPrompt, autoPush: Boolean(ui.getSettings().autoPush) }
       : null,
-    nextItem: enrichedItem,
-    shoppingList: snap.shoppingList.done
-      ? `✓ ${snap.shoppingList.label}`
-      : `LIST: ${snap.shoppingList.label}`,
+    basketItems: sim.state.player.basket.items,
+    drift: sim.state.player.drift,
+    racers: sim.state.racers,
+    circuit,
     firstTip,
   };
 }
@@ -536,6 +526,15 @@ function startCupRace(resetCup = false) {
   startFreshRace();
 }
 
+function continueFromReceipt() {
+  if (currentRaceMode === 'cup') startCupRace(false);
+  else startFreshRace();
+}
+
+function isRaceRunning() {
+  return !paused && !ui.isModalOpen() && (sim?.state.phase === 'grid' || sim?.state.phase === 'racing');
+}
+
 function startFreshRace(seedOverride = null) {
   raceSessionCount += 1;
   currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
@@ -552,9 +551,8 @@ function startFreshRace(seedOverride = null) {
     managerBoss: activeManagerBoss,
   });
   buildWorldForSim(sim);
-  ui.hideTitle();
-  ui.hidePause();
-  ui.hideSettings();
+  lapClock.reset();
+  ui.hideMenus();
   receipt.hide();
   hud.clearToast();
   hud.show();
@@ -566,8 +564,6 @@ function returnToTitle() {
   paused = false;
   audio.stopMusic();
   receipt.hide();
-  ui.hidePause();
-  ui.hideSettings();
   hud.hide();
   sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: true });
   buildWorldForSim(sim);
@@ -589,14 +585,14 @@ function resumeRace() {
   paused = false;
   keys.clear();
   pendingUseItem = false;
-  ui.hidePause();
+  ui.hideMenus();
   if (sim?.state.phase === 'racing') audio.startMusic(sim.state.player.lap);
 }
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.defaultPrevented) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+  if (isRaceRunning() && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
   if (!paused && !ui.isModalOpen()) {
@@ -615,8 +611,9 @@ window.addEventListener('keydown', (e) => {
   ) {
     pendingUseItem = true;
   }
-  if (e.code === 'KeyR' && !e.repeat && sim && sim.state.phase !== 'title' && !ui.isModalOpen()) {
-    startFreshRace(currentSeed);
+  if (e.code === 'KeyR' && !e.repeat) {
+    if (isRaceRunning()) startFreshRace(currentSeed);
+    else if (receipt.isVisible()) continueFromReceipt();
   }
   if (e.code === 'Escape' && !e.repeat && !ui.isModalOpen() && sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid')) {
     if (paused) resumeRace();
@@ -662,7 +659,7 @@ if (replayReq) {
   loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
   buildWorldForSim(sim);
-  ui.hideTitle();
+  ui.hideMenus();
   hud.show();
   chaseCamera.snapTo('grid', sim.state.player, circuit);
   const showReplayTick = (events, dt) => {
