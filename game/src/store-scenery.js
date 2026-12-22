@@ -106,6 +106,8 @@ export function buildStoreScenery(scene, circuit) {
     group.add(closing.closingGroup);
   }
   scene.add(group);
+  // Only meshes are cleared when the circuit changes; the sun hands back its own shadow map.
+  group.addEventListener('removed', () => sun.dispose());
 
   const freezerFog = circuit.fogStartLap ? new THREE.FogExp2(HEX.frostFloorB, 0.008) : null;
   let barrierAngle = BARRIER_OPEN;
