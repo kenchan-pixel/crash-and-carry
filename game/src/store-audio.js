@@ -57,6 +57,7 @@ export function createStoreAudio(getSettings) {
     playLapChime: whenAwake('playLapChime'),
     playFinishFanfare: whenAwake('playFinishFanfare'),
     playThrow: whenAwake('playThrow'),
+    playHorn: whenAwake('playHorn'),
     playBoost: whenAwake('playBoost'),
     playKnock: whenAwake('playKnock'),
     // Once per frame; `state` is the running race, or null in menus and pauses

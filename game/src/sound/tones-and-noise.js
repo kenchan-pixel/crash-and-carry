@@ -17,11 +17,12 @@ export function createInstruments(ctx) {
   const noiseBuffer = createNoiseBuffer(ctx);
   let noiseStart = 0;
 
-  function envelope(out, start, { length, gain, attack }) {
+  function envelope(out, start, { length, gain, attack, hold = 0 }) {
     const amp = new GainNode(ctx, { gain: 0 });
     const peakAt = start + Math.min(attack, length * 0.5);
     amp.gain.setValueAtTime(0, start);
     amp.gain.linearRampToValueAtTime(gain, peakAt);
+    if (hold > attack) amp.gain.setValueAtTime(gain, start + hold);
     amp.gain.exponentialRampToValueAtTime(gain * QUIET, start + length);
     amp.gain.linearRampToValueAtTime(0, start + length + 0.01);
     amp.connect(out);
@@ -33,12 +34,13 @@ export function createInstruments(ctx) {
     if (to) param.exponentialRampToValueAtTime(to, start + length);
   }
 
-  // `when` is an exact time on the context's clock, `delay` counts from it.
-  function tone(out, { type = 'triangle', freq, to, length = 0.15, gain = 0.1, attack = 0.006, delay = 0, when = ctx.currentTime }) {
+  // `when` is an exact time on the context's clock, `delay` counts from it. A tone dies away over its
+  // length, but only after `hold` seconds at full strength.
+  function tone(out, { type = 'triangle', freq, to, length = 0.15, gain = 0.1, attack = 0.006, hold, delay = 0, when = ctx.currentTime }) {
     const start = when + delay;
     const osc = new OscillatorNode(ctx, { type });
     glide(osc.frequency, freq, to, start, length);
-    osc.connect(envelope(out, start, { length, gain, attack }));
+    osc.connect(envelope(out, start, { length, gain, attack, hold }));
     osc.start(start);
     osc.stop(start + length + 0.02);
   }

@@ -3,9 +3,11 @@
 import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
 
-// learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card.
-export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum }) {
+// learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card
+// and returns the album prize it won, if any. honk() sounds the shopper's horn.
+export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum, honk }) {
   return function announce(events, sim) {
+    let prize = null;
     for (const ev of events) {
       if (ev.type === 'countdown-beep') {
         audio.playCountdown(ev.step, ev.isGo);
@@ -18,6 +20,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
         if (ev.accurate) {
           audio.playBoost(2);
+          honk();
           hud.showToast('PERFECT VAULT!', 'LAUNCH BOOST!', PALETTE.mustard);
         } else {
           audio.playBeep(18);
@@ -28,7 +31,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
       } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
         audio.playBeep(ev.price);
         learned.pickup = true;
-        stampAlbum(ev.goodId, ev.golden ? 'golden' : 'normal');
+        prize ??= stampAlbum(ev.goodId, ev.golden ? 'golden' : 'normal');
         const spec = getGoodSpec(ev.goodId);
         hud.showToast(
           `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
@@ -45,7 +48,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
       } else if (ev.type === 'item-used' && ev.isPlayer) {
         audio.playThrow(ev.goodId);
         learned.throwItem = true;
-        stampAlbum(ev.goodId, 'hit');
+        prize ??= stampAlbum(ev.goodId, 'hit');
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
@@ -82,9 +85,15 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
           ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note,
           ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
         );
+      } else if (ev.type === 'shopping-list-swap') {
+        hud.showToast('SOLD OUT: NEW LIST!', ev.label, PALETTE.mustard);
       } else if (ev.type === 'pyramid-collapse') {
         hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);
       }
+    }
+    if (prize) {
+      audio.playLapChime(true);
+      hud.showToast(`${prize.label} WON!`, 'ALBUM PRIZE, ON FROM THE NEXT RACE', PALETTE.gold);
     }
   };
 }

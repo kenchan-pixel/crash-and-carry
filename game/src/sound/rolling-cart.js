@@ -1,5 +1,6 @@
 // The unbroken sounds of one cart: wheels that rumble and hum faster, a wire basket that rattles more the
-// fuller it is, a squeaky castor at walking pace, the drift squeal and the rush of a boost.
+// fuller it is, a squeaky castor at walking pace, the drift squeal, the rush of a boost, and the vacuum
+// cleaner while it runs.
 
 import { CART } from '../tuning.js';
 import { getBasketLoad } from '../cart-load.js';
@@ -54,6 +55,12 @@ export function createRollingCart(ctx, noiseBuffer, out) {
   hum('sine', 23, shiver);
   for (const { detune } of squealTones) shiver.connect(detune);
 
+  const motor = silent();
+  const motorCase = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1100 });
+  motorCase.connect(motor).connect(spot);
+  const motorTones = [hum('sawtooth', 90, motorCase), hum('triangle', 180, motorCase)];
+  const suction = filtered('bandpass', 1400, 0.8);
+
   const steer = (param, value, sec = FOLLOW_SEC) => param.setTargetAtTime(value, ctx.currentTime, sec);
 
   function follow(racer, { pan, loudness }) {
@@ -86,10 +93,16 @@ export function createRollingCart(ctx, noiseBuffer, out) {
     const boost = Math.min(1, boostTimer / 0.25);
     steer(rush.colour.frequency, boostTimer > 0 ? 1500 : 600, boostTimer > 0 ? 0.22 : 0.1);
     steer(rush.amp.gain, loudness * (boost * 0.2 + (drifting ? 0.03 : 0)), boostTimer > 0 ? 0.05 : 0.09);
+
+    // The vacuum winds up when it is switched on and sinks away as it stops
+    const isSucking = racer.vacuumTimer > 0;
+    motorTones.forEach(({ frequency }, i) => steer(frequency, (isSucking ? 214 : 90) * (1 + i * 1.01), 0.22));
+    steer(motor.gain, isSucking ? loudness * 0.055 : 0, 0.12);
+    steer(suction.amp.gain, isSucking ? loudness * 0.11 : 0, 0.15);
   }
 
   function hush() {
-    for (const { gain } of [rumble.amp, rush.amp, rattle.amp, drone, lump, squeak, squeakTurn, squeal]) steer(gain, 0, 0.03);
+    for (const { gain } of [rumble.amp, rush.amp, rattle.amp, drone, lump, squeak, squeakTurn, squeal, motor, suction.amp]) steer(gain, 0, 0.03);
   }
 
   return { follow, hush };

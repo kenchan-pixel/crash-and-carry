@@ -1,4 +1,4 @@
-/* Title screen: a flyer front page on the left, this week's seven offers along the bottom. */
+/* Title screen: a flyer front page on the left, this week's eight offers along the bottom. */
 
 .flyer { position: absolute; inset: 0; pointer-events: auto; }
 .flyer-page { position: absolute; top: 0; left: 0; width: 70rem; height: calc(100% - 13.4rem); display: flex; flex-direction: column; gap: 1.6rem; padding: 0 2.4rem 1.8rem; border-width: 0 0.4rem 0 0; box-shadow: 0.8rem 0 0 var(--ink); }
@@ -38,11 +38,11 @@
 .flyer-links { display: grid; grid-template-columns: auto auto auto auto; gap: 1rem; }
 .flyer-links .print-btn { padding: 0.9rem 0.6rem; font-size: 1.5rem; letter-spacing: 0; white-space: nowrap; }
 
-.flyer-offers { position: absolute; left: 0; right: 0; bottom: 0; height: 13.4rem; display: grid; grid-template-columns: repeat(7, 1fr); background: var(--paper); }
+.flyer-offers { position: absolute; left: 0; right: 0; bottom: 0; height: 13.4rem; display: grid; grid-template-columns: repeat(8, 1fr); background: var(--paper); }
 .flyer-offers::before { left: 0; right: 0; }
-.flyer-offer { display: flex; align-items: center; justify-content: center; gap: 0.9rem; margin: 0.8rem 0; border-left: 0.3rem dashed var(--ink); white-space: nowrap; }
+.flyer-offer { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.8rem 0; border-left: 0.3rem dashed var(--ink); white-space: nowrap; }
 .flyer-offer:first-child { border-left: 0; }
-.offer-picture { width: 7.4rem; height: 7.4rem; }
+.offer-picture { flex: none; width: 6.6rem; height: 6.6rem; }
 .offer-words { display: flex; flex-direction: column; gap: 0.3rem; font-size: 1.6rem; line-height: 1; }
 .offer-words b { font-size: 2rem; }
 .offer-price { font-family: var(--font-display); font-size: 3.2rem; color: var(--tomato); }
@@ -50,4 +50,11 @@
 @media (max-height: 480px) {
   .flyer-offers { display: none; }
   .flyer-page { height: 100%; }
+}
+
+/* Wide 16:9 screens are shorter: a smaller logo keeps clear of the masthead and START. */
+@media (min-aspect-ratio: 17/10) and (min-height: 481px) {
+  .flyer-logo > span:first-child { font-size: 14.2rem; }
+  .flyer-logo > span:last-child { font-size: 11.8rem; }
+  .flyer-logo small { font-size: 7.3rem; }
 }

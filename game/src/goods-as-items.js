@@ -1,6 +1,7 @@
 // Goods-as-items system: throw/use top basket item at the cost of its dollar value.
 // TV = rear shield, Watermelon = forward rolling projectile, Soda = 1.4s boost,
-// Cooking Oil = rear oil slick, Toilet Paper = trailing slowdown ribbon.
+// Cooking Oil = rear oil slick, Toilet Paper = trailing slowdown ribbon,
+// Vacuum = every loose good within reach flies into the cart for a few seconds.
 
 import { CART, DRIFT, GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
 import { popTopItem, getGoodPrice } from './cart-load.js';
@@ -69,6 +70,20 @@ export function useTopGoodAsItem(racer, itemWorld) {
       isPlayer: racer.isPlayer,
       lostPrice,
       label: 'SODA FIZZ BOOST!',
+      x: racer.x,
+      z: racer.z,
+    };
+  }
+
+  if (item.goodId === 'vacuum') {
+    racer.vacuumTimer = SPIN_AND_DROP.vacuumDurationSec;
+    return {
+      type: 'item-used',
+      goodId: 'vacuum',
+      racerId: racer.id,
+      isPlayer: racer.isPlayer,
+      lostPrice,
+      label: 'VACUUM ON!',
       x: racer.x,
       z: racer.z,
     };

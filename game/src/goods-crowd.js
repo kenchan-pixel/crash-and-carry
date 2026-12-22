@@ -10,6 +10,7 @@ import { createFloorPickupMarkers } from './floor-pickup-markers.js';
 import { createSpeedStreaks } from './speed-streaks.js';
 
 const PER_KIND = 96;
+const STICKS_UP = { tv: 0.3, vacuum: 0.34 }; // aerials and hoses the price tag has to clear
 const FLOOR_SCALE = 1.32;
 const FLOAT_HEIGHT = 0.26;
 const SIGHT_MARGIN = 3;
@@ -73,7 +74,7 @@ export function createGoodsCrowd() {
     turn.setFromEuler(tumble);
     matrix.compose(lift, turn, scale);
     if (flight > 0) return;
-    const topY = lift.y + (GOOD_SIZES[good.goodId][1] + (good.goodId === 'tv' ? 0.3 : 0)) * scale.y;
+    const topY = lift.y + (GOOD_SIZES[good.goodId][1] + (STICKS_UP[good.goodId] ?? 0)) * scale.y;
     markers.mark(good, x, z, topY, standIn.rotation.y * 0.4, eye.distanceTo(sight.center));
   }
 

@@ -1,5 +1,6 @@
-// Goods Album: seven goods, three stamps each, and the prizes for filling pages.
+// Goods Album: eight goods, three stamps each, and the prizes for filling pages.
 
+import { listPrizes, togglePrize } from './album-prizes.js';
 import { getAlbumSummary } from './goods-album.js';
 import { goodsPicture } from './goods-pictures.js';
 import { dollars } from './price-lettering.js';
@@ -16,15 +17,32 @@ function albumEntry({ id, label, price, weight, normal, golden, hit }) {
     </div>`;
 }
 
+function prizeCoupon({ id, at, label, use, isWon, inUse }) {
+  const state = isWon ? `${use}: ${inUse ? 'ON' : 'OFF'}` : `AT ${at} STAMPS`;
+  return `<button type="button" class="album-prize${isWon ? ' is-won' : ''}" data-prize="${id}" aria-pressed="${inUse}"${isWon ? '' : ' disabled'}><b>${label}</b><span>${state}</span></button>`;
+}
+
 export const goodsAlbumCard = {
   title: 'GOODS ALBUM',
   wide: true,
 
-  html({ album }) {
-    const { entries, milestones, unlockedCount, totalCount } = getAlbumSummary(album);
-    const prizes = milestones.map(({ at, label, unlocked }) => `<span class="album-prize${unlocked ? ' is-won' : ''}">${at} STAMPS: ${label}</span>`);
+  html({ progress }) {
+    const { entries, unlockedCount, totalCount } = getAlbumSummary(progress.album);
     return `
-      <div class="album-prizes"><b>${unlockedCount} OF ${totalCount} STAMPS</b>${prizes.join('')}</div>
+      <div class="album-prizes"><strong>${unlockedCount} OF ${totalCount}<br>STAMPS</strong><div data-part="prizes">${listPrizes(progress).map(prizeCoupon).join('')}</div></div>
       <div class="album-grid">${entries.map(albumEntry).join('')}</div>`;
+  },
+
+  // onPrizeChange(prizeId) lets the store show, or sound, the choice at once.
+  wire(card, { shopperProgress, onPrizeChange }) {
+    const coupons = card.querySelector('[data-part="prizes"]');
+    coupons.addEventListener('click', ({ target }) => {
+      const prizeId = target.closest('[data-prize]')?.dataset.prize;
+      if (!prizeId) return;
+      const progress = shopperProgress.save({ prizesPutAway: togglePrize(shopperProgress.load(), prizeId) });
+      coupons.innerHTML = listPrizes(progress).map(prizeCoupon).join('');
+      coupons.querySelector(`[data-prize="${prizeId}"]`).focus();
+      onPrizeChange(prizeId);
+    });
   },
 };

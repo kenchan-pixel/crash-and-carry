@@ -30,10 +30,10 @@ export function createRaceStage(scene, camera, effects) {
     effects.reset();
   }
 
-  function setTheField(activeSim) {
+  function setTheField(activeSim, { chromePaint }) {
     clearDynamicWorld();
     for (const r of activeSim.state.racers) {
-      const rig = createCartRig(r.spec, r.upgrades);
+      const rig = createCartRig(r.spec, { ...r.upgrades, chromePaint: r.isPlayer && chromePaint });
       rig.updateVisuals(r, SIM.fixedDt);
       rig.group.traverse((o) => { if (o.isMesh && !o.userData.isInkOutline && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
       worldRoot.add(rig.group);

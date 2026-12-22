@@ -21,10 +21,11 @@ const STRIPES = {
   kit: HEX.paper, nan: HEX.mustard, olga: HEX.paperLight, theo: HEX.tomato, gus: HEX.orangeMuted,
   ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
 };
+const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
-  const colors = { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
+  const colors = levels.chromePaint ? CHROME : { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
   return mergePainted(
     [
       ...buildCartBody(colors, levels),
@@ -65,9 +66,10 @@ function assembleRig(spec, levels) {
   const shield = createHazardMesh('tv');
   shield.position.set(0, 0.55, -2.05);
   shield.rotation.y = Math.PI;
+  const suction = createHazardMesh('vacuum');
   body.add(shopper.group, pile.group, plate, shield);
   const joints = { body, frontAxle, rearAxle, ...shopper.joints };
-  group.add(body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));
+  group.add(suction, body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));
 
   let clock = 0;
 
@@ -89,6 +91,8 @@ function assembleRig(spec, levels) {
     shopper.updatePose(racer, step, lean * 0.6);
     pile.update(racer.basket?.items ?? [], step);
     shield.visible = Boolean(racer.shieldActive);
+    suction.visible = racer.vacuumTimer > 0;
+    suction.rotation.y -= step * 9;
   }
 
   return { group, updateVisuals };
@@ -96,7 +100,7 @@ function assembleRig(spec, levels) {
 
 // Rigs are parked and reused between races, so restarting never uploads new geometry or textures.
 export function createCartRig(racerSpec, upgrades = {}) {
-  const levels = sanitizeUpgrades(upgrades);
+  const levels = { ...sanitizeUpgrades(upgrades), chromePaint: Boolean(upgrades.chromePaint) };
   const key = `${racerSpec.id}:${Object.values(levels).join('')}`;
   const parked = parkedRigs.get(key);
   if (parked && !parked.group.parent) return parked;

@@ -1,5 +1,6 @@
 // What a shopper carries from race to race: records, stamps, upgrades, the running Cup and the album.
 
+import { cleanPutAway } from './album-prizes.js';
 import { sanitizeCupState } from './cup-progress.js';
 import { sanitizeAlbum } from './goods-album.js';
 import { createSaveSlot } from './save-slot.js';
@@ -20,6 +21,7 @@ export function cleanProgress(raw) {
     upgrades: sanitizeUpgrades(saved.upgrades),
     cup: sanitizeCupState(saved.cup),
     album: sanitizeAlbum(saved.album),
+    prizesPutAway: cleanPutAway(saved.prizesPutAway),
   };
 }
 

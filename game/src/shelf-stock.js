@@ -1,19 +1,21 @@
 // Non-restocking supermarket shelf stock, pickup resolution, watermelon pyramid hazard,
 // and strict total-item conservation tracking.
 
-import { GOODS_CATALOG } from './tuning.js';
-import { canFitItem, pushBasketItem, getGoodPrice } from './cart-load.js';
+import { SPIN_AND_DROP } from './tuning.js';
+import { canFitItem, getGoodPrice, getPickupReach, pushBasketItem } from './cart-load.js';
 
-const GOLD_ROTATION = Object.freeze(Object.keys(GOODS_CATALOG));
+const GOLD_ROTATION = Object.freeze(['tv', 'watermelon', 'soda', 'oil', 'tp', 'turkey', 'flour']);
 
 // Besides the circuit's fixed golden apex good, every race gilds one more good. The kind rotates
-// with the seed, so all seven golden album cards turn up within a few races.
+// with the seed, so all golden album cards turn up within a few races. Only departments that sell
+// vacuums have them in the rotation.
 function gildRotatingGood(items, seed) {
-  for (let i = 0; i < GOLD_ROTATION.length; i++) {
-    const goodId = GOLD_ROTATION[(Math.abs(seed) + i) % GOLD_ROTATION.length];
+  const rotation = items.some((item) => item.goodId === 'vacuum') ? [...GOLD_ROTATION, 'vacuum'] : GOLD_ROTATION;
+  for (let i = 0; i < rotation.length; i++) {
+    const goodId = rotation[(Math.abs(seed) + i) % rotation.length];
     const candidates = items.filter((item) => item.goodId === goodId && !item.golden);
     if (!candidates.length) continue;
-    candidates[Math.floor(Math.abs(seed) / GOLD_ROTATION.length) % candidates.length].golden = true;
+    candidates[Math.floor(Math.abs(seed) / rotation.length) % candidates.length].golden = true;
     return;
   }
 }
@@ -57,7 +59,7 @@ export function resolveShelfPickups(stock, racers) {
       const dx = racer.x - stockItem.x;
       const dz = racer.z - stockItem.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= racer.cartMods.pickupReach ** 2 && d2 <= bestD2) {
+      if (d2 <= bestD2 && d2 <= getPickupReach(racer) ** 2) {
         bestD2 = d2;
         bestRacer = racer;
       }
@@ -82,7 +84,7 @@ export function resolveShelfPickups(stock, racers) {
         x: stockItem.x,
         z: stockItem.z,
       });
-    } else if (bestRacer.isPlayer && bestRacer.fullAlertCooldown <= 0) {
+    } else if (bestRacer.isPlayer && bestRacer.fullAlertCooldown <= 0 && bestD2 <= SPIN_AND_DROP.pickupRadius ** 2) {
       bestRacer.fullAlertCooldown = 1.1;
       events.push({
         type: 'basket-full',

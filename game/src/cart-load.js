@@ -1,6 +1,6 @@
 // Basket inventory & physical load penalties (0..20 load cap, stack-order LIFO throw/drop).
 
-import { CART, GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER } from './tuning.js';
+import { CART, GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER, SPIN_AND_DROP } from './tuning.js';
 
 export function getGoodSpec(goodId) {
   const spec = GOODS_CATALOG[goodId];
@@ -56,6 +56,11 @@ export function peekTopItem(basket) {
 
 export function popTopItem(basket) {
   return basket.items.length > 0 ? basket.items.pop() : null;
+}
+
+// How far a cart reaches for goods: arm's length, or half the aisle while its vacuum is running.
+export function getPickupReach(racer) {
+  return racer.vacuumTimer > 0 ? SPIN_AND_DROP.vacuumRadius : racer.cartMods.pickupReach;
 }
 
 export function popItemsUpToLoad(basket, targetLoad) {

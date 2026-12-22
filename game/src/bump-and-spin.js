@@ -2,7 +2,7 @@
 // and floor-scattered pickupable dropped goods clamped inside track bounds.
 
 import { SPIN_AND_DROP } from './tuning.js';
-import { canFitItem, getGoodPrice, popItemsUpToLoad, pushBasketItem } from './cart-load.js';
+import { canFitItem, getGoodPrice, getPickupReach, popItemsUpToLoad, pushBasketItem } from './cart-load.js';
 import { cancelDriftCharge } from './drift-boost.js';
 
 export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods, circuit, rng) {
@@ -126,7 +126,7 @@ export function stepDroppedGoods(droppedGoods, racers, circuit, dt, onPyramidHit
       const dx = racer.x - g.x;
       const dz = racer.z - g.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= racer.cartMods.pickupReach ** 2 && d2 <= bestD2) {
+      if (d2 <= bestD2 && d2 <= getPickupReach(racer) ** 2) {
         bestD2 = d2;
         bestRacer = racer;
       }

@@ -56,10 +56,10 @@ function buildGoodsPlacements(spline) {
     });
   };
 
-  // Total load ~115 across track (tv:6, turkey:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
+  // Total load ~115 across track (tv:6, turkey:5, vacuum:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
   // Early straight (reachable within first 6 seconds)
   addCluster(0.04, -2.6, ['soda', 'flour', 'tp'], -1, 'aisle');          // 6
-  addCluster(0.075, 2.8, ['turkey', 'oil'], -1, 'aisle');                // 7
+  addCluster(0.075, 2.8, ['vacuum', 'oil'], -1, 'aisle');                // 7
   addCluster(0.11, -3.2, ['watermelon', 'soda'], -1, 'value');           // 7
 
   // Curtain Bend outer value line
@@ -81,7 +81,7 @@ function buildGoodsPlacements(spline) {
   addCluster(0.695, 3.0, ['watermelon', 'tp'], -1, 'ice');               // 5
 
   // Corner 5: Peas
-  addCluster(0.765, -3.2, ['turkey', 'oil'], -1, 'aisle');               // 7
+  addCluster(0.765, -3.2, ['vacuum', 'oil'], -1, 'aisle');               // 7
   addCluster(0.83, 3.0, ['soda', 'flour', 'tp'], -1, 'aisle');           // 6
 
   // Corner 6: Thaw into Checkout Straight

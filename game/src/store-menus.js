@@ -3,12 +3,14 @@
 import { creditsCard } from './credits-card.js';
 import { goodsAlbumCard } from './goods-album-card.js';
 import { howToPlayCard } from './how-to-play-card.js';
+import { controlOfKey, keyName } from './key-bindings.js';
 import { walkMenu } from './menu-keys.js';
 import { createPauseMenu } from './pause-menu.js';
 import { createPlayerSettings } from './player-settings.js';
 import { settingsCard } from './settings-card.js';
 import { createShopperProgress } from './shopper-progress.js';
 import { createTitleScreen } from './title-screen.js';
+import { isTouchDevice } from './touch-controls.js';
 
 const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
 
@@ -29,7 +31,12 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
     onRestart: () => leaveMenu(callbacks.onRestart),
     onLeave: () => leaveMenu(callbacks.onMainMenu),
     onOpenCard: openCard,
+    keyFor,
   });
+
+  function keyFor(control) {
+    return keyName(settings.get().keys[control][0]);
+  }
 
   function leaveMenu(next) {
     hideMenus();
@@ -45,17 +52,18 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
 
   function openCard(name) {
     const card = CARDS[name];
-    const source = name === 'settings' ? settings.get() : progress.load();
     returnFocusTo = document.activeElement;
     settingsRoot.innerHTML = `
       <div class="counter" role="dialog" aria-label="${card.title}">
         <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}">
           <div class="counter-title">${card.title}</div>
-          <div class="counter-body">${card.html(source)}</div>
-          <button type="button" class="print-btn print-btn--primary" data-action="back">BACK [ESC]</button>
+          <div class="counter-body">${card.html({ settings: settings.get(), progress: progress.load() })}</div>
+          <button type="button" class="print-btn print-btn--primary" data-action="back">${isTouchDevice ? 'BACK' : 'BACK [ESC]'}</button>
         </div>
       </div>`;
-    card.wire?.(settingsRoot.querySelector('.counter-body'), settings);
+    card.wire?.(settingsRoot.querySelector('.counter-body'), {
+      playerSettings: settings, shopperProgress: progress, onPrizeChange: callbacks.onPrizeChange,
+    });
     const back = settingsRoot.querySelector('[data-action="back"]');
     back.addEventListener('click', closeCard);
     settingsRoot.hidden = false;
@@ -65,6 +73,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
   function closeCard() {
     if (settingsRoot.hidden) return;
     settingsRoot.hidden = true;
+    if (openMenu === 'pause') pause.showKeys(); // they may just have been changed
     returnFocusTo?.focus();
   }
 
@@ -75,10 +84,11 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
         closeCard();
       } else walkMenu(settingsRoot, event);
     } else if (openMenu === 'pause') {
-      if (event.code === 'KeyR' && !event.repeat) {
+      const control = controlOfKey(settings.get().keys, event.code);
+      if (control === 'restart' && !event.repeat) {
         event.stopImmediatePropagation();
         leaveMenu(callbacks.onRestart);
-      } else if (event.code === 'Escape' && !event.repeat) {
+      } else if (control === 'pause' && !event.repeat) {
         event.stopImmediatePropagation();
         leaveMenu(callbacks.onResume);
       } else walkMenu(pauseRoot, event);
@@ -107,6 +117,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
     hideMenus,
     isModalOpen: () => openMenu !== null || !settingsRoot.hidden,
     getSettings: settings.get,
+    keyFor,
     loadProgress: progress.load,
     saveProgress: progress.save,
   };

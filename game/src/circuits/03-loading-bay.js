@@ -58,7 +58,7 @@ function buildGoodsPlacements(spline) {
     });
   };
 
-  // Total load = 115 across track (tv:6, turkey:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
+  // Total load = 115 across track (tv:6, turkey:5, vacuum:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
   // Early straight (reachable within 6 seconds)
   addCluster(0.04, -2.6, ['soda', 'oil', 'tp'], -1, 'aisle');            // 6
   addCluster(0.075, 2.8, ['watermelon', 'flour'], -1, 'aisle');          // 6
@@ -69,7 +69,7 @@ function buildGoodsPlacements(spline) {
   addCluster(0.21, -2.8, ['oil', 'flour', 'tp'], -1, 'aisle');           // 5
 
   // Forklift Ess & Belt Corner
-  addCluster(0.285, 2.8, ['watermelon', 'soda'], -1, 'aisle');           // 7
+  addCluster(0.285, 2.8, ['vacuum', 'oil'], -1, 'aisle');                // 7
   addCluster(0.35, -2.6, ['tv', 'oil'], -1, 'conveyor');                 // 8
   addCluster(0.415, 2.4, ['soda', 'flour', 'tp'], -1, 'conveyor');       // 6
 
@@ -80,7 +80,7 @@ function buildGoodsPlacements(spline) {
   // Corner 5: Pallet Dip & Forklift 2
   addCluster(0.605, 3.4, ['tv', 'soda'], -1, 'value');                   // 9
   addCluster(0.655, -3.0, ['oil', 'flour', 'tp'], -1, 'aisle');          // 5
-  addCluster(0.72, 3.0, ['watermelon', 'soda', 'tp'], -1, 'aisle');      // 8
+  addCluster(0.72, 3.0, ['vacuum', 'oil', 'tp'], -1, 'aisle');           // 8
 
   // Corner 6: Truck Bend (high-value freight goods)
   addCluster(0.785, -3.6, ['turkey', 'flour', 'oil'], -1, 'value');      // 9

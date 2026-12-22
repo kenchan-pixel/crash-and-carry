@@ -94,6 +94,7 @@ export function createRaceSound(ctx) {
     playLapChime: (isFinalLap) => till.lap(isFinalLap),
     playFinishFanfare: () => till.finish(),
     playThrow: (goodId) => crashes.throwGood(desk.effects, goodId),
+    playHorn: (isAirHorn) => crashes.honk(desk.effects, isAirHorn),
     playBoost: (tier) => crashes.boostKick(desk.effects, tier),
     playKnock: () => crashes.knock(desk.effects),
   };

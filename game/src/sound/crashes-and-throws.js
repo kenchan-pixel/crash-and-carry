@@ -1,4 +1,4 @@
-// Everything that flies, lands, bursts or scrapes. Each sound is played into `out`, which may be
+// Everything that flies, lands, bursts, scrapes or honks. Each sound is played into `out`, which may be
 // somewhere to the left or right of the player (see where-it-comes-from.js).
 
 export function createCrashesAndThrows({ tone, noise }) {
@@ -76,6 +76,11 @@ export function createCrashesAndThrows({ tone, noise }) {
       tone(out, { freq: 1200, to: 2400, length: 0.2, gain: 0.05, attack: 0.05 });
     },
     flour: poof,
+    // Click of the switch; the motor itself is in rolling-cart.js for as long as it runs
+    vacuum(out) {
+      noise(out, { freq: 1900, q: 1.8, length: 0.04, gain: 0.2 });
+      tone(out, { type: 'sine', freq: 170, to: 90, length: 0.1, gain: 0.2 });
+    },
   };
 
   // Melons and turkeys are heavy: a swing through the air, then a rolling thud
@@ -84,11 +89,24 @@ export function createCrashesAndThrows({ tone, noise }) {
     tone(out, { type: 'sine', freq: 210, to: 95, length: 0.2, gain: 0.26, delay: 0.1 });
   }
 
+  // The album prize is a chord of lorry horns; every other cart has a rubber bulb
+  function honk(out, isAirHorn) {
+    if (isAirHorn) {
+      for (const freq of [277, 349, 440]) {
+        tone(out, { type: 'sawtooth', freq, to: freq * 0.985, length: 0.8, hold: 0.45, gain: 0.07, attack: 0.03 });
+        tone(out, { freq: freq / 2, length: 0.7, hold: 0.4, gain: 0.08, attack: 0.04 });
+      }
+    } else {
+      tone(out, { type: 'square', freq: 310, to: 440, length: 0.12, gain: 0.07, hold: 0.05 });
+      tone(out, { type: 'square', freq: 430, to: 250, length: 0.2, gain: 0.07, hold: 0.05, delay: 0.1 });
+    }
+  }
+
   function boostKick(out, tier) {
     const root = [330, 392, 494, 587][tier];
     for (let i = 0; i <= tier; i++) tone(out, { freq: root * 1.25 ** i, to: root * 1.25 ** i * 1.5, length: 0.16, gain: 0.09, delay: i * 0.045 });
     noise(out, { freq: 500, to: 1900, length: 0.24, gain: 0.2, attack: 0.03 });
   }
 
-  return { splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
+  return { splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, honk, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
 }
