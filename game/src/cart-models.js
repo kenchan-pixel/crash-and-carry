@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { DRIFT, HEX } from './tuning.js';
-import { addInkOutline, getToyMaterial } from './ink-outline.js';
+import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { mergePainted } from './toy-shapes.js';
 import { BASKET, buildCartBody } from './cart-body-models.js';
 import { FRONT_AXLE, REAR_AXLE, buildAxle } from './cart-wheels.js';
@@ -42,6 +42,7 @@ function createJointedMesh(geometry, joints) {
   const mesh = new THREE.SkinnedMesh(geometry, getToyMaterial());
   mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 4);
+  castBigShapesOnly(mesh);
   addInkOutline(mesh);
   return mesh;
 }
@@ -58,7 +59,7 @@ function assembleRig(spec, levels) {
   const pile = createBasketPile();
   pile.group.position.set(0, BASKET.pileY, BASKET.centreZ);
   const plate = createNumberPlate(spec.number);
-  plate.position.set(0, 1.06, -1.51);
+  plate.position.set(0, 1.05, -1.5);
   plate.rotation.set(-0.16, Math.PI, 0, 'YXZ');
   const shield = createHazardMesh('tv');
   shield.position.set(0, 0.55, -2.05);

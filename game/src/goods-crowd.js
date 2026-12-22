@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { GOODS_CATALOG } from './tuning.js';
-import { addInkOutline, getToyMaterial } from './ink-outline.js';
+import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { GOOD_SIZES, buildGoodGeometry } from './goods-shapes.js';
 import { createFloorPickupMarkers } from './floor-pickup-markers.js';
 
@@ -23,7 +23,7 @@ export function createGoodsCrowd() {
   for (const goodId of Object.keys(GOODS_CATALOG)) {
     for (const golden of [false, true]) {
       const mesh = new THREE.InstancedMesh(buildGoodGeometry(goodId, golden), getToyMaterial(), PER_KIND);
-      mesh.castShadow = mesh.receiveShadow = true;
+      castBigShapesOnly(mesh);
       mesh.frustumCulled = false;
       const outline = addInkOutline(mesh);
       kinds.set(`${goodId}:${golden}`, { mesh, outline, count: 0 });
@@ -58,9 +58,13 @@ export function createGoodsCrowd() {
     standIn.matrixWorld.decompose(lift, turn, scale);
     scale.multiplyScalar(FLOOR_SCALE);
     lift.y = y + FLOAT_HEIGHT + flight;
-    if (flight > 0) turn.setFromEuler(tumble.set(flight * 2.2, x + z, flight * 1.4));
+    // Tumbling through the air, or swaying gently with the best side towards the shopper
+    if (flight > 0) tumble.set(flight * 2.2, x + z, flight * 1.4);
+    else tumble.set(0, Math.atan2(eye.x - x, eye.z - z) + Math.sin(standIn.rotation.y) * 0.5, 0);
+    turn.setFromEuler(tumble);
     matrix.compose(lift, turn, scale);
-    const topY = lift.y + GOOD_SIZES[good.goodId][1] * scale.y;
+    if (flight > 0) return;
+    const topY = lift.y + (GOOD_SIZES[good.goodId][1] + (good.goodId === 'tv' ? 0.3 : 0)) * scale.y;
     markers.mark(good, x, z, topY, standIn.rotation.y * 0.4, eye.distanceTo(sight.center));
   }
 

@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
-import { ball, bentTube, dome, flatCutout, hoop, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
+import { ball, bentTube, block, dome, flatCutout, hoop, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
 
 const FORWARD = [Math.PI / 2, 0, 0];
 
@@ -10,7 +10,7 @@ const FORWARD = [Math.PI / 2, 0, 0];
 function pennantOnPole(poleHex, flagHex, stripeHex) {
   const [x, z] = [-0.82, -1.38];
   return [
-    painted(wireBetween([x, 0.7, z], [x, 3.1, z], 0.035, 6), poleHex),
+    painted(wireBetween([x, 0.7, z], [x, 3.1, z], 0.028, 6), poleHex),
     painted(ball(0.09, 8), HEX.mustard, [x, 3.14, z]),
     painted(flatCutout([[0, 0.34], [-1.12, 0], [0, -0.34]], 0.06), flagHex, [x - 0.03, 2.7, z], { turn: [0, -0.5, 0] }),
     painted(flatCutout([[-0.3, 0.255], [-0.62, 0.155], [-0.62, -0.155], [-0.3, -0.255]], 0.09), stripeHex, [x - 0.03, 2.7, z], { turn: [0, -0.5, 0], ink: 0 }),
@@ -25,7 +25,7 @@ function parasol(colorHex, panelHex) {
   ];
   const slice = Math.PI / 4;
   for (let i = 0; i < 8; i++) {
-    const panel = new THREE.SphereGeometry(1.05, 3, 4, i * slice, slice, 0, Math.PI * 0.44);
+    const panel = new THREE.SphereGeometry(0.95, 3, 4, i * slice, slice, 0, Math.PI * 0.44);
     parts.push(painted(panel, i % 2 ? panelHex : colorHex, [0, 2.86, 0.1], { size: [1, 0.6, 1] }));
   }
   return parts;
@@ -58,7 +58,7 @@ function gramophoneHorn(brassHex) {
   return [
     painted(bentTube([[-0.8, 0.8, 0.0], [-0.95, 1.4, -0.05], [-0.86, 1.95, -0.2], [-0.86, 2.15, -0.5]], 0.08, { segments: 12 }), HEX.wood),
     painted(tube(0.56, 0.09, 0.72, 12), brassHex, [-0.88, 2.4, -0.78], { turn: [-Math.PI / 2 + 0.55, 0, 0] }),
-    painted(tube(0.44, 0.44, 0.05, 12), HEX.ink, [-0.88, 2.6, -1.1], { turn: [-Math.PI / 2 + 0.55, 0, 0], ink: 0 }),
+    painted(tube(0.44, 0.44, 0.05, 12), HEX.orangeMuted, [-0.88, 2.6, -1.1], { turn: [-Math.PI / 2 + 0.55, 0, 0], ink: 0 }),
   ];
 }
 
@@ -67,7 +67,7 @@ function baguettes() {
   const loaf = (x, lean, height) => [
     painted(pill(0.14, 1.35, 8), HEX.floorB, [x, height, 0.02], { turn: [0.1, 0, lean] }),
     ...[-0.4, 0, 0.4].map((step) =>
-      painted(roundedBox(0.3, 0.07, 0.3, 0.03), HEX.wood, [x - Math.sin(lean) * step, height + step, 0.02 + step * 0.1], { turn: [0.1, 0, lean + 0.5], ink: 0 })
+      painted(block(0.3, 0.07, 0.3), HEX.wood, [x - Math.sin(lean) * step, height + step, 0.02 + step * 0.1], { turn: [0.1, 0, lean + 0.5], ink: 0 })
     ),
   ];
   return [...loaf(-0.78, 0.28, 2.0), ...loaf(-0.56, 0.02, 2.2), painted(tube(0.36, 0.3, 0.6, 10), HEX.tomato, [-0.66, 1.3, 0.02])];

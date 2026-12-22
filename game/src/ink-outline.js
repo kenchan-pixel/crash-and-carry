@@ -90,8 +90,26 @@ export function getVertexColorMatteMaterial() {
 
 // Smooth-shaded ink for rounded toys, so the dot screen wraps around curves instead of stepping.
 export function getToyMaterial() {
-  sharedToyMat ??= createPrintMaterial({ color: 0xffffff, vertexColors: true, flatShading: false });
+  if (sharedToyMat) return sharedToyMat;
+  sharedToyMat = createPrintMaterial({ color: 0xffffff, vertexColors: true, flatShading: false });
+  const printShader = sharedToyMat.onBeforeCompile;
+  sharedToyMat.onBeforeCompile = (shader) => {
+    printShader(shader);
+    // Toys always stand in the light: they take no cast shadows and their light wraps a little from above,
+    // so a cart stays bright and readable even when it races through the shade of a shelf.
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_pars_begin>', THREE.ShaderChunk.lights_pars_begin.replace('uniform bool receiveShadow;', 'const bool receiveShadow = false;'))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(0.0, 0.62, 0.0, 0.0)).xyz);');
+  };
+  sharedToyMat.customProgramCacheKey = () => 'halftone-toy';
   return sharedToyMat;
+}
+
+// Lets only the big shapes of a toy into the shadow pass; tiny parts would cost triangles for nothing.
+export function castBigShapesOnly(toy) {
+  toy.castShadow = true;
+  toy.onBeforeShadow = () => toy.geometry.setDrawRange(0, toy.geometry.userData.shadowCount);
+  toy.onAfterShadow = () => toy.geometry.setDrawRange(0, Infinity);
 }
 
 // The outline is the same mesh drawn inside out and grown along its `outlineDir` attribute.

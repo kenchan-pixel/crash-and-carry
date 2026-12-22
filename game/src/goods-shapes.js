@@ -1,8 +1,8 @@
 // The seven supermarket goods as chunky toys. Each stands on y = 0 and shows its best side to +Z.
 
-import { HEX } from './tuning.js';
-import { ball, bentTube, flatCutout, mergePainted, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
 import * as THREE from 'three';
+import { HEX } from './tuning.js';
+import { ball, bentTube, block, flatCutout, mergePainted, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
 
 const FACING_FRONT = [Math.PI / 2, 0, 0];
 const SIDEWAYS = [0, 0, Math.PI / 2];
@@ -40,7 +40,7 @@ function television() {
     );
   }
   [HEX.tomato, HEX.mustard, HEX.paper, HEX.orange].forEach((hex, i) =>
-    parts.push(painted(roundedBox(0.1, 0.1, 0.03, 0.01), hex, [-0.24 + i * 0.1, 0.25, 0.325], { ink: 0 }))
+    parts.push(painted(block(0.1, 0.1, 0.03), hex, [-0.24 + i * 0.1, 0.25, 0.325], { ink: 0 }))
   );
   return parts;
 }
@@ -130,9 +130,9 @@ function flourSack() {
     painted(tube(0.13, 0.13, 0.06, 10), HEX.tomato, [0, 0.61, 0]),
     painted(tube(0.22, 0.1, 0.13, 8), HEX.paper, [0, 0.69, 0]),
     painted(tube(0.18, 0.18, 0.41, 14), HEX.tomato, [0, 0.28, 0], { turn: FACING_FRONT, ink: 0.3 }),
-    painted(roundedBox(0.045, 0.24, 0.43, 0.015), HEX.mustard, [0, 0.28, 0], { ink: 0 }),
-    painted(roundedBox(0.17, 0.04, 0.43, 0.015), HEX.mustard, [0, 0.32, 0], { ink: 0, turn: [0, 0, 0.5] }),
-    painted(roundedBox(0.17, 0.04, 0.43, 0.015), HEX.mustard, [0, 0.25, 0], { ink: 0, turn: [0, 0, -0.5] }),
+    painted(block(0.045, 0.24, 0.43), HEX.mustard, [0, 0.28, 0], { ink: 0 }),
+    painted(block(0.17, 0.04, 0.43), HEX.mustard, [0, 0.32, 0], { ink: 0, turn: [0, 0, 0.5] }),
+    painted(block(0.17, 0.04, 0.43), HEX.mustard, [0, 0.25, 0], { ink: 0, turn: [0, 0, -0.5] }),
   ];
 }
 
@@ -157,7 +157,7 @@ export function buildPaperTrail() {
     const turn = [Math.sin(i * 1.9) * 0.18, Math.cos(i) * 0.25, 0];
     const at = [Math.sin(i * 1.2) * 0.24, 0.07 + Math.abs(Math.sin(i * 1.9)) * 0.1, -1.3 + i * 0.44];
     parts.push(painted(roundedBox(0.5, 0.04, 0.48, 0.015), HEX.paper, at, { turn }));
-    parts.push(painted(roundedBox(0.51, 0.05, 0.06, 0.015), HEX.teal, at, { turn, ink: 0 }));
+    parts.push(painted(block(0.51, 0.05, 0.06), HEX.teal, at, { turn, ink: 0 }));
   }
   parts.push(painted(tube(0.3, 0.3, 0.5, 14), HEX.paper, [0.1, 0.3, 1.75], { turn: SIDEWAYS }));
   parts.push(painted(tube(0.12, 0.12, 0.53, 10), HEX.teal, [0.1, 0.3, 1.75], { turn: SIDEWAYS, ink: 0 }));

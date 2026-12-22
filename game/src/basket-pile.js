@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createGoodMesh } from './goods-models.js';
 import { GOOD_SIZES } from './goods-shapes.js';
 
-const PILE_SCALE = 1.14;
+const PILE_SCALE = 1.16;
 const PILE_SPOTS = [
   [-0.31, -0.26], [0.33, -0.24], [0.02, -0.2], [0.28, 0.3], [-0.3, 0.3], [-0.24, -0.16], [0.26, -0.12], [0, 0.06],
 ];

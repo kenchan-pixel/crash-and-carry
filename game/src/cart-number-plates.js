@@ -36,6 +36,6 @@ export function createNumberPlate(number) {
   if (!plateMaterials.has(number)) {
     plateMaterials.set(number, createMatteMaterial(0xffffff, { map: drawPlate(number), unlit: true }));
   }
-  plateGeometry ??= new THREE.PlaneGeometry(0.92, 0.575);
+  plateGeometry ??= new THREE.PlaneGeometry(0.86, 0.5375);
   return new THREE.Mesh(plateGeometry, plateMaterials.get(number));
 }

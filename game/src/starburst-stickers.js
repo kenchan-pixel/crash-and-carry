@@ -2,6 +2,7 @@
 // All of them live on one printed sheet and always face the shopper, so any number costs one draw.
 
 import * as THREE from 'three';
+import { createPlacements, turnTowardsEye } from './paper-cutouts.js';
 import { GOLDEN_GOOD_MULTIPLIER, GOODS_CATALOG, PALETTE } from './tuning.js';
 
 const CELL = 256;
@@ -65,7 +66,7 @@ function printSheet() {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(isWord ? -0.14 : -0.06);
-    ctx.font = `400 ${isWord ? 62 : text.length > 3 ? 70 : 84}px "Bowlby One"`;
+    ctx.font = `400 ${isWord ? 62 : text.length > 3 ? 58 : 78}px "Bowlby One"`;
     const { actualBoundingBoxAscent: rise } = ctx.measureText(text);
     if (ink === PALETTE.paper) {
       ctx.strokeStyle = PALETTE.ink;
@@ -85,17 +86,10 @@ function printSheet() {
 function createStickerMaterial() {
   const material = new THREE.MeshBasicMaterial({ map: printSheet(), alphaTest: 0.4 });
   material.onBeforeCompile = (shader) => {
+    turnTowardsEye(shader);
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'attribute vec2 sheetCell;\nattribute vec4 placement;\nattribute vec2 rollAndPull;\nvoid main() {')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (uv + sheetCell) / vec2(${COLUMNS}.0, ${ROWS}.0);`)
-      .replace(
-        '#include <project_vertex>',
-        `vec4 mvPosition = viewMatrix * vec4(placement.xyz, 1.0);
-        float c = cos(rollAndPull.x), s = sin(rollAndPull.x);
-        mvPosition.xy += mat2(c, s, -s, c) * position.xy * placement.w;
-        mvPosition.xyz *= 1.0 - min(0.6, rollAndPull.y / max(1.0, -mvPosition.z));
-        gl_Position = projectionMatrix * mvPosition;`
-      );
+      .replace('void main() {', 'attribute vec2 sheetCell;\nvoid main() {')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (uv + sheetCell) / vec2(${COLUMNS}.0, ${ROWS}.0);`);
   };
   return material;
 }
@@ -110,34 +104,24 @@ export function createStickerBatch(capacity) {
   geometry.setAttribute('position', square.attributes.position);
   geometry.setAttribute('uv', square.attributes.uv);
   const cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
-  const placements = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-  const rolls = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  const placements = createPlacements(geometry, capacity);
   geometry.setAttribute('sheetCell', cells);
-  geometry.setAttribute('placement', placements);
-  geometry.setAttribute('rollAndPull', rolls);
-  geometry.instanceCount = 0;
   const mesh = new THREE.Mesh(geometry, stickerMaterial);
   mesh.frustumCulled = false;
-  let count = 0;
 
   return {
     mesh,
-    clear() {
-      count = 0;
-    },
+    clear: placements.clear,
     // `pull` lifts the sticker towards the eye (in metres) without changing its size on screen.
     stick(key, x, y, z, radius, roll = 0, pull = 0) {
-      if (count >= capacity) return;
+      const slot = placements.add(x, y, z, radius, roll, pull);
+      if (slot < 0) return;
       const cell = CELL_OF.get(key);
-      cells.setXY(count, cell % COLUMNS, ROWS - 1 - Math.floor(cell / COLUMNS));
-      placements.setXYZW(count, x, y, z, radius);
-      rolls.setXY(count, roll, pull);
-      count += 1;
+      cells.setXY(slot, cell % COLUMNS, ROWS - 1 - Math.floor(cell / COLUMNS));
     },
     print() {
-      geometry.instanceCount = count;
-      mesh.visible = count > 0;
-      cells.needsUpdate = placements.needsUpdate = rolls.needsUpdate = true;
+      cells.needsUpdate = true;
+      mesh.visible = placements.upload() > 0;
     },
   };
 }
