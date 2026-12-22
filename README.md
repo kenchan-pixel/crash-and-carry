@@ -55,7 +55,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - Every number that can be tuned is in `tuning.js`.
 
 ```sh
-node --test tests/simulation.test.mjs tests/save-slot.test.mjs   # rules, goods conservation, saves
+node --test "tests/*.test.mjs"                                    # rules, goods conservation, goals, saves
 node tests/race-balance.mjs 20                                   # who wins, over 160 seeded races
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```

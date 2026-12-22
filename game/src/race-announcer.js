@@ -83,6 +83,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
           ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note,
           ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
         );
+      } else if (ev.type === 'shopping-list-swap') {
+        hud.showToast('SOLD OUT: NEW LIST!', ev.label, PALETTE.mustard);
       } else if (ev.type === 'pyramid-collapse') {
         hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);
       }

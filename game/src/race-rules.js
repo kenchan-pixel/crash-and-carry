@@ -22,29 +22,7 @@ import {
   computeStampsEarned,
 } from './time-multiplier.js';
 import { computeRivalInput } from './rival-shoppers.js';
-
-const SHOPPING_LISTS = [
-  {
-    id: 'two-melons',
-    label: 'FINISH WITH 2 MELONS',
-    check: (racer) => racer.basket.items.filter((i) => i.goodId === 'watermelon').length >= 2,
-  },
-  {
-    id: 'clean-checkout',
-    label: 'CLEAN RUN: ZERO SPINS',
-    check: (racer) => racer.timesSpun === 0 && racer.finished,
-  },
-  {
-    id: 'big-basket',
-    label: 'CARRY $140+ ACROSS LINE',
-    check: (racer) => getBasketValue(racer.basket) >= 140,
-  },
-  {
-    id: 'melon-hit',
-    label: 'TAG A RIVAL WITH MELON',
-    check: (racer) => racer.melonHitsLanded >= 1,
-  },
-];
+import { createShoppingList } from './shopping-list.js';
 
 function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
@@ -141,7 +119,7 @@ export function createRaceSimulation(circuit, options = {}) {
   const stock = createShelfStock(circuit, seed);
   const itemWorld = createItemWorld();
   const droppedGoods = [];
-  const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
+  const shoppingList = createShoppingList(seed);
 
   const state = {
     seed,
@@ -405,21 +383,8 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...pyrEvs);
 
     // 4. Item projectiles, slicks, TP ribbons & single-spin hits
-    const onSpinHit = (target, attackerId, sourceKind) => {
-      const ev = applySingleSpinHit(
-        target,
-        attackerId,
-        sourceKind,
-        state.droppedGoods,
-        circuit,
-        state.rng
-      );
-      if (ev && ev.type === 'spin-hit' && sourceKind === 'watermelon') {
-        const atk = state.racers.find((r) => r.id === attackerId);
-        if (atk) atk.melonHitsLanded += 1;
-      }
-      return ev;
-    };
+    const onSpinHit = (target, attackerId, sourceKind) =>
+      applySingleSpinHit(target, attackerId, sourceKind, state.droppedGoods, circuit, state.rng);
 
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
@@ -523,6 +488,8 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...dropEvs);
 
     updateRankings();
+    const listSwap = state.shoppingList.follow(state.eventsQueue, state);
+    if (listSwap) state.eventsQueue.push(listSwap);
 
     // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
     if (
@@ -621,7 +588,7 @@ export function createRaceSimulation(circuit, options = {}) {
           : `8 SHOPPERS · 7 GOODS · ${circuit.name} · 3 LAPS`,
       shoppingList: {
         label: state.shoppingList.label,
-        done: state.shoppingList.check(p),
+        done: state.shoppingList.isDone(p),
       },
     };
   }
@@ -641,7 +608,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const sorted = sortFinalStandings(standingsRaw);
     const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
-    const shoppingListDone = state.shoppingList.check(state.player);
+    const shoppingListDone = state.shoppingList.isDone(state.player);
     const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
     const stampView = getStampCardView({
