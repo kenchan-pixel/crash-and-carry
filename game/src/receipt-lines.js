@@ -38,7 +38,8 @@ export function subtotalLine({ goodsValue }) {
   return row('GOODS', dollars(goodsValue), 'is-subtotal');
 }
 
-export function multiplierLine({ finishOrder, multiplier, standings }) {
+export function multiplierLine({ finishOrder, multiplier, standings, timedOut }) {
+  if (timedOut) return row('CHECKOUT CLOSED', times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
   const player = standings.find((shopper) => shopper.isPlayer);
   const label = finishOrder === 1 ? 'FIRST ACROSS' : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;

@@ -10,7 +10,7 @@ export function fileRaceResult(sim, menus, isCupRace) {
   const savePatch = {
     totalStamps: rec.totalStamps,
     racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
-    wins: (prevProg.wins ?? 0) + (rec.rank === 1 ? 1 : 0),
+    wins: (prevProg.wins ?? 0) + (rec.rank === 1 && !rec.timedOut ? 1 : 0),
     bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
   };
   let cupSummary = null;

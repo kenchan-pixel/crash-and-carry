@@ -77,6 +77,7 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     itemUseByGood: {},
     unstickCount: 0,
     touchingWall: false,
+    timedOut: false, // still in the aisles when the checkout gate closed
     expressStage: 0,
     expressAbandoned: false,
   };
@@ -502,6 +503,7 @@ export function createRaceSimulation(circuit, options = {}) {
       for (const r of state.racers) {
         if (!r.finished) {
           r.finished = true;
+          r.timedOut = true;
           r.finishTime = state.raceElapsedSec;
           r.finishOrder = ++state.finishCount;
           r.finishMultiplier = MULTIPLIER.floor;
@@ -606,8 +608,10 @@ export function createRaceSimulation(circuit, options = {}) {
     const sorted = sortFinalStandings(standingsRaw);
     const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
-    const shoppingListDone = state.shoppingList.isDone(state.player);
-    const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
+    // Stamps and the shopping list are for shoppers who reach the checkout.
+    const { timedOut } = state.player;
+    const shoppingListDone = !timedOut && state.shoppingList.isDone(state.player);
+    const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
     const stampView = getStampCardView({
       ...progressBefore,
@@ -633,7 +637,8 @@ export function createRaceSimulation(circuit, options = {}) {
       goodsValue: playerStanding.goodsValue,
       multiplier: playerStanding.multiplier,
       multiplierLabel:
-        state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+        timedOut ? 'CHECKOUT CLOSED' : state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+      timedOut,
       totalDue: playerStanding.totalDue,
       standings,
       stampsEarned,

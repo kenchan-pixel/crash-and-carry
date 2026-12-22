@@ -11,7 +11,7 @@ export const THROW_EFFECTS = Object.freeze({
   oil: { name: 'OIL', effect: 'SLICK' },
   tp: { name: 'ROLL', effect: 'SLOWS' },
   turkey: { name: 'TURKEY', effect: 'PIERCES 2' },
-  flour: { name: 'FLOUR', effect: 'BLINDS' },
+  flour: { name: 'FLOUR', effect: 'SLOW CLOUD' },
   vacuum: { name: 'VACUUM', effect: 'PULLS GOODS' },
 });
 

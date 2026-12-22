@@ -13,9 +13,9 @@ import { createTitleScreen } from './title-screen.js';
 
 const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
 
-export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks }) {
+export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage }) {
   const settings = createPlayerSettings({ onChange: callbacks.onSettingsChange });
-  const progress = createShopperProgress();
+  const progress = createShopperProgress(openProgressStorage);
   let openMenu = null; // null | 'title' | 'pause'
   let returnFocusTo = null;
 
