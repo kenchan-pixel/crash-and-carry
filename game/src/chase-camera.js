@@ -20,23 +20,25 @@ export function createChaseCamera(camera) {
 
   let currentFov = CAMERA.baseFov;
   let targetFov = CAMERA.baseFov;
-  let titleAngle = -0.65;
+  let titleClock = 0;
   let finishClock = 0;
   let smoothLateral = 0;
 
   function computeTarget(mode, playerRacer, circuit, dt, reducedMotion, snap) {
     if (mode === 'title') {
-      if (!reducedMotion && !snap) {
-        titleAngle += dt * 0.15;
-      }
-      const anchor = circuit?.spline ? circuit.spline.sampleAtS(0) : { x: 0, z: 0 };
-      const radius = 29;
-      targetPos.set(
-        anchor.x + Math.sin(titleAngle) * radius + 12,
-        14.8,
-        anchor.z + Math.cos(titleAngle) * radius + 14
-      );
-      targetLook.set(anchor.x + 8, 2.4, anchor.z + 10);
+      // Low in front of the starting grid, all eight carts grinning at the shopper. The flyer covers
+      // the left half of the screen, so aim to the left of the carts to seat them in the right half.
+      if (!reducedMotion && !snap) titleClock += dt;
+      const slots = circuit?.gridSlots ?? [];
+      const pole = slots[0] ?? { x: 0, z: 0, heading: 0 };
+      const last = slots[slots.length - 1] ?? pole;
+      const facing = pole.heading + 0.34 + Math.sin(titleClock * 0.22) * 0.14;
+      const outX = Math.sin(facing);
+      const outZ = Math.cos(facing);
+      const midX = pole.x * 0.72 + last.x * 0.28;
+      const midZ = pole.z * 0.72 + last.z * 0.28;
+      targetPos.set(midX + outX * 13.5, 3.5, midZ + outZ * 13.5);
+      targetLook.set(midX - outZ * 5.2, 0.5, midZ + outX * 5.2);
       targetFov = 56;
       return;
     }
@@ -77,7 +79,9 @@ export function createChaseCamera(camera) {
     if (mode === 'finish') {
       if (!reducedMotion && !snap) finishClock += dt;
       const sway = reducedMotion ? 0 : Math.sin(finishClock * 0.65) * 0.1;
-      const fh = h + sway;
+      // Stand on the shelf side and look across the open aisle, so rivals fill the background, not a shelf.
+      const shelfSide = Math.max(-1, Math.min(1, (playerRacer?.lateralOffset ?? 0) / 3));
+      const fh = h + sway - shelfSide * CAMERA.finishOpenAisleYaw;
       const ffX = Math.sin(fh);
       const ffZ = Math.cos(fh);
       // Camera looks back at cart along -fwd, so screen-right is (+cos(h), -sin(h))

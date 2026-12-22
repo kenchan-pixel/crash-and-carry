@@ -1,0 +1,35 @@
+// Player settings: volumes, print quality, reduced motion and automatic push-start.
+
+import { createSaveSlot } from './save-slot.js';
+
+export const SETTINGS_KEY = 'crash_and_carry_settings_v1';
+export const QUALITY_LEVELS = Object.freeze(['low', 'medium', 'high']);
+
+function cleanVolume(value, usual) {
+  const volume = Number(value ?? usual);
+  return Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : usual;
+}
+
+export function cleanSettings(raw) {
+  const saved = raw && typeof raw === 'object' ? raw : {};
+  return {
+    musicVolume: cleanVolume(saved.musicVolume, 0.55),
+    sfxVolume: cleanVolume(saved.sfxVolume, 0.8),
+    announceVolume: cleanVolume(saved.announceVolume, 0.85),
+    reducedMotion: Boolean(saved.reducedMotion),
+    quality: QUALITY_LEVELS.includes(saved.quality) ? saved.quality : 'high',
+    autoPush: Boolean(saved.autoPush),
+  };
+}
+
+export function createPlayerSettings({ onChange, openStorage }) {
+  const slot = createSaveSlot(SETTINGS_KEY, cleanSettings, openStorage);
+  let settings = slot.load();
+
+  function change(changes) {
+    settings = slot.store({ ...settings, ...changes });
+    onChange({ ...settings });
+  }
+
+  return { get: () => ({ ...settings }), change };
+}

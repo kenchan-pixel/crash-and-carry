@@ -83,8 +83,10 @@ export const CART = Object.freeze({
   accelPenaltyPerLoadSec: 0.05,
   turnPenaltyPerLoad: 0.01,
   pushPenaltyPerLoad: 0.012,
-  wallBounceRestitution: 0.35,
-  wallSlowFactor: 0.72,
+  wallImpactLoss: 0.5, // share of speed lost driving square into a shelf; a glancing brush costs almost nothing
+  wallScrapeDecel: 5.0, // m/s lost per second while leaning on a shelf
+  wallBounceRad: 0.05,
+  wallHardHit: 0.42,
   stuckSpeedThreshold: 1.4,
   stuckResetSec: 2.0,
   cartBumpSeparation: 2.15,
@@ -98,6 +100,8 @@ export const DRIFT = Object.freeze({
   boostSpeedBonus: 6.0,
   visualSlipAngleRad: (25 * Math.PI) / 180,
   turnMultiplier: 1.28,
+  baseSteer: 0.54, // a drift turns this much on its own; steering tightens it to 0.96 or opens it to 0.12
+  steerRange: 0.42,
   speedHoldFactor: 0.94,
 });
 
@@ -139,11 +143,11 @@ export const EXPRESS_LANE = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  chaseBack: 7.8,
-  chaseHeight: 3.75,
-  chaseLookAhead: 5.5,
-  baseFov: 60,
-  boostFov: 70,
+  chaseBack: 5.7,
+  chaseHeight: 3.35,
+  chaseLookAhead: 6.5,
+  baseFov: 58,
+  boostFov: 69,
   driftLateralShift: 0.8,
   tallStackHeightBonus: 0.4,
   tallStackThreshold: 12,
@@ -153,6 +157,7 @@ export const CAMERA = Object.freeze({
   finishFront: 7.6,
   finishHeight: 2.5,
   finishFov: 57,
+  finishOpenAisleYaw: 0.42,
 });
 
 export const GOODS_CATALOG = Object.freeze({

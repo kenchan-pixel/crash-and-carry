@@ -119,7 +119,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     const reverseSign = racer.speed < -0.1 ? -1 : 1;
     let effectiveSteer = input.steer;
     if (racer.drift.active) {
-      effectiveSteer = racer.drift.direction * 0.62 + input.steer * 0.68;
+      effectiveSteer = racer.drift.direction * DRIFT.baseSteer + input.steer * DRIFT.steerRange;
     }
     const turnMult = racer.drift.active ? DRIFT.turnMultiplier : 1.0;
     racer.heading = normalizeAngle(
@@ -161,12 +161,22 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
       racer.x = proj.frame.x + proj.frame.rightX * clampedLat;
       racer.z = proj.frame.z + proj.frame.rightZ * clampedLat;
       racer.lateralOffset = clampedLat;
-      racer.speed *= CART.wallSlowFactor;
-      // Gently align heading along track tangent on wall scrape
-      const diff = normalizeAngle(proj.frame.heading - racer.heading);
-      racer.heading = normalizeAngle(racer.heading + diff * 0.35);
-      cancelDriftCharge(racer.drift);
-      wallHit = true;
+      // Slide along the shelf: lose speed only for the part of the motion that ran into it,
+      // then turn the nose along the aisle and a touch off the shelf so the cart rolls free.
+      const wallSide = Math.sign(proj.lateral);
+      const along = Math.cos(racer.heading - proj.frame.heading) >= 0 ? 0 : Math.PI;
+      const intoWall = -Math.sin(racer.heading - proj.frame.heading) * wallSide * Math.sign(racer.speed || 1);
+      if (intoWall > 0) {
+        if (!racer.touchingWall) racer.speed *= 1 - CART.wallImpactLoss * intoWall;
+        const freeHeading = proj.frame.heading + along + wallSide * CART.wallBounceRad * (along ? -1 : 1);
+        racer.heading = normalizeAngle(racer.heading + normalizeAngle(freeHeading - racer.heading) * 0.4);
+        if (intoWall > CART.wallHardHit) cancelDriftCharge(racer.drift);
+      }
+      racer.speed -= Math.sign(racer.speed) * Math.min(Math.abs(racer.speed), CART.wallScrapeDecel * dt);
+      wallHit = !racer.touchingWall;
+      racer.touchingWall = true;
+    } else if (Math.abs(proj.lateral) < maxLat - 0.25) {
+      racer.touchingWall = false;
     }
   }
 
@@ -180,6 +190,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     racer.stuckTimer += dt;
     if (racer.stuckTimer >= CART.stuckResetSec) {
       racer.stuckTimer = 0;
+      racer.unstickCount = (racer.unstickCount ?? 0) + 1;
       const safe = circuit.spline.sampleAtS(racer.trackS);
       racer.x = safe.x;
       racer.z = safe.z;
@@ -212,6 +223,8 @@ export function resolveCartToCartBumps(racers) {
     for (let j = i + 1; j < racers.length; j++) {
       const a = racers[i];
       const b = racers[j];
+      // Carts past the checkout are parked/coasting and untouchable
+      if (a.finished || b.finished) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const d2 = dx * dx + dz * dz;
