@@ -3,11 +3,15 @@
 // automatic unstick resets, lap/finish times and rival item use per circuit direction.
 //
 // Usage: node tests/race-balance.mjs [seedCount=20] [firstSeed=1977] [--json]
-//        node tests/race-balance.mjs [seedCount=30] --upgrades   win rate stock vs fully upgraded, and part by part
+//        node tests/race-balance.mjs [seedCount] --upgrades [--brief]   win rate stock vs fully upgraded,
+//        and (without --brief) with each part alone
 
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { SIM } from '../game/src/tuning.js';
 import { createCircuit } from '../game/src/circuits/index.js';
 import { createRaceSimulation } from '../game/src/race-rules.js';
+import { createSeededRandom } from '../game/src/seeded-random.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
 import { MAX_UPGRADE_LEVEL, UPGRADE_SPECS } from '../game/src/stamp-card.js';
 
@@ -17,11 +21,31 @@ const SEED_COUNT = Number(args[0] ?? 20);
 const FIRST_SEED = Number(args[1] ?? 1977);
 const CIRCUITS = ['fresh-hall', 'frozen-vault', 'loading-bay', 'closing-bell'];
 
-export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = 'finish' } = {}) {
+// The scripted driver takes the same line every time, so one lucky pickup would count in every race.
+// These hands wander off the line like a person's: a slow steering drift and a push tap that is a bit off.
+function withHumanHands(pressKeys, seed) {
+  const rng = createSeededRandom(seed * 31 + 7);
+  let drift = 0;
+  let aim = 0;
+  return (sim) => {
+    if (sim.state.tick % 24 === 0) aim = rng.range(-0.45, 0.45);
+    drift += (aim - drift) * 0.08;
+    const input = pressKeys(sim);
+    const { push } = sim.state.player;
+    if (push.mode === 'pushing' && push.stepConsumed === false && push.beatTimer < rng.range(-0.06, 0.12)) {
+      const lastStep = push.stepIndex === push.totalSteps - 1;
+      Object.assign(input, { pushTap: !lastStep, hopTap: lastStep });
+    }
+    return { ...input, steer: Math.max(-1, Math.min(1, input.steer + drift)) };
+  };
+}
+
+export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = 'finish', humanHands = false } = {}) {
   const circuit = createCircuit(circuitId, { reverse });
   const sim = createRaceSimulation(circuit, { seed, upgrades });
   sim.startRace();
-  const provider = createScriptedInputProvider(driver);
+  const script = createScriptedInputProvider(driver);
+  const provider = humanHands ? withHumanHands(script, seed) : script;
   const itemUse = {};
   const hits = { melonHits: 0, spins: 0 };
   let ticks = 0;
@@ -78,37 +102,62 @@ function pct(n, d) {
   return d ? `${Math.round((n / d) * 100)}%` : '-';
 }
 
+// Runs a list of races on every processor core and returns the player's places in the same order.
+async function racePlaces(jobs) {
+  const places = new Array(jobs.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(availableParallelism(), jobs.length) }, () =>
+      new Promise((resolve, reject) => {
+        const worker = new Worker(new URL(import.meta.url));
+        const hand = () => {
+          if (next >= jobs.length) return resolve(worker.terminate());
+          worker.postMessage({ index: next, ...jobs[next++] });
+        };
+        worker.on('message', ({ index, place }) => {
+          places[index] = place;
+          hand();
+        });
+        worker.on('error', reject);
+        hand();
+      })
+    )
+  );
+  return places;
+}
+
 // The same seeds on every track and in both directions, once per set of upgrades. The 'finish' driver
 // carries a middling load, the 'cover' driver fills the basket.
-function reportUpgrades() {
+async function reportUpgrades() {
   const slots = Object.keys(UPGRADE_SPECS);
   const only = (wanted) => Object.fromEntries(slots.map((slot) => [slot, wanted.includes(slot) ? MAX_UPGRADE_LEVEL : 0]));
-  const sets = [['stock', only([])], ['full', only(slots)], ...slots.map((slot) => [`only ${slot}`, only([slot])])];
-  const rows = [];
-  for (const [name, upgrades] of sets) {
-    const row = { upgrades: name };
-    let wins = 0;
-    let races = 0;
-    let rankSum = 0;
-    for (const driver of ['finish', 'cover']) {
-      let driverWins = 0;
-      for (const id of CIRCUITS) {
-        for (const reverse of [false, true]) {
-          for (let i = 0; i < SEED_COUNT; i++) {
-            const race = runBalancedRace(id, reverse, FIRST_SEED + i, { upgrades, driver });
-            driverWins += race.playerRank === 1 ? 1 : 0;
-            rankSum += race.playerRank;
-          }
-        }
-      }
-      const driven = CIRCUITS.length * 2 * SEED_COUNT;
-      row[`${driver} driver`] = `${((driverWins / driven) * 100).toFixed(1)}%`;
-      wins += driverWins;
-      races += driven;
-    }
-    rows.push({ ...row, 'all wins': `${((wins / races) * 100).toFixed(1)}%`, 'average place': (rankSum / races).toFixed(2), races });
-  }
-  console.table(rows);
+  const sets = [['stock', only([])], ['full', only(slots)]];
+  if (!process.argv.includes('--brief')) sets.push(...slots.map((slot) => [`only ${slot}`, only([slot])]));
+  const jobs = sets.flatMap(([name, upgrades]) =>
+    ['finish', 'cover'].flatMap((driver) =>
+      CIRCUITS.flatMap((circuitId) =>
+        [false, true].flatMap((reverse) =>
+          Array.from({ length: SEED_COUNT }, (_, i) => ({ name, upgrades, driver, circuitId, reverse, seed: FIRST_SEED + i }))
+        )
+      )
+    )
+  );
+  const places = await racePlaces(jobs);
+  const share = (list) => `${((list.filter((place) => place === 1).length / list.length) * 100).toFixed(1)}%`;
+  console.table(
+    sets.map(([name]) => {
+      const placesOf = (driver) => places.filter((_, i) => jobs[i].name === name && (!driver || jobs[i].driver === driver));
+      const all = placesOf();
+      return {
+        upgrades: name,
+        'finish driver wins': share(placesOf('finish')),
+        'cover driver wins': share(placesOf('cover')),
+        'all wins': share(all),
+        'average place': (all.reduce((sum, place) => sum + place, 0) / all.length).toFixed(2),
+        races: all.length,
+      };
+    })
+  );
 }
 
 function main() {
@@ -167,7 +216,11 @@ function main() {
   );
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('race-balance.mjs')) {
-  if (process.argv.includes('--upgrades')) reportUpgrades();
+if (!isMainThread) {
+  parentPort.on('message', ({ index, circuitId, reverse, seed, upgrades, driver }) => {
+    parentPort.postMessage({ index, place: runBalancedRace(circuitId, reverse, seed, { upgrades, driver, humanHands: true }).playerRank });
+  });
+} else if (process.argv[1].endsWith('race-balance.mjs')) {
+  if (process.argv.includes('--upgrades')) await reportUpgrades();
   else main();
 }

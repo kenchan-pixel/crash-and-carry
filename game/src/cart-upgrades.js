@@ -29,7 +29,7 @@ export const CART_UPGRADE_SPECS = Object.freeze({
   }),
   bumper: Object.freeze({
     label: 'BUMPER',
-    gives: (level) => `${['', 'FIRST HIT', 'FIRST 2 HITS', 'ALL HITS'][level]}: DROP 1 LESS`,
+    gives: (level) => `${['', '1ST HIT', '2 HITS', 'ALL HITS'][level]}: DROP 1 LESS`,
     costs: (level) => `-${percent(BUMPER.straightLoss[level])} SPEED`,
   }),
 });
