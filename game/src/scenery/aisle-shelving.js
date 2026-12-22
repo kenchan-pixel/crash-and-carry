@@ -64,7 +64,7 @@ function buildEndPanel(frames, bay, u, fromY, toY) {
   else frames.quad(corners[1], corners[0], corners[3], corners[2], ink);
 }
 
-// A big printed pack on the end of a tall run, so the step down to a low gondola never reads as a blank slab.
+// Big printed packs down the end of a run, so neither a run's end nor a step down reads as a blank slab.
 function hangEndPoster(goods, bay, u, fromY, toY) {
   const [, colourway, second] = bay.section;
   const size = Math.min(1.05, bay.depth - 0.12, toY - fromY - 0.45);
@@ -73,9 +73,12 @@ function hangEndPoster(goods, bay, u, fromY, toY) {
   const lift = (u === 1 ? 1 : -1) * 0.02;
   const at = (v, y) => bay.at(u + lift, u === 1 ? v : 1 - v, y);
   const poster = (y0, y1, cell) => goods.quad(at(v0, y0), at(v1, y0), at(v1, y1), at(v0, y1), 0xffffff, cell);
-  const top = toY - 0.2;
-  poster(top - size, top, labelOf(bay.index % 2 === 0 ? colourway : second, bay.index));
-  if (top - size - 0.3 > fromY) poster(top - size - 0.26, top - size - 0.04, { ...PRICE_STRIP, u1: (PRICE_STRIP.u0 + PRICE_STRIP.u1) / 2 });
+  const ticketPair = { ...PRICE_STRIP, u1: (PRICE_STRIP.u0 + PRICE_STRIP.u1) / 2 };
+  let design = bay.index;
+  for (let top = toY - 0.2; top - size > fromY; top -= size + 0.36, design++) {
+    poster(top - size, top, labelOf(design % 2 === 0 ? colourway : second, design));
+    if (top - size - 0.3 > fromY) poster(top - size - 0.26, top - size - 0.04, ticketPair);
+  }
 }
 
 function stockBay(goods, bay, topY, isFront) {
