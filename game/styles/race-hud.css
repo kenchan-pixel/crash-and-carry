@@ -1,0 +1,118 @@
+/* Paper cards on screen while racing. Corners only: the middle belongs to the race. */
+
+.print-label { font-size: 1.7rem; line-height: 1; letter-spacing: 0.05em; white-space: nowrap; }
+
+/* Top left: place, lap, gap, then the running order. */
+.position-corner { position: absolute; top: 1.4rem; left: 1.4rem; display: flex; flex-direction: column; align-items: flex-start; gap: 1.2rem; }
+.position-row { display: flex; align-items: stretch; gap: 1rem; }
+.place-card { display: flex; align-items: baseline; padding: 0.7rem 1.2rem 0.8rem; background: var(--mustard); font-family: var(--font-display); line-height: 0.9; }
+.place-card.is-first { background: var(--gold); }
+.place-number { font-size: 7.4rem; letter-spacing: -0.03em; }
+.place-suffix { align-self: flex-start; margin: 0.3rem 0 0 0.3rem; font-size: 3.4rem; }
+.place-field { margin-left: -0.6rem; font-size: 2.6rem; }
+.lap-card { display: flex; flex-direction: column; justify-content: center; gap: 0.4rem; padding: 0.6rem 1.3rem; background: var(--orange); color: var(--paper); }
+.lap-card.is-final { background: var(--tomato); }
+.lap-number { font-family: var(--font-display); font-size: 4.2rem; line-height: 0.9; }
+.gap-tag { align-self: flex-end; padding: 0.4rem 0.9rem; font-size: 2rem; line-height: 1; white-space: nowrap; }
+
+.running-order { width: 23rem; padding: 0.4rem 0; }
+.order-row { display: grid; grid-template-columns: 1.4rem 1.6rem 1fr auto; align-items: center; gap: 0.7rem; height: 2.7rem; padding: 0 0.9rem; font-size: 2rem; line-height: 1; white-space: nowrap; }
+.order-row.is-player { background: var(--mustard); }
+.order-chip { width: 1.6rem; height: 1.6rem; border: 0.2rem solid var(--ink); }
+.order-name { overflow: hidden; }
+.order-value { font-family: var(--font-display); font-size: 1.6rem; }
+
+/* Top right: shopping list pinned over the aisle map. */
+.map-corner { position: absolute; top: 1.4rem; right: 1.8rem; width: 21rem; }
+.shopping-list { padding: 0.7rem 0.9rem; background: var(--avocado); color: var(--paper); font-size: 1.8rem; line-height: 1.05; white-space: nowrap; }
+.shopping-list.is-done { background: var(--gold); color: var(--ink); }
+.shopping-list small { display: block; font-size: 1.4rem; letter-spacing: 0.06em; }
+.aisle-map { border-top: 0; }
+.aisle-map canvas { display: block; width: 100%; height: 22rem; }
+.aisle-map-name { padding: 0.4rem 0; background: var(--teal); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.06em; }
+
+/* Bottom left: load, EXPRESS limit, speed. */
+.load-corner { position: absolute; left: 1.4rem; bottom: 1.4rem; width: 31rem; }
+.load-card { padding: 0.9rem 1.1rem 0.8rem; }
+.load-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 0.6rem; }
+.load-count { font-family: var(--font-display); font-size: 2.6rem; line-height: 0.9; }
+.load-count small { font-size: 1.6rem; }
+.load-bar { display: flex; gap: 0.15rem; height: 2.8rem; padding: 0.2rem; border: 0.3rem solid var(--ink); background: var(--ink); }
+.load-cell { flex: 1; background: var(--paper-light); }
+.load-bar[data-weight='light'] .is-filled { background: var(--avocado); }
+.load-bar[data-weight='heavy'] .is-filled { background: var(--orange); }
+.load-bar[data-weight='full'] .is-filled { background: var(--tomato); }
+.express-scale { position: relative; height: 2.1rem; }
+.express-tick { position: absolute; top: -3.4rem; width: 0.5rem; height: 5.4rem; margin-left: -0.25rem; background: var(--ink); }
+.express-note, .load-warning { position: absolute; top: 0.5rem; font-size: 1.7rem; line-height: 1; white-space: nowrap; }
+.express-note { right: calc(100% - var(--express-at) + 0.6rem); }
+.express-note.is-open { color: var(--teal); }
+.load-warning { right: 0; color: var(--tomato); }
+.speed-tag { position: absolute; left: 0; bottom: calc(100% + 0.9rem); display: flex; align-items: baseline; gap: 0.5rem; padding: 0.4rem 1rem; background: var(--teal); color: var(--paper); font-size: 1.6rem; line-height: 1; }
+.speed-tag b { font-family: var(--font-display); font-weight: 400; font-size: 2.8rem; line-height: 0.95; }
+
+/* Bottom centre: the signature sum. */
+.till-corner { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.total-due-sum { position: relative; display: flex; align-items: flex-end; gap: 1.2rem; padding: 0.6rem 2rem 0.9rem; border-bottom: 0; white-space: nowrap; }
+.sum-part { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
+.sum-goods { font-family: var(--font-display); font-size: 5rem; line-height: 0.9; }
+.sum-total { font-family: var(--font-display); font-size: 6.6rem; line-height: 0.9; color: var(--tomato); }
+.total-due-sum.is-wide .sum-goods { font-size: 4rem; }
+.total-due-sum.is-wide .sum-total { font-size: 5rem; }
+.sum-burst { position: relative; width: 11.4rem; height: 6rem; }
+.sum-burst .price-burst { position: absolute; left: 0; bottom: -0.4rem; width: 11.4rem; height: 11.4rem; }
+.sum-burst b { position: absolute; left: 0; right: 0; bottom: 2.9rem; font-family: var(--font-display); font-weight: 400; font-size: 4.6rem; line-height: 1; text-align: center; letter-spacing: -0.04em; }
+.sum-burst.is-fraction b { font-size: 3.1rem; bottom: 3.7rem; }
+.burst-star { fill: var(--mustard); }
+.is-dropping .burst-star { fill: var(--tomato); }
+.is-dropping .sum-burst b { color: var(--paper); }
+.is-dropping .sum-burst { animation: price-drop 0.4s steps(2, end) infinite; }
+@keyframes price-drop { 50% { transform: scale(1.08); } }
+
+/* Bottom right: the good on top of the cart. */
+.next-good-corner { position: absolute; right: 1.8rem; bottom: 1.4rem; width: 32rem; }
+.next-good { display: grid; grid-template-columns: 12.4rem 1fr; height: 13.4rem; }
+.next-good-picture { position: relative; padding: 0.9rem; background: var(--teal); border-right: 0.3rem solid var(--ink); }
+.next-good-picture > div { width: 10.2rem; height: 10.6rem; }
+.next-good-picture > div:empty { border: 0.4rem dashed var(--paper); }
+.next-good.is-golden .next-good-picture { background: var(--gold); }
+.next-good-price { position: absolute; left: -1rem; bottom: -0.7rem; padding: 0.3rem 0.8rem; background: var(--mustard); border: 0.3rem solid var(--ink); font-family: var(--font-display); font-size: 2.6rem; line-height: 1; transform: rotate(-5deg); }
+.next-good-words { display: flex; flex-direction: column; min-width: 0; padding: 0.9rem 0.8rem 0.7rem 1rem; }
+.next-good-name { font-family: var(--font-display); font-size: 2.8rem; line-height: 0.95; white-space: nowrap; }
+.next-good.is-golden .next-good-name { font-size: 2.1rem; }
+.next-good-effect { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; font-size: 2.2rem; line-height: 1; white-space: nowrap; color: var(--tomato); }
+.key-cap { flex: none; min-width: 2.6rem; padding: 0.3rem 0.6rem; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; text-align: center; }
+.goods-below { display: flex; align-items: center; gap: 0.8rem; margin-top: auto; }
+.goods-below-slot { width: 4.8rem; height: 4.8rem; padding: 0.4rem; background: var(--paper-light); border: 0.2rem solid var(--ink); }
+
+/* Drift pips sit on the left shoulder of the sum, clear of the cart. */
+.drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 12.4rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
+.drift-pip { position: relative; width: 3.4rem; height: 1.8rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
+.drift-pip i { position: absolute; inset: 0; transform-origin: left; background: var(--mustard); }
+.drift-meter[data-tier='2'] i { background: var(--orange); }
+.drift-meter[data-tier='3'] i { background: var(--tomato); }
+
+/* The push-start strip takes the sum's place: there is nothing to add up yet. */
+.push-start { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 60rem; padding: 0.8rem 1.8rem 1.4rem; border-bottom: 0; }
+.push-words { display: flex; align-items: center; justify-content: space-between; height: 3.6rem; }
+.push-order { font-family: var(--font-display); font-size: 2.6rem; line-height: 1; white-space: nowrap; }
+.push-start.is-hop .push-order { color: var(--tomato); }
+.push-verdict { padding: 0.4rem 0.9rem; border: 0.2rem solid var(--ink); background: var(--mustard); font-size: 2rem; line-height: 1; white-space: nowrap; }
+.push-verdict[data-mood='good'] { background: var(--avocado); color: var(--paper); }
+.push-verdict[data-mood='bad'] { background: var(--tomato); color: var(--paper); }
+.push-row { display: flex; align-items: center; gap: 1rem; margin-top: 0.7rem; }
+.push-steps { display: flex; gap: 0.7rem; }
+.push-step { min-width: 4.2rem; padding: 0.7rem 0.6rem; border: 0.3rem solid var(--ink); background: var(--paper-light); font-family: var(--font-display); font-size: 2rem; line-height: 1; text-align: center; }
+.push-step.is-done { background: var(--orange); color: var(--paper); }
+.push-step.is-now { background: var(--mustard); }
+.push-start.is-hop .push-step.is-now { background: var(--tomato); color: var(--paper); }
+.push-beat { position: relative; flex: 1; height: 4rem; border: 0.3rem solid var(--ink); background: var(--paper-light); overflow: hidden; }
+.push-beat-zone { position: absolute; top: 0; bottom: 0; left: 72%; right: 0; background: var(--mustard); border-left: 0.3rem solid var(--ink); }
+.push-beat-hand { position: absolute; top: 0; bottom: 0; width: 1.1rem; margin-left: -0.9rem; background: var(--tomato); border: solid var(--ink); border-width: 0 0.2rem; }
+
+/* Announcements: top centre, on the ceiling. */
+.store-notice { position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); min-width: 30rem; text-align: center; white-space: nowrap; }
+.notice-title { padding: 0.7rem 1.8rem; font-family: var(--font-display); font-size: 2.8rem; line-height: 1; }
+.notice-sub { padding: 0.6rem 1.8rem 0.4rem; font-size: 2rem; line-height: 1; }
+.doors-countdown { position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); padding: 1rem 2.4rem; background: var(--mustard); font-family: var(--font-display); font-size: 4rem; line-height: 1; white-space: nowrap; }
+.first-tip { position: absolute; left: 50%; bottom: 17.4rem; transform: translateX(-50%); padding: 0.6rem 1.4rem; background: var(--mustard); font-size: 2.2rem; line-height: 1; white-space: nowrap; }

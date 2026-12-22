@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { HEX, PALETTE, SIM } from './tuning.js';
 import { createCircuit } from './circuits/index.js';
-import { getBasketLoad, getGoodPrice, getGoodSpec } from './cart-load.js';
+import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
 import { setPrintDotSize } from './halftone-print.js';
 import { buildStoreScenery } from './store-scenery.js';
@@ -449,22 +449,11 @@ function handleRaceEvents(events) {
 
 function buildHudPayload() {
   const snap = sim.getHudSnapshot();
-  const top = snap.nextItem;
-  const enrichedItem = top
-    ? {
-        goodId: top.goodId,
-        label: getGoodSpec(top.goodId).shortLabel,
-        shortLabel: getGoodSpec(top.goodId).shortLabel,
-        price: getGoodPrice(top),
-        golden: top.golden,
-      }
-    : null;
-
   let firstTip = '';
   if (raceSessionCount === 1 && sim.state.phase === 'racing') {
     if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
     else if (!firstTipsDone.drift) firstTip = 'HOLD SPACE + A/D TO DRIFT FOR BOOST';
-    else if (!firstTipsDone.throwItem && top) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
+    else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
   }
 
   return {
@@ -472,10 +461,10 @@ function buildHudPayload() {
     pushPrompt: snap.pushPrompt
       ? { ...snap.pushPrompt, autoPush: Boolean(ui.getSettings().autoPush) }
       : null,
-    nextItem: enrichedItem,
-    shoppingList: snap.shoppingList.done
-      ? `✓ ${snap.shoppingList.label}`
-      : `LIST: ${snap.shoppingList.label}`,
+    basketItems: sim.state.player.basket.items,
+    drift: sim.state.player.drift,
+    racers: sim.state.racers,
+    circuit,
     firstTip,
   };
 }
