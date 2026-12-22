@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-export const POSTER_FONT = '"Bowlby One", "Barlow Condensed", "Arial Black", sans-serif';
+const POSTER_FONT = '"Bowlby One", "Barlow Condensed", "Arial Black", sans-serif';
 
 export const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
