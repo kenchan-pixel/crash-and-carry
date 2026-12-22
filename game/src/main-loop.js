@@ -267,6 +267,7 @@ function startFreshRace(seedOverride = null) {
     managerBoss: activeManagerBoss,
   });
   stage.setTheField(sim);
+  renderer.compile(scene, camera); // build every shader behind the menu, not on the first corner
   lapClock.reset();
   ui.hideMenus();
   receipt.hide();
