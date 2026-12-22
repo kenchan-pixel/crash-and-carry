@@ -481,12 +481,18 @@ function buildHudPayload() {
   };
 }
 
+let steerEase = 0;
+
 function readPlayerInput() {
   const throttle = keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0;
   const brake = keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0;
   const left = keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0;
   const right = keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0;
-  const steer = right - left;
+  // Keys are on or off; ease the wheel over so a tap nudges the cart and a hold commits to the turn.
+  const wanted = right - left;
+  const turnStep = SIM.fixedDt / (wanted === 0 || wanted * steerEase < 0 ? 0.07 : 0.15);
+  steerEase += Math.max(-turnStep, Math.min(turnStep, wanted - steerEase));
+  const steer = steerEase;
   const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
   const useItem = pendingUseItem;
   const pushTap = pendingPushTap;
@@ -656,6 +662,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('resize', () => applyRendererSettings(ui.getSettings()));
 
+window.__CRASH_CARRY_SIM__ = () => sim;
 window.__CRASH_CARRY_MEM__ = () => ({
   geometries: renderer.info.memory.geometries,
   textures: renderer.info.memory.textures,
