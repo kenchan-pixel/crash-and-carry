@@ -77,7 +77,9 @@ export function createChaseCamera(camera) {
     if (mode === 'finish') {
       if (!reducedMotion && !snap) finishClock += dt;
       const sway = reducedMotion ? 0 : Math.sin(finishClock * 0.65) * 0.1;
-      const fh = h + sway;
+      // Stand on the shelf side and look across the open aisle, so rivals fill the background, not a shelf.
+      const shelfSide = Math.max(-1, Math.min(1, (playerRacer?.lateralOffset ?? 0) / 3));
+      const fh = h + sway - shelfSide * CAMERA.finishOpenAisleYaw;
       const ffX = Math.sin(fh);
       const ffZ = Math.cos(fh);
       // Camera looks back at cart along -fwd, so screen-right is (+cos(h), -sin(h))

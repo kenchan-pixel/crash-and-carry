@@ -143,11 +143,11 @@ export const EXPRESS_LANE = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  chaseBack: 7.8,
-  chaseHeight: 3.75,
-  chaseLookAhead: 5.5,
-  baseFov: 60,
-  boostFov: 70,
+  chaseBack: 5.7,
+  chaseHeight: 3.35,
+  chaseLookAhead: 6.5,
+  baseFov: 58,
+  boostFov: 69,
   driftLateralShift: 0.8,
   tallStackHeightBonus: 0.4,
   tallStackThreshold: 12,
@@ -157,6 +157,7 @@ export const CAMERA = Object.freeze({
   finishFront: 7.6,
   finishHeight: 2.5,
   finishFov: 57,
+  finishOpenAisleYaw: 0.42,
 });
 
 export const GOODS_CATALOG = Object.freeze({
