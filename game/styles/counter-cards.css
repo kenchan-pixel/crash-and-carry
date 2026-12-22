@@ -54,3 +54,8 @@
 .album-stamp--got.is-collected { background: var(--avocado); color: var(--paper); }
 .album-stamp--gold.is-collected { background: var(--gold); }
 .album-stamp--used.is-collected { background: var(--orange); color: var(--paper); }
+
+/* Phones on their side: the cards have room to spare, so print them bigger. */
+@media (max-height: 480px) {
+  .counter-card { zoom: 1.25; max-width: calc(96vw / 1.25); max-height: calc(96vh / 1.25); }
+}

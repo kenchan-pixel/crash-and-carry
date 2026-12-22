@@ -10,6 +10,7 @@ import { createPlayerSettings } from './player-settings.js';
 import { settingsCard } from './settings-card.js';
 import { createShopperProgress } from './shopper-progress.js';
 import { createTitleScreen } from './title-screen.js';
+import { isTouchDevice } from './touch-controls.js';
 
 const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
 
@@ -57,7 +58,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
         <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}">
           <div class="counter-title">${card.title}</div>
           <div class="counter-body">${card.html({ settings: settings.get(), progress: progress.load() })}</div>
-          <button type="button" class="print-btn print-btn--primary" data-action="back">BACK [ESC]</button>
+          <button type="button" class="print-btn print-btn--primary" data-action="back">${isTouchDevice ? 'BACK' : 'BACK [ESC]'}</button>
         </div>
       </div>`;
     card.wire?.(settingsRoot.querySelector('.counter-body'), {

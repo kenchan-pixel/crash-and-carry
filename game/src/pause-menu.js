@@ -1,6 +1,7 @@
 // Pause menu: a BACK IN 5 MINUTES card hung over the aisle.
 
 import { print } from './price-lettering.js';
+import { isTouchDevice } from './touch-controls.js';
 
 export function createPauseMenu(root, { onResume, onRestart, onOpenCard, onLeave, keyFor }) {
   root.innerHTML = `
@@ -22,8 +23,9 @@ export function createPauseMenu(root, { onResume, onRestart, onOpenCard, onLeave
   button('leave').addEventListener('click', onLeave);
 
   function showKeys() {
-    print(button('resume'), `RESUME [${keyFor('pause')}]`);
-    print(button('restart'), `RESTART RACE [${keyFor('restart')}]`);
+    const hint = (control) => (isTouchDevice ? '' : ` [${keyFor(control)}]`);
+    print(button('resume'), `RESUME${hint('pause')}`);
+    print(button('restart'), `RESTART RACE${hint('restart')}`);
   }
 
   return {

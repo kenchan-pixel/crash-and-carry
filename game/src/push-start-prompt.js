@@ -24,8 +24,8 @@ export function createPushStartPrompt(card, { touch, keyFor }) {
       parts.steps.innerHTML = boxes.map((label) => `<span class="push-step">${label}</span>`).join('');
     }
     card.classList.toggle('is-hop', push.isHopStep);
-    const [pushKey, hopKey] = touch ? ['PUSH', 'HOP ON'] : [keyFor('drive'), keyFor('drift')];
-    print(parts.order, push.isHopStep ? `TAP ${hopKey} TO JUMP ON!` : `TAP ${pushKey} ON THE BEAT`);
+    const [pushOn, hopOn] = touch ? ['PUSH', 'HOP ON!'] : [keyFor('drive'), `${keyFor('drift')} TO JUMP ON!`];
+    print(parts.order, push.isHopStep ? `TAP ${hopOn}` : `TAP ${pushOn} ON THE BEAT`);
     const verdict = push.autoPush ? 'AUTO PUSH' : push.feedback;
     parts.verdict.hidden = !verdict;
     parts.verdict.dataset.mood = moodOf(verdict);
