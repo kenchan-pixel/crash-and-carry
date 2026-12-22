@@ -1,0 +1,83 @@
+// The printed lines of a checkout receipt, top to bottom, as HTML strings.
+
+import { clockTime, dollars, ordinal, times } from './price-lettering.js';
+
+function row(label, value, kind = '') {
+  return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
+}
+
+export function headLine({ circuitName, racerName }) {
+  return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${circuitName} · SHOPPER ${racerName}</span></div>`;
+}
+
+// Same goods share a line: "3 MELON  $135". Whatever does not fit is summed up on the last line.
+export function goodsLines(items, mostLines) {
+  const groups = new Map();
+  for (const { label, golden, price } of items) {
+    const group = groups.get(label) ?? { label, golden, count: 0, price: 0 };
+    group.count += 1;
+    group.price += price;
+    groups.set(label, group);
+  }
+  const sorted = [...groups.values()].sort((a, b) => b.price - a.price);
+  const shown = sorted.length > mostLines ? sorted.slice(0, mostLines - 1) : sorted;
+  const rest = sorted.slice(shown.length);
+  const lines = shown.map(({ label, golden, count, price }) => ({
+    html: row(`${count} ${label}`, dollars(price), golden ? 'is-golden' : ''),
+    price,
+  }));
+  if (rest.length > 0) {
+    const count = rest.reduce((sum, group) => sum + group.count, 0);
+    const price = rest.reduce((sum, group) => sum + group.price, 0);
+    lines.push({ html: row(`${count} OTHER GOODS`, dollars(price)), price });
+  }
+  return lines.length > 0 ? lines : [{ html: row('EMPTY CART', '$0'), price: 0 }];
+}
+
+export function subtotalLine({ goodsValue }) {
+  return row('GOODS', dollars(goodsValue), 'is-subtotal');
+}
+
+export function multiplierLine({ finishOrder, multiplier, standings }) {
+  const winner = standings.find((shopper) => shopper.finishOrder === 1);
+  const player = standings.find((shopper) => shopper.isPlayer);
+  const label = finishOrder === 1 ? 'FIRST ACROSS' : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;
+  return row(label, times(multiplier), 'is-multiplier');
+}
+
+export function totalDueBar({ totalDue }) {
+  return `<div class="receipt-total"><span>TOTAL<br>DUE</span><b>${totalDue}</b></div>`;
+}
+
+export function shoppingListLine({ shoppingListLabel, shoppingListDone }) {
+  return row(`LIST: ${shoppingListLabel}`, shoppingListDone ? '+1 STAMP' : 'MISSED', shoppingListDone ? 'is-list-done' : '');
+}
+
+export function standingsTable(standings, howMany) {
+  const rows = standings.slice(0, howMany).map((shopper) => `
+    <tr class="${shopper.isPlayer ? 'is-player' : ''}"><td>${ordinal(shopper.rank)}</td><td>${shopper.name}</td>
+    <td>${dollars(shopper.goodsValue)}</td><td>${times(shopper.multiplier)}</td><td>${shopper.totalDue}</td></tr>`);
+  return `<table class="receipt-standings">${rows.join('')}</table>`;
+}
+
+export function cupTable({ raceNumber, totalRaces, finished, playerCupRank, topStandings }) {
+  const places = topStandings.map((shopper, i) => `<span class="${shopper.isPlayer ? 'is-player' : ''}">${i + 1} ${shopper.name} <b>${shopper.cupPoints}</b></span>`);
+  const heading = finished ? `CUP FINISHED: YOU ARE ${ordinal(playerCupRank)}` : `CUP AFTER RACE ${raceNumber} OF ${totalRaces}`;
+  return `<div class="receipt-cup"><b>${heading}</b><div>${places.join('')}</div></div>`;
+}
+
+export function timesLine({ standings, bestLap }) {
+  const { finishTime } = standings.find((shopper) => shopper.isPlayer);
+  return row(`RACE ${clockTime(finishTime)}`, bestLap ? `BEST LAP ${clockTime(bestLap)}` : '');
+}
+
+export function barcodeFooter({ totalDue, rank }) {
+  let x = 0;
+  const bars = [];
+  for (let i = 0; i < 46; i += 1) {
+    const width = 1 + ((totalDue + i * i * 7 + rank * i) % 3);
+    if (i % 2 === 0) bars.push(`M${x} 0h${width}v10h-${width}z`);
+    x += width;
+  }
+  return `<div class="receipt-footer"><span>THANK YOU FOR CRASHING</span><svg viewBox="0 0 ${x} 10" preserveAspectRatio="none" aria-hidden="true"><path d="${bars.join('')}"/></svg></div>`;
+}

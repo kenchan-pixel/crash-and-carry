@@ -1,0 +1,53 @@
+/* Title screen: a flyer front page on the left, this week's seven offers along the bottom. */
+
+.flyer { position: absolute; inset: 0; pointer-events: auto; }
+.flyer-page { position: absolute; top: 0; left: 0; width: 70rem; height: calc(100% - 13.4rem); display: flex; flex-direction: column; gap: 1.6rem; padding: 0 2.4rem 1.8rem; border-width: 0 0.4rem 0 0; box-shadow: 0.8rem 0 0 var(--ink); }
+.flyer-masthead { display: flex; justify-content: space-between; margin: 0 -2.4rem; padding: 0.9rem 2.4rem; background: var(--teal); color: var(--paper); border-bottom: 0.4rem solid var(--ink); font-size: 1.9rem; line-height: 1; letter-spacing: 0.05em; white-space: nowrap; }
+
+.flyer-logo { flex: 1; display: flex; flex-direction: column; justify-content: center; margin: 0; font-family: var(--font-display); font-weight: 400; line-height: 0.8; letter-spacing: -0.02em; white-space: nowrap; transform: rotate(-4deg); transform-origin: 40% 50%; }
+.flyer-logo > span { color: var(--orange); -webkit-text-stroke: 1.4rem var(--ink); paint-order: stroke fill; stroke-linejoin: round; text-shadow: 0.7rem 0.8rem 0 var(--ink); }
+.flyer-logo > span:first-child { font-size: 15.6rem; }
+.flyer-logo > span:last-child { margin-top: 1.4rem; font-size: 13rem; color: var(--mustard); }
+.flyer-logo small { margin-right: 1.4rem; font-size: 8rem; color: var(--paper); }
+
+.flyer-burst { position: absolute; top: 9rem; left: 61rem; width: 25rem; height: 25rem; transform: rotate(9deg); }
+.flyer-burst .burst-star { fill: var(--tomato); }
+.flyer-burst b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--paper); font-family: var(--font-display); font-weight: 400; font-size: 2.9rem; line-height: 1.05; text-align: center; }
+
+.flyer-start { display: flex; gap: 1.2rem; }
+.flyer-start .print-btn { display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; }
+.flyer-start b { font-weight: 400; line-height: 0.9; }
+.flyer-start span { font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; white-space: nowrap; }
+.start-btn { flex: 1.25; font-size: 5rem; }
+.cup-btn { flex: 1; font-size: 2.9rem; }
+.new-cup-btn { font-size: 1.7rem; }
+
+.departments-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; font-size: 2rem; line-height: 1; }
+.department-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.department-coupon, .reverse-btn, .option-btn { appearance: none; cursor: pointer; background: var(--paper); color: var(--ink); border: 0.3rem dashed var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; text-transform: uppercase; }
+.department-coupon { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.8rem 0.4rem; white-space: nowrap; }
+.department-coupon i { font-style: normal; font-size: 1.5rem; }
+.department-coupon b { font-size: 2.3rem; }
+.department-coupon span { font-size: 1.5rem; }
+.reverse-btn, .option-btn { padding: 0.6rem 1.2rem; }
+.department-coupon[aria-pressed='true'], .option-btn[aria-pressed='true'] { background: var(--mustard); border-style: solid; }
+.reverse-btn[aria-pressed='true'] { background: var(--tomato); color: var(--paper); border-style: solid; }
+.department-coupon:hover, .reverse-btn:hover, .option-btn:hover { background: var(--gold); color: var(--ink); }
+.department-coupon:focus-visible, .reverse-btn:focus-visible, .option-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
+
+.flyer-links { display: grid; grid-template-columns: auto auto auto auto; gap: 1rem; }
+.flyer-links .print-btn { padding: 0.9rem 0.6rem; font-size: 1.5rem; letter-spacing: 0; white-space: nowrap; }
+
+.flyer-offers { position: absolute; left: 0; right: 0; bottom: 0; height: 13.4rem; display: grid; grid-template-columns: repeat(7, 1fr); background: var(--paper); }
+.flyer-offers::before { left: 0; right: 0; }
+.flyer-offer { display: flex; align-items: center; justify-content: center; gap: 0.9rem; margin: 0.8rem 0; border-left: 0.3rem dashed var(--ink); white-space: nowrap; }
+.flyer-offer:first-child { border-left: 0; }
+.offer-picture { width: 7.4rem; height: 7.4rem; }
+.offer-words { display: flex; flex-direction: column; gap: 0.3rem; font-size: 1.6rem; line-height: 1; }
+.offer-words b { font-size: 2rem; }
+.offer-price { font-family: var(--font-display); font-size: 3.2rem; color: var(--tomato); }
+
+@media (max-height: 480px) {
+  .flyer-offers { display: none; }
+  .flyer-page { height: 100%; }
+}
