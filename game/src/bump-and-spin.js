@@ -34,7 +34,8 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
   target.timesSpun += 1;
   cancelDriftCharge(target.drift);
 
-  const dropped = popItemsUpToLoad(target.basket, SPIN_AND_DROP.dropTargetLoad);
+  const softened = target.timesSpun <= (target.cartMods?.softHits ?? 0) ? 1 : 0;
+  const dropped = popItemsUpToLoad(target.basket, SPIN_AND_DROP.dropTargetLoad - softened);
   const droppedInfo = [];
 
   for (let i = 0; i < dropped.length; i++) {

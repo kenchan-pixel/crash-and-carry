@@ -35,9 +35,10 @@
 .loyalty-stamps i { height: 3.4rem; display: flex; align-items: center; justify-content: center; border: 0.2rem dashed var(--ink); background: var(--paper); font-style: normal; font-size: 1.8rem; }
 .loyalty-stamps .is-stamped { border-style: solid; background: var(--orange); color: var(--paper); }
 .loyalty-stamps .is-new { background: var(--tomato); }
-.upgrade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
+.upgrade-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
 .upgrade-btn { appearance: none; cursor: pointer; padding: 0.5rem 0.2rem; background: var(--mustard); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.9rem; line-height: 1; text-transform: uppercase; }
-.upgrade-btn small { display: block; margin-top: 0.2rem; font-size: 1.5rem; }
+.upgrade-btn small { display: block; margin-top: 0.2rem; font-size: 1.4rem; white-space: nowrap; }
+.upgrade-btn small + small { color: var(--tomato); }
 .upgrade-btn:hover { background: var(--gold); }
 .upgrade-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
 .upgrade-btn:disabled { background: var(--paper); border-style: dashed; cursor: default; }
