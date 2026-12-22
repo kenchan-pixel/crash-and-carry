@@ -7,8 +7,8 @@ export const SHOPPER_JOINTS = Object.freeze([
   'torso', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'calmFace', 'shockedFace', 'cheeringFace',
 ]);
 
-const PUSH_SPOT = [-0.3, 0, -2.28];
-const VAULT_SPOT = [-0.3, 0.35, -1.9];
+const PUSH_SPOT = [0.52, 0, -2.28];
+const VAULT_SPOT = [0.52, 0.35, -1.9];
 const SEAT_SPOT = [0, 1.0, 0.46];
 const VAULT_SEC = 0.35;
 const STANDING_HIPS = 0.7;

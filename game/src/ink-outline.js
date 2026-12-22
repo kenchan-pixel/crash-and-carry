@@ -9,6 +9,8 @@ const MATERIAL_CACHE = new Map();
 
 let sharedInkOutlineMat = null;
 let sharedToyMat = null;
+let dissolvingToyMat = null;
+let dissolvingOutlineMat = null;
 let sharedVertexColorMat = null;
 
 function sanitizePaletteHex(colorHex) {
@@ -88,18 +90,56 @@ export function getVertexColorMatteMaterial() {
   return sharedVertexColorMat;
 }
 
+// A rival who drives between the camera and the player breaks up into newsprint dots instead of
+// blocking the view. Wraps whatever shader patch the material already has.
+export function dissolveNearEye(material, programName) {
+  const earlierPatch = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    earlierPatch.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      `void main() {
+        vec2 dotCell = fract(mat2(0.891, -0.454, 0.454, 0.891) * gl_FragCoord.xy / 7.0) - 0.5;
+        if (length(dotCell) < 0.72 * smoothstep(5.8, 3.9, 1.0 / gl_FragCoord.w)) discard;`
+    );
+  };
+  material.customProgramCacheKey = () => `${programName}-dissolving`;
+  return material;
+}
+
 // Smooth-shaded ink for rounded toys, so the dot screen wraps around curves instead of stepping.
-export function getToyMaterial() {
-  sharedToyMat ??= createPrintMaterial({ color: 0xffffff, vertexColors: true, flatShading: false });
-  return sharedToyMat;
+function createToyMaterial() {
+  const material = createPrintMaterial({ color: 0xffffff, vertexColors: true, flatShading: false });
+  const printShader = material.onBeforeCompile;
+  material.onBeforeCompile = (shader) => {
+    printShader(shader);
+    // Toys always stand in the light: they take no cast shadows and their light wraps a little from above,
+    // so a cart stays bright and readable even when it races through the shade of a shelf.
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_pars_begin>', THREE.ShaderChunk.lights_pars_begin.replace('uniform bool receiveShadow;', 'const bool receiveShadow = false;'))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(0.0, 0.62, 0.0, 0.0)).xyz);');
+  };
+  material.customProgramCacheKey = () => 'halftone-toy';
+  return material;
+}
+
+export function getToyMaterial({ dissolves = false } = {}) {
+  if (dissolves) return (dissolvingToyMat ??= dissolveNearEye(createToyMaterial(), 'halftone-toy'));
+  return (sharedToyMat ??= createToyMaterial());
+}
+
+// Lets only the big shapes of a toy into the shadow pass; tiny parts would cost triangles for nothing.
+export function castBigShapesOnly(toy) {
+  toy.castShadow = true;
+  toy.onBeforeShadow = () => toy.geometry.setDrawRange(0, toy.geometry.userData.shadowCount);
+  toy.onAfterShadow = () => toy.geometry.setDrawRange(0, Infinity);
 }
 
 // The outline is the same mesh drawn inside out and grown along its `outlineDir` attribute.
 // It grows a little with distance, so far carts keep a line you can still see.
-function getInkOutlineMaterial() {
-  if (sharedInkOutlineMat) return sharedInkOutlineMat;
-  sharedInkOutlineMat = new THREE.MeshBasicMaterial({ color: HEX.ink, side: THREE.BackSide });
-  sharedInkOutlineMat.onBeforeCompile = (shader) => {
+function createInkOutlineMaterial() {
+  const material = new THREE.MeshBasicMaterial({ color: HEX.ink, side: THREE.BackSide });
+  material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'attribute vec3 outlineDir;\nvoid main() {')
       .replace(
@@ -114,8 +154,13 @@ function getInkOutlineMaterial() {
         transformed += outlineDir * clamp(0.013 + viewDistance * 0.0021, 0.022, 0.075);`
       );
   };
-  sharedInkOutlineMat.customProgramCacheKey = () => 'ink-outline';
-  return sharedInkOutlineMat;
+  material.customProgramCacheKey = () => 'ink-outline';
+  return material;
+}
+
+function getInkOutlineMaterial(dissolves) {
+  if (dissolves) return (dissolvingOutlineMat ??= dissolveNearEye(createInkOutlineMaterial(), 'ink-outline'));
+  return (sharedInkOutlineMat ??= createInkOutlineMaterial());
 }
 
 const outlineGeometries = new WeakMap();
@@ -134,19 +179,20 @@ function getOutlinedPart(geometry) {
 }
 
 // Adds the outline as a child that shares geometry (and skeleton or instances) with the toy.
-export function addInkOutline(toy) {
+export function addInkOutline(toy, { dissolves = false } = {}) {
   const geometry = getOutlinedPart(toy.geometry);
+  const ink = getInkOutlineMaterial(dissolves);
   let outline;
   if (toy.isSkinnedMesh) {
-    outline = new THREE.SkinnedMesh(geometry, getInkOutlineMaterial());
+    outline = new THREE.SkinnedMesh(geometry, ink);
     outline.bind(toy.skeleton, toy.bindMatrix);
     outline.boundingSphere = toy.boundingSphere;
   } else if (toy.isInstancedMesh) {
-    outline = new THREE.InstancedMesh(geometry, getInkOutlineMaterial(), toy.instanceMatrix.count);
+    outline = new THREE.InstancedMesh(geometry, ink, toy.instanceMatrix.count);
     outline.instanceMatrix = toy.instanceMatrix;
     outline.frustumCulled = toy.frustumCulled;
   } else {
-    outline = new THREE.Mesh(geometry, getInkOutlineMaterial());
+    outline = new THREE.Mesh(geometry, ink);
   }
   outline.userData.isInkOutline = true;
   toy.add(outline);

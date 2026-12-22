@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { DRIFT, HEX } from './tuning.js';
-import { addInkOutline, getToyMaterial } from './ink-outline.js';
+import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { mergePainted } from './toy-shapes.js';
 import { BASKET, buildCartBody } from './cart-body-models.js';
 import { FRONT_AXLE, REAR_AXLE, buildAxle } from './cart-wheels.js';
@@ -37,12 +37,13 @@ function buildRacerGeometry(spec, levels) {
   );
 }
 
-function createJointedMesh(geometry, joints) {
+function createJointedMesh(geometry, joints, dissolves) {
   const bones = JOINT_NAMES.map((name) => joints[name]);
-  const mesh = new THREE.SkinnedMesh(geometry, getToyMaterial());
+  const mesh = new THREE.SkinnedMesh(geometry, getToyMaterial({ dissolves }));
   mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 4);
-  addInkOutline(mesh);
+  castBigShapesOnly(mesh);
+  addInkOutline(mesh, { dissolves });
   return mesh;
 }
 
@@ -55,17 +56,17 @@ function assembleRig(spec, levels) {
   frontAxle.position.set(0, FRONT_AXLE.radius, FRONT_AXLE.z);
   rearAxle.position.set(0, REAR_AXLE.radius, REAR_AXLE.z);
   const shopper = createAnimatedShopperRig(spec);
-  const pile = createBasketPile();
+  const pile = createBasketPile({ inRivalCart: !spec.isPlayer });
   pile.group.position.set(0, BASKET.pileY, BASKET.centreZ);
-  const plate = createNumberPlate(spec.number);
-  plate.position.set(0, 1.06, -1.51);
+  const plate = createNumberPlate(spec.number, { dissolves: !spec.isPlayer });
+  plate.position.set(0, 1.05, -1.5);
   plate.rotation.set(-0.16, Math.PI, 0, 'YXZ');
   const shield = createHazardMesh('tv');
   shield.position.set(0, 0.55, -2.05);
   shield.rotation.y = Math.PI;
   body.add(shopper.group, pile.group, plate, shield);
   const joints = { body, frontAxle, rearAxle, ...shopper.joints };
-  group.add(body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints));
+  group.add(body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));
 
   let clock = 0;
 

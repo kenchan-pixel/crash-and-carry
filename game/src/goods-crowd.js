@@ -3,27 +3,35 @@
 // piled in baskets, rolling as a thrown melon, or flying out of a crashed cart.
 
 import * as THREE from 'three';
-import { GOODS_CATALOG } from './tuning.js';
-import { addInkOutline, getToyMaterial } from './ink-outline.js';
+import { GOODS_CATALOG, HEX } from './tuning.js';
+import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { GOOD_SIZES, buildGoodGeometry } from './goods-shapes.js';
 import { createFloorPickupMarkers } from './floor-pickup-markers.js';
+import { createSpeedStreaks } from './speed-streaks.js';
 
 const PER_KIND = 96;
 const FLOOR_SCALE = 1.32;
 const FLOAT_HEIGHT = 0.26;
 const SIGHT_MARGIN = 3;
+const TOO_CLOSE = 5;
 const FLIGHT_SEC = 0.62;
 const FLIGHT_REACH = 5;
+// Motion lines behind a thrown good: [side, height, length, thickness, ink]
+const ROLL_LINES = [
+  [0, 0.55, 4.6, 0.34, HEX.tomato], [-0.34, 0.8, 3.6, 0.16, HEX.ink], [0.34, 0.8, 3.4, 0.16, HEX.ink],
+  [-0.4, 0.25, 3, 0.16, HEX.ink], [0.4, 0.25, 3.2, 0.16, HEX.ink], [0, 1.05, 3.8, 0.14, HEX.mustard],
+];
 
 export function createGoodsCrowd() {
   const group = new THREE.Group();
   const markers = createFloorPickupMarkers();
-  group.add(markers.group);
+  const streaks = createSpeedStreaks(64);
+  group.add(markers.group, streaks.mesh);
   const kinds = new Map();
   for (const goodId of Object.keys(GOODS_CATALOG)) {
     for (const golden of [false, true]) {
       const mesh = new THREE.InstancedMesh(buildGoodGeometry(goodId, golden), getToyMaterial(), PER_KIND);
-      mesh.castShadow = mesh.receiveShadow = true;
+      castBigShapesOnly(mesh);
       mesh.frustumCulled = false;
       const outline = addInkOutline(mesh);
       kinds.set(`${goodId}:${golden}`, { mesh, outline, count: 0 });
@@ -39,6 +47,7 @@ export function createGoodsCrowd() {
   const turn = new THREE.Quaternion();
   const tumble = new THREE.Euler(0, 0, 0, 'YXZ');
   const scale = new THREE.Vector3();
+  const path = { x: 0, z: 0, heading: 0 };
   let crashes = [];
   let eye = null;
 
@@ -58,9 +67,13 @@ export function createGoodsCrowd() {
     standIn.matrixWorld.decompose(lift, turn, scale);
     scale.multiplyScalar(FLOOR_SCALE);
     lift.y = y + FLOAT_HEIGHT + flight;
-    if (flight > 0) turn.setFromEuler(tumble.set(flight * 2.2, x + z, flight * 1.4));
+    // Tumbling through the air, or swaying gently with the best side towards the shopper
+    if (flight > 0) tumble.set(flight * 2.2, x + z, flight * 1.4);
+    else tumble.set(0, Math.atan2(eye.x - x, eye.z - z) + Math.sin(standIn.rotation.y) * 0.5, 0);
+    turn.setFromEuler(tumble);
     matrix.compose(lift, turn, scale);
-    const topY = lift.y + GOOD_SIZES[good.goodId][1] * scale.y;
+    if (flight > 0) return;
+    const topY = lift.y + (GOOD_SIZES[good.goodId][1] + (good.goodId === 'tv' ? 0.3 : 0)) * scale.y;
     markers.mark(good, x, z, topY, standIn.rotation.y * 0.4, eye.distanceTo(sight.center));
   }
 
@@ -72,6 +85,12 @@ export function createGoodsCrowd() {
     lift.set(0, -middle * scale.y, 0).applyQuaternion(turn).add(sight.center);
     lift.y += middle * scale.y;
     matrix.compose(lift, turn, scale);
+    path.x = sight.center.x;
+    path.z = sight.center.z;
+    path.heading = rotation.y;
+    for (const [side, height, length, thickness, hex] of ROLL_LINES) {
+      streaks.draw(path, side, height, -0.5 - length / 2, length, thickness, hex);
+    }
   }
 
   function place(object) {
@@ -79,6 +98,7 @@ export function createGoodsCrowd() {
     if (!good) return;
     sight.center.setFromMatrixPosition(object.matrixWorld);
     if (!frustum.intersectsSphere(sight)) return;
+    if (good.inRivalCart && eye.distanceTo(sight.center) < TOO_CLOSE) return;
     const kind = kinds.get(`${good.goodId}:${good.golden}`);
     if (kind.count >= PER_KIND) return;
     if (good.onFloor) placeOnFloor(object, good);
@@ -93,6 +113,7 @@ export function createGoodsCrowd() {
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const kind of kinds.values()) kind.count = 0;
     markers.clear();
+    streaks.clear();
     scene.traverseVisible(place);
     for (const { mesh, outline, count } of kinds.values()) {
       mesh.count = outline.count = count;
@@ -100,6 +121,7 @@ export function createGoodsCrowd() {
       mesh.instanceMatrix.needsUpdate = true;
     }
     markers.print();
+    streaks.print();
   }
 
   return {

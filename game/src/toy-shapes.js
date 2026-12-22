@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const OUTLINE_CORNER_STRETCH = 1.5;
+const SMALL_PART_RADIUS = 0.24;
 
 export function roundedBox(width, height, depth, radius = 0.08, steps = 1) {
   const cells = steps * 2 + 1;
@@ -29,8 +30,13 @@ export function roundedBox(width, height, depth, radius = 0.08, steps = 1) {
   return geo;
 }
 
+// Plain block for small details nobody sees the corners of.
+export function block(width, height, depth) {
+  return new THREE.BoxGeometry(width, height, depth);
+}
+
 export function ball(radius, detail = 12) {
-  return new THREE.SphereGeometry(radius, detail, Math.ceil(detail * 0.7));
+  return new THREE.SphereGeometry(radius, detail, Math.ceil(detail * 0.6));
 }
 
 export function dome(radius, detail = 12, openness = 0.5) {
@@ -42,14 +48,14 @@ export function tube(topRadius, bottomRadius, height, sides = 10) {
 }
 
 export function pill(radius, length, sides = 8) {
-  return new THREE.CapsuleGeometry(radius, length, 3, sides);
+  return new THREE.CapsuleGeometry(radius, length, 2, sides);
 }
 
 export function hoop(radius, thickness, sides = 14, arc = Math.PI * 2) {
-  return new THREE.TorusGeometry(radius, thickness, 6, sides, arc);
+  return new THREE.TorusGeometry(radius, thickness, 4, sides, arc);
 }
 
-export function wireBetween(from, to, radius, sides = 5) {
+export function wireBetween(from, to, radius, sides = 4) {
   const a = new THREE.Vector3(...from);
   const b = new THREE.Vector3(...to);
   const along = b.clone().sub(a);
@@ -108,9 +114,17 @@ function writeOutlineDirections(geo, ink, target, offset) {
 
 // Merges painted parts (and frees them). With `boneNames`, every part follows its own joint of the rig.
 export function mergePainted(parts, boneNames = null) {
-  // Outlined parts come first, so the outline pass can stop before the flat decals
-  const inOrder = [...parts.filter((part) => part.ink > 0), ...parts.filter((part) => part.ink === 0)];
-  const flat = inOrder.map((part) => {
+  // Big shapes first, then small outlined parts, then flat decals: the shadow pass draws only the first
+  // group and the outline pass the first two.
+  const groups = [[], [], []];
+  for (const part of parts) {
+    part.geo.computeBoundingSphere();
+    groups[part.ink === 0 ? 2 : part.geo.boundingSphere.radius < SMALL_PART_RADIUS ? 1 : 0].push(part);
+  }
+  const verticesIn = (group) => group.reduce((sum, { geo }) => sum + (geo.index ?? geo.attributes.position).count, 0);
+  const shadowCount = verticesIn(groups[0]);
+  const inkedCount = shadowCount + verticesIn(groups[1]);
+  const flat = groups.flat().map((part) => {
     const geo = part.geo.index ? part.geo.toNonIndexed() : part.geo;
     if (geo !== part.geo) part.geo.dispose();
     return { ...part, geo };
@@ -125,7 +139,6 @@ export function mergePainted(parts, boneNames = null) {
   const paint = new THREE.Color();
 
   let offset = 0;
-  let inkedCount = 0;
   for (const { geo, colorHex, ink, bone } of flat) {
     const count = geo.attributes.position.count;
     position.set(geo.attributes.position.array, offset * 3);
@@ -140,7 +153,6 @@ export function mergePainted(parts, boneNames = null) {
       }
     }
     offset += count;
-    if (ink > 0) inkedCount = offset;
     geo.dispose();
   }
 
@@ -153,7 +165,7 @@ export function mergePainted(parts, boneNames = null) {
     merged.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
     merged.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
   }
-  merged.userData.inkedCount = inkedCount;
+  Object.assign(merged.userData, { shadowCount, inkedCount });
   merged.computeBoundingSphere();
   return merged;
 }

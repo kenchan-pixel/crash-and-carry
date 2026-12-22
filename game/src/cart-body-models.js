@@ -2,26 +2,31 @@
 // behind the driver and a push handle at the back. Forward is +Z, the floor is y = 0.
 
 import { HEX } from './tuning.js';
-import { ball, bentTube, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
+import { bentTube, block, painted, pill, roundedBox, tube, wireBetween } from './toy-shapes.js';
 
 const SIDEWAYS = [0, 0, Math.PI / 2];
 const FORWARD = [Math.PI / 2, 0, 0];
 
-export const BASKET = Object.freeze({ floorY: 0.76, pileY: 1.0, rimY: 1.42, centreZ: -0.72, halfWidth: 0.6, halfLength: 0.58 });
+export const BASKET = Object.freeze({ floorY: 0.76, pileY: 1.08, rimY: 1.5, centreZ: -0.72, halfWidth: 0.6, halfLength: 0.58 });
 
 function buildTub(mainHex, stripeHex) {
   return [
-    painted(roundedBox(1.36, 0.46, 2.9, 0.2, 2), mainHex, [0, 0.52, 0]),
+    painted(roundedBox(1.36, 0.46, 2.9, 0.18), mainHex, [0, 0.52, 0]),
     painted(roundedBox(1.18, 0.4, 0.98, 0.19, 2), mainHex, [0, 0.78, 1.02], { turn: [0.16, 0, 0] }),
     // Bonnet stripe, side flashes and a dark belly
-    painted(roundedBox(0.36, 0.42, 1.0, 0.19, 2), stripeHex, [0, 0.795, 1.02], { turn: [0.16, 0, 0], ink: 0.35 }),
+    painted(roundedBox(0.36, 0.46, 1.03, 0.2, 2), stripeHex, [0, 0.795, 1.02], { turn: [0.16, 0, 0], ink: 0.35 }),
     painted(roundedBox(1.4, 0.13, 2.1, 0.06), stripeHex, [0, 0.55, 0], { ink: 0.35 }),
-    painted(roundedBox(1.1, 0.2, 2.5, 0.08), HEX.ink, [0, 0.27, 0]),
+    painted(block(1.1, 0.2, 2.5), HEX.ink, [0, 0.27, 0]),
+    // Mudguards
+    ...[-1, 1].flatMap((side) => [
+      painted(roundedBox(0.5, 0.17, 0.98, 0.08), mainHex, [side * 0.76, 0.97, -0.98]),
+      painted(roundedBox(0.42, 0.14, 0.76, 0.07), mainHex, [side * 0.75, 0.77, 1.0]),
+    ]),
     // Fat rounded bumpers front and rear
     painted(pill(0.15, 1.24, 10), stripeHex, [0, 0.42, 1.5], { turn: SIDEWAYS }),
     painted(pill(0.15, 1.2, 10), stripeHex, [0, 0.42, -1.5], { turn: SIDEWAYS }),
-    painted(ball(0.17, 10), HEX.ink, [-0.44, 0.42, 1.53]),
-    painted(ball(0.17, 10), HEX.ink, [0.44, 0.42, 1.53]),
+    painted(tube(0.17, 0.17, 0.1, 10), HEX.ink, [-0.44, 0.42, 1.5], { turn: SIDEWAYS, ink: 0 }),
+    painted(tube(0.17, 0.17, 0.1, 10), HEX.ink, [0.44, 0.42, 1.5], { turn: SIDEWAYS, ink: 0 }),
   ];
 }
 
@@ -48,7 +53,7 @@ function buildSeatAndSteering(mainHex, stripeHex) {
     painted(roundedBox(0.86, 0.22, 0.56, 0.1), stripeHex, [0, 0.86, 0.42]),
     painted(roundedBox(0.9, 0.62, 0.18, 0.09), mainHex, [0, 1.12, 0.12], { turn: [-0.12, 0, 0] }),
     painted(tube(0.05, 0.06, 0.66, 8), HEX.ink, [0, 1.12, 1.02], { turn: [-0.35, 0, 0], ink: 0 }),
-    painted(bentTube([[-0.42, 1.44, 0.78], [-0.24, 1.42, 0.9], [0.24, 1.42, 0.9], [0.42, 1.44, 0.78]], 0.05, { segments: 8 }), HEX.ink, [0, 0, 0]),
+    painted(bentTube([[-0.42, 1.44, 0.78], [-0.24, 1.42, 0.9], [0.24, 1.42, 0.9], [0.42, 1.44, 0.78]], 0.05, { segments: 6, sides: 5 }), HEX.ink, [0, 0, 0]),
   ];
 }
 
@@ -86,16 +91,16 @@ function buildWireBasket(mainHex, lift) {
     [-rx + bend, ry, back], [rx - bend, ry, back], [rx, ry, back + bend], [rx, ry, front - bend],
     [rx - bend, ry, front], [-rx + bend, ry, front], [-rx, ry, front - bend], [-rx, ry, back + bend],
   ];
-  parts.push(painted(bentTube(rim, 0.095, { closed: true, segments: 32, sides: 8 }), mainHex));
+  parts.push(painted(bentTube(rim, 0.095, { closed: true, segments: 24, sides: 7 }), mainHex));
   return { parts, rimY: ry, backZ: back, rimX: rx };
 }
 
 function buildPushHandle(gripHex, { rimY, backZ, rimX }) {
   const x = rimX - 0.12;
-  const y = rimY + 0.24;
-  const z = backZ - 0.2;
+  const y = rimY + 0.12;
+  const z = backZ - 0.24;
   return [
-    painted(bentTube([[-x, rimY, backZ + 0.06], [-x, y, z], [x, y, z], [x, rimY, backZ + 0.06]], 0.045, { segments: 18 }), HEX.ink),
+    painted(bentTube([[-x, rimY, backZ + 0.06], [-x, y, z], [x, y, z], [x, rimY, backZ + 0.06]], 0.045, { segments: 12, sides: 5 }), HEX.ink),
     painted(pill(0.085, x * 1.5, 9), gripHex, [0, y, z], { turn: SIDEWAYS }),
   ];
 }
@@ -107,6 +112,6 @@ export function buildCartBody({ mainHex, stripeHex, basketLevel }) {
     ...buildLampsAndPipes(),
     ...buildSeatAndSteering(mainHex, stripeHex),
     ...basket.parts,
-    ...buildPushHandle(stripeHex, basket),
+    ...buildPushHandle(mainHex, basket),
   ];
 }
