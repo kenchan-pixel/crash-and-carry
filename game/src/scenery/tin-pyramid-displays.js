@@ -1,11 +1,11 @@
-// Free-standing pyramids of tins that fill the open hall between aisles, plus end-caps where a shelf run stops.
+// Free-standing pyramids of tins that fill the open hall between aisles.
 
 import { HEX } from '../tuning.js';
 import { distanceToExpressLane } from './aisle-edges.js';
 import { createFlyerMaterial, createFlyerMesh, placeInFrame } from './flyer-mesh.js';
 import { css, paintBurst, paintTexture, paintWord } from './sign-painter.js';
 
-const GRID = 15;
+const GRID = 19;
 const CLEARANCE = 6.5;
 const TIN = { r: 0.36, h: 0.82 };
 const LAYERS = [4, 3, 2, 1];
@@ -24,19 +24,19 @@ function paintPriceCard() {
   });
 }
 
-// An eight-sided tin in three flat bands: label, stripe, label.
+// A six-sided tin: label colour with a printed stripe around the middle.
 function addTin(mesh, x, y, z, [ink, stripe]) {
-  const rim = Array.from({ length: 8 }, (_, i) => {
-    const a = (-i / 8) * Math.PI * 2;
+  const rim = Array.from({ length: 6 }, (_, i) => {
+    const a = (-i / 6) * Math.PI * 2;
     return [x + Math.cos(a) * TIN.r, z + Math.sin(a) * TIN.r];
   });
   const bands = [[0, 0.3, ink], [0.3, 0.62, stripe], [0.62, 1, ink]];
   rim.forEach(([ax, az], i) => {
-    const [bx, bz] = rim[(i + 1) % 8];
+    const [bx, bz] = rim[(i + 1) % 6];
     for (const [from, to, hex] of bands) {
       mesh.quad([ax, y + from * TIN.h, az], [bx, y + from * TIN.h, bz], [bx, y + to * TIN.h, bz], [ax, y + to * TIN.h, az], hex, PLAIN);
     }
-    mesh.quad([ax, y + TIN.h, az], [bx, y + TIN.h, bz], [x, y + TIN.h, z], [x, y + TIN.h, z], HEX.paperLight, PLAIN);
+    mesh.tri([ax, y + TIN.h, az], [bx, y + TIN.h, bz], [x, y + TIN.h, z], HEX.paperLight);
   });
 }
 
@@ -54,10 +54,10 @@ function addPyramid(mesh, spot, inks) {
       if (onRim) addTin(mesh, spot.x + start + ix * pitch, 0.7 + layer * TIN.h, spot.z + start + iz * pitch, inks);
     }
   });
-  mesh.box(frame, [0, 4.4, 0], [0.12, 1.2, 0.12], HEX.ink);
+  mesh.box(frame, [0, 4.1, 0], [0.12, 0.8, 0.12], HEX.ink);
   for (const facing of [1, -1]) {
-    const at = (x, y) => placeInFrame(frame, x * facing, 5.6 + y, 0.02 * facing);
-    mesh.quad(at(-1.1, -1.1), at(1.1, -1.1), at(1.1, 1.1), at(-1.1, 1.1), 0xffffff, { u0: 0, u1: 1, v0: 0, v1: 1 });
+    const at = (x, y) => placeInFrame(frame, x * facing, 5.2 + y, 0.02 * facing);
+    mesh.quad(at(-0.95, -0.95), at(0.95, -0.95), at(0.95, 0.95), at(-0.95, 0.95), 0xffffff, { u0: 0, u1: 1, v0: 0, v1: 1 });
   }
 }
 
@@ -67,7 +67,7 @@ function hasRoom(circuit, x, z) {
 }
 
 export function buildTinPyramids(circuit, bounds) {
-  const mesh = createFlyerMesh({ sunLift: 1.5 });
+  const mesh = createFlyerMesh({ sunLift: 2.6 });
   const columns = Math.floor(bounds.width / GRID);
   const rows = Math.floor(bounds.depth / GRID);
   for (let i = 0; i < columns * rows; i++) {

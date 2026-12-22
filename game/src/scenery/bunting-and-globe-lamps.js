@@ -5,8 +5,8 @@ import { HEX } from '../tuning.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
 
 const STRING_SPACING = 21;
-const STRING_HEIGHT = 9.4;
-const STRING_SAG = 2.1;
+const STRING_HEIGHT = 10.8;
+const STRING_SAG = 2;
 const PENNANTS = 13;
 const LAMP_SPACING = 11;
 const LAMP_HEIGHT = 9.6;
@@ -18,6 +18,12 @@ const hidesArch = (spline, s) => {
   const ahead = spline.signedDeltaS(s, 0);
   return ahead > -5 && ahead < ARCH_VIEW;
 };
+
+const hidesBanner = ({ spline, totalLength }, banners, s, reach) =>
+  banners.some(([, sFrac]) => {
+    const ahead = spline.signedDeltaS(s, sFrac * totalLength);
+    return ahead > -6 && ahead < reach;
+  });
 
 function addString(mesh, frame, halfSpan, inks) {
   const hang = (t) => STRING_HEIGHT - STRING_SAG * (1 - (2 * t - 1) ** 2);
@@ -39,8 +45,7 @@ export function buildBunting(circuit, theme, isOpen) {
   const count = Math.round(totalLength / STRING_SPACING);
   for (let i = 0; i < count; i++) {
     const s = (i / count) * totalLength;
-    const nearBanner = theme.banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength) - 10) < 17);
-    if (nearBanner || hidesArch(spline, s) || !isOpen(s)) continue;
+    if (hidesBanner(circuit, theme.banners, s, 27) || hidesArch(spline, s) || !isOpen(s)) continue;
     addString(mesh, frameFacingShoppers(spline, s), spline.sampleAtS(s).halfWidth + 1.4, theme.bunting);
   }
   return mesh.toMesh(createFlyerMaterial());
@@ -53,7 +58,7 @@ export function buildGlobeLamps(circuit, theme) {
   const count = Math.round(totalLength / LAMP_SPACING);
   for (let i = 0; i < count; i++) {
     const s = ((i + 0.5) / count) * totalLength;
-    if (hidesArch(spline, s)) continue;
+    if (hidesArch(spline, s) || hidesBanner(circuit, theme.banners, s, 13)) continue;
     for (const side of [-1, 1]) {
       const frame = frameFacingShoppers(spline, s, side * 4.6);
       spots.push(frame);

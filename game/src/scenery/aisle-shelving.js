@@ -28,6 +28,9 @@ function boardsAt(spline, s, side) {
   return bend > 1 / 75 ? 3 : 4;
 }
 
+// Low gondolas have no header: their top is one more open board, so they stay easy to see over.
+const topOf = (boards) => PLINTH + boards * BOARD_PITCH + (boards === 2 ? 0.06 : HEADER);
+
 // A bay between two edge points, read left to right by a shopper standing on `face`'s side.
 function createBay(near, far, boards, section, index) {
   const at = (u, v, y) => {
@@ -86,12 +89,28 @@ function stockBay(goods, bay, topY, isFront) {
       }
     }
   }
-  // Section header: coloured fascia, with the word on every other bay.
-  const headY = topY - HEADER + 0.05;
-  lip(headY, topY + 0.03, ink);
-  if (bay.index % 2 === 0) lip(headY + 0.09, topY - 0.06, 0xffffff, headerOf(word), 0.06, 0.94, out * 3);
+  if (bay.boards === 2) {
+    lip(topY - 0.17, topY + 0.05, 0xffffff, PRICE_STRIP);
+  } else {
+    // Section header: coloured fascia, with the word on every other bay.
+    const headY = topY - HEADER + 0.05;
+    lip(headY, topY + 0.03, ink);
+    if (bay.index % 2 === 0) lip(headY + 0.09, topY - 0.06, 0xffffff, headerOf(word), 0.06, 0.94, out * 3);
+  }
   // Uprights hide the joint between two straight bays on a bend.
   goods.quad(bay.at(-0.02, -out * 2, 0), bay.at(0.02, -out * 2, 0), bay.at(0.02, -out * 2, topY), bay.at(-0.02, -out * 2, topY), ink);
+}
+
+// Low gondolas on the inside of bends carry one more row on their open top.
+function stockOpenTop(goods, bay, topY) {
+  const [ink, colourway, second, , kinds] = bay.section;
+  const kind = SHELF_GOODS[kinds[2]];
+  const count = Math.floor((bay.width - 0.2) / kind.w);
+  for (let i = 0; i < count; i++) {
+    const [x, , z] = bay.at((i + 0.5) / count, 0.24, 0);
+    const label = labelOf((bay.index >> 1) % 2 === 0 ? second : colourway, (bay.index >> 1) * 3 + 1);
+    kind.place(goods, { x, z, rightX: bay.rightX, rightZ: bay.rightZ, outX: bay.outX, outZ: bay.outZ }, 0, topY, label, ink);
+  }
 }
 
 function buildSide(circuit, side, sections, isOpen, addBay) {
@@ -122,7 +141,6 @@ export function buildAisleShelving(circuit, theme, isOpen) {
   const group = new THREE.Group();
   const frameMaterial = createFlyerMaterial();
   const goodsMaterial = createFlyerMaterial(printGoodsSheet());
-  const topOf = (boards) => PLINTH + boards * BOARD_PITCH + HEADER;
   const chunks = new Map();
 
   for (const [side, sections] of [[-1, theme.shelves.left], [1, theme.shelves.right]]) {
@@ -135,6 +153,7 @@ export function buildAisleShelving(circuit, theme, isOpen) {
       buildCarcass(frames, hallBay, topY, false);
       stockBay(goods, roadBay, topY, true);
       stockBay(goods, hallBay, topY, false);
+      if (roadBay.boards === 2) for (const bay of [roadBay, hallBay]) stockOpenTop(goods, bay, topY);
       const [startU, endU] = next.startsAtLeft ? [0, 1] : [1, 0];
       if (next.before < roadBay.boards) buildEndPanel(frames, roadBay, startU, next.before ? topOf(next.before) : 0, topY);
       if (next.after < roadBay.boards) buildEndPanel(frames, roadBay, endU, next.after ? topOf(next.after) : 0, topY);

@@ -104,11 +104,11 @@ export function buildExpressLaneGate(lane) {
     posts.box(frame, [x, 0.5, 0], [1.1, 1, 1.1], HEX.gold);
     posts.box(frame, [x, 7, 0], [1.05, 0.4, 1.05], HEX.gold);
   }
-  posts.box(frame, [0, 5.65, 0], [span + 0.5, 2.5, 0.7], HEX.avocado);
+  posts.box(frame, [0, 5.65, 0], [span + 0.9, 2.5, 0.92], HEX.avocado);
   gate.add(posts.toMesh(createFlyerMaterial(), { castShadow: true }));
 
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(span - 0.1, 2.1), new THREE.MeshBasicMaterial({ map: paintGateSign() }));
-  sign.position.set(0, 5.65, 0.38);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(span + 0.5, 2.1), new THREE.MeshBasicMaterial({ map: paintGateSign() }));
+  sign.position.set(0, 5.65, 0.48);
   gate.add(sign);
 
   // The bar pivots on the left-hand post; the scenery update swings rotation.z between open and shut.

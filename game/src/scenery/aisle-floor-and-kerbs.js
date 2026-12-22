@@ -84,7 +84,7 @@ function addFloorArrow(mesh, spline, s, hex) {
 
 export function buildKerbsAndPaint(circuit, theme) {
   const { spline, totalLength } = circuit;
-  const kerbs = createFlyerMesh({ sunLift: 0.7 });
+  const kerbs = createFlyerMesh({ sunLift: 1.5 });
   const paint = createFlyerMesh();
   const blocks = Math.round(totalLength / KERB_BLOCK / 2) * 2;
   const count = blocks * 2;

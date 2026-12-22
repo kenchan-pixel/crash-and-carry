@@ -18,7 +18,7 @@ const BURST_CARDS = [
 const CARD = 512;
 const BURST_POINTS = 14;
 const BURST_SPACING = 19;
-const BURST_HEIGHT = 7.1;
+const BURST_HEIGHT = 6.8;
 const ROOF_HOOK = 12.2;
 const BANNER = { w: 11.5, h: 2.9, y: 9.1 };
 

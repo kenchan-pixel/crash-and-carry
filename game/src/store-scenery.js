@@ -19,6 +19,7 @@ import { buildConveyorBelts, buildLoadingBayProps } from './scenery/loading-bay-
 import { buildMelonPyramid } from './scenery/melon-pyramid.js';
 import { buildRoof } from './scenery/roof-trusses-and-skylights.js';
 import { buildSupergraphicWalls } from './scenery/supergraphic-walls.js';
+import { buildTinPyramids } from './scenery/tin-pyramid-displays.js';
 
 const BARRIER_OPEN = 1.35;
 const SHADOW_LEAD = 20;
@@ -67,6 +68,7 @@ export function buildStoreScenery(scene, circuit) {
     buildKerbsAndPaint(circuit, theme),
     buildAisleShelving(circuit, theme, isOpen),
     buildBendChevrons(circuit, isOpen),
+    buildTinPyramids(circuit, bounds),
     buildSupergraphicWalls(circuit, theme),
     buildRoof(bounds, theme),
     buildDepartmentBanners(circuit, theme.banners),
