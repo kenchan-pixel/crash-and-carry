@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { PALETTE } from './tuning.js';
-import { createMatteMaterial, dissolveNearEye } from './ink-outline.js';
+import { dissolveNearEye } from './ink-outline.js';
 
 const WIDTH = 256;
 const HEIGHT = 160;
@@ -34,7 +34,7 @@ function drawPlate(number) {
 
 export function createNumberPlate(number, { dissolves }) {
   if (!plateMaterials.has(number)) {
-    const material = createMatteMaterial(0xffffff, { map: drawPlate(number), unlit: true });
+    const material = new THREE.MeshBasicMaterial({ map: drawPlate(number) });
     plateMaterials.set(number, dissolves ? dissolveNearEye(material, 'number-plate') : material);
   }
   plateGeometry ??= new THREE.PlaneGeometry(0.86, 0.5375);
