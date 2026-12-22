@@ -15,7 +15,7 @@
 Every good in your cart is money, weight and ammunition at once.
 
 - **Grab it** and it stacks up behind you. More load means a lower top speed, slower pickup and wider turns.
-- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour blinds.
+- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour leaves a cloud that slows.
 - **Check out** and what is left is multiplied. First across gets x5. Everyone else starts at x3 and loses 0.5 every second.
 
 So the leader is slow and rich, the chaser is light and armed, and the EXPRESS lane only opens for carts carrying 8 or less.
@@ -52,7 +52,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 - `game/src/race-rules.js` steps the whole race 60 times a second from a seed, with no graphics in it. `cart-handling.js`, `drift-boost.js`, `goods-as-items.js`, `bump-and-spin.js` and `rival-shoppers.js` each own one part. Rivals use the same handling as the player.
 - `game/src/circuits/` holds one file per department, `game/src/scenery/` what each is dressed with, `cart-models.js` and `goods-models.js` the toys. `halftone-print.js` prints every lit surface in two inks.
-- Every number that can be tuned is in `tuning.js`.
+- Speeds, weights, prices, drift tiers and rivals are all tuned in `tuning.js`.
 
 ```sh
 node --test tests/simulation.test.mjs tests/save-slot.test.mjs   # rules, goods conservation, saves
@@ -60,7 +60,7 @@ node tests/race-balance.mjs 20                                   # who wins, ove
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```
 
-The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page play the same key presses again and stop on the same frame.
+The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
 
 ## Credits & Third-Party Licenses
 

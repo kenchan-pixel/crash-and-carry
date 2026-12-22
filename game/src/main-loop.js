@@ -24,6 +24,7 @@ import { createTouchControls, isTouchDevice } from './touch-controls.js';
 import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
+import { createForgetfulStorage } from './save-slot.js';
 import { parseReplayQuery, playReplay } from './shot-replays.js';
 
 // Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
@@ -117,9 +118,11 @@ const firstTipsDone = { pickup: false, drift: false, throwItem: false };
 
 const controls = createShopperControls();
 const { keys, taps } = controls;
+const replayReq = parseReplayQuery(window.location.search);
 const hud = createRaceHud(hudRoot, { touch: isTouchDevice });
 const lapClock = createLapClock();
 const ui = createStoreMenus({
+  openProgressStorage: replayReq ? createForgetfulStorage() : undefined,
   titleRoot,
   pauseRoot,
   settingsRoot,
@@ -182,7 +185,7 @@ function handleRaceEvents(events) {
   audio.stopMusic();
   audio.playFinishFanfare();
   const result = fileRaceResult(sim, ui, currentRaceMode === 'cup');
-  lapClock.crossLine(sim.state.player.finishTime);
+  if (!sim.state.player.timedOut) lapClock.crossLine(sim.state.player.finishTime);
   hud.hide();
   receipt.show({ ...result, bestLap: lapClock.best() });
 }
@@ -244,7 +247,13 @@ function startCupRace(resetCup = false) {
   startFreshRace();
 }
 
+// A replay is one still frame with no frame loop behind it; any button on it opens the real store.
+function leaveReplay() {
+  window.location.assign(window.location.pathname);
+}
+
 function continueFromReceipt() {
+  if (replayReq) return leaveReplay();
   if (currentRaceMode === 'cup') startCupRace(false);
   else startFreshRace();
 }
@@ -278,6 +287,7 @@ function startFreshRace(seedOverride = null) {
 }
 
 function returnToTitle() {
+  if (replayReq) return leaveReplay();
   paused = false;
   audio.stopMusic();
   receipt.hide();
@@ -289,7 +299,7 @@ function returnToTitle() {
 }
 
 function pauseRace() {
-  if (paused || !sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
+  if (replayReq || paused || !sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
   paused = true;
   controls.letGo();
   audio.stopMusic();
@@ -307,6 +317,10 @@ function resumeRace() {
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.defaultPrevented) return;
+  if (replayReq) {
+    if (e.code === 'KeyR' || e.code === 'Escape') leaveReplay();
+    return;
+  }
   if (isRaceRunning() && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
@@ -314,7 +328,7 @@ window.addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (!e.repeat && sim?.state.phase === 'racing') {
       if (e.code === 'KeyW' || e.code === 'ArrowUp') taps.push = true;
-      if (e.code === 'Space') taps.hop = true;
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') taps.hop = true;
     }
   }
   if (
@@ -367,7 +381,6 @@ window.__CRASH_CARRY_MEM__ = () => ({
 
 // Boot sequence: support deterministic ?replay=... mode or clean Title Screen
 applyRendererSettings(ui.getSettings());
-const replayReq = parseReplayQuery(window.location.search);
 
 if (replayReq) {
   loadCircuitScenery(replayReq.circuitId, replayReq.reverse);

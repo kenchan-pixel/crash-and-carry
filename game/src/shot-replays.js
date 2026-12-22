@@ -1,4 +1,4 @@
-// Deterministic replays of real races. A replay is only a seed, a circuit and a shopper's key presses:
+// Deterministic replays of real races. A replay is only a seed, a circuit and a scripted shopper:
 // the same simulation, physics, rivals and HUD as play, stopped on a chosen tick.
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
