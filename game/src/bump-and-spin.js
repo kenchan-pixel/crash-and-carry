@@ -28,8 +28,9 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
     };
   }
 
-  target.spinTimer = SPIN_AND_DROP.spinDurationSec;
-  target.invulnTimer = SPIN_AND_DROP.spinDurationSec + SPIN_AND_DROP.invulnerableAfterSpinSec;
+  const spinDur = SPIN_AND_DROP.spinDurationSec + (target.cartMods?.extraSpinSec ?? 0);
+  target.spinTimer = spinDur;
+  target.invulnTimer = spinDur + SPIN_AND_DROP.invulnerableAfterSpinSec;
   target.timesSpun += 1;
   cancelDriftCharge(target.drift);
 

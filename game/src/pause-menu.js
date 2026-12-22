@@ -1,0 +1,29 @@
+// Pause menu: a BACK IN 5 MINUTES card hung over the aisle.
+
+export function createPauseMenu(root, { onResume, onRestart, onOpenCard, onLeave }) {
+  root.innerHTML = `
+    <div class="counter" role="dialog" aria-label="PAUSED">
+      <div class="counter-card counter-card--narrow paper-card">
+        <div class="counter-title counter-title--orange">AISLE PAUSED</div>
+        <button type="button" class="print-btn print-btn--primary" data-action="resume">RESUME [ESC]</button>
+        <button type="button" class="print-btn" data-action="restart">RESTART RACE [R]</button>
+        <button type="button" class="print-btn" data-action="settings">SETTINGS</button>
+        <button type="button" class="print-btn" data-action="howToPlay">HOW TO PLAY</button>
+        <button type="button" class="print-btn print-btn--teal" data-action="leave">LEAVE THE STORE</button>
+      </div>
+    </div>`;
+  const button = (action) => root.querySelector(`[data-action="${action}"]`);
+  button('resume').addEventListener('click', onResume);
+  button('restart').addEventListener('click', onRestart);
+  button('settings').addEventListener('click', () => onOpenCard('settings'));
+  button('howToPlay').addEventListener('click', () => onOpenCard('howToPlay'));
+  button('leave').addEventListener('click', onLeave);
+
+  return {
+    show() {
+      root.hidden = false;
+      button('resume').focus();
+    },
+    hide: () => { root.hidden = true; },
+  };
+}

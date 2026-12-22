@@ -1,22 +1,36 @@
 // Main browser orchestrator for CRASH & CARRY: Buy One, Get Wrecked.
-// Wires Three.js renderer, Fresh Hall scenery, 8 cart rigs, goods/hazards, audio, HUD,
-// checkout receipt, keyboard/mouse controls, and deterministic replay verification.
+// Opens the store (renderer, camera, menus), moves between title, race, pause and receipt, and runs the
+// frame loop: fixed 60 Hz simulation steps, then one picture.
 
 import * as THREE from 'three';
-import { HEX, PALETTE, SIM } from './tuning.js';
-import { createFreshHallCircuit } from './circuits/01-fresh-hall.js';
-import { getBasketLoad, getGoodPrice, getGoodSpec } from './cart-load.js';
+import { HEX, SIM } from './tuning.js';
+import { createCircuit } from './circuits/index.js';
+import { getBasketLoad } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
-import { buildFreshHallScene } from './store-scenery.js';
-import { createCartRig } from './cart-models.js';
-import { createGoodMesh, createHazardMesh } from './goods-models.js';
+import { setPrintDotSize } from './halftone-print.js';
+import { buildStoreScenery } from './store-scenery.js';
 import { createEffectsManager } from './race-effects.js';
+import { createRaceStage } from './race-stage.js';
+import { createRaceAnnouncer } from './race-announcer.js';
+import { fileRaceResult, stampAlbumCard } from './race-results.js';
+import { createShopperControls } from './shopper-controls.js';
 import { createChaseCamera } from './chase-camera.js';
+import { createFramePace } from './frame-pace.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
-import { createTitleAndSettings } from './title-and-settings.js';
+import { createStoreMenus } from './store-menus.js';
+import { createLapClock } from './lap-clock.js';
+import { createTouchControls, isTouchDevice } from './touch-controls.js';
 import { createStoreAudio } from './store-audio.js';
-import { parseReplayQuery, advanceSimulationToReplayTarget } from './shot-replays.js';
+import { applyStampUpgrade } from './stamp-card.js';
+import { createCupState, getCurrentCupEvent } from './cup-progress.js';
+import { createForgetfulStorage } from './save-slot.js';
+import { parseReplayQuery, playReplay } from './shot-replays.js';
+
+// Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
+await Promise.all(
+  ['400 60px "Bowlby One"', '800 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '600 20px "IBM Plex Mono"'].map((f) => document.fonts.load(f))
+);
 
 const canvas = document.getElementById('game-canvas');
 const hudRoot = document.getElementById('hud-root');
@@ -24,6 +38,7 @@ const receiptRoot = document.getElementById('receipt-root');
 const titleRoot = document.getElementById('title-root');
 const pauseRoot = document.getElementById('pause-root');
 const settingsRoot = document.getElementById('settings-root');
+const touchRoot = document.getElementById('touch-root');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -33,6 +48,8 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setClearColor(HEX.paper, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(HEX.paper);
@@ -40,13 +57,56 @@ scene.fog = new THREE.Fog(HEX.paper, 95, 240);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
 const chaseCamera = createChaseCamera(camera);
-const circuit = createFreshHallCircuit();
-const scenery = buildFreshHallScene(scene, circuit);
-const effects = createEffectsManager(scene);
 
-// Dynamic world groups cleared cleanly on race restart
-const worldRoot = new THREE.Group();
-scene.add(worldRoot);
+let activeCircuitKey = '';
+let circuit = null;
+let scenery = null;
+let currentRaceMode = 'quick'; // 'quick' | 'cup'
+let activeCircuitId = 'fresh-hall';
+let activeReverse = false;
+let activeManagerBoss = false;
+
+function disposeObject3D(root) {
+  if (!root) return;
+  const disposedGeos = new Set();
+  const disposedMats = new Set();
+  const disposedTexs = new Set();
+  root.traverse((obj) => {
+    if (obj.geometry && !obj.userData?.shared && !disposedGeos.has(obj.geometry)) {
+      obj.geometry.dispose();
+      disposedGeos.add(obj.geometry);
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const m of mats) {
+      if (!m || m.userData?.shared || disposedMats.has(m)) continue;
+      if (m.map && !m.map.userData?.shared && !disposedTexs.has(m.map)) {
+        m.map.dispose();
+        disposedTexs.add(m.map);
+      }
+      m.dispose();
+      disposedMats.add(m);
+    }
+  });
+}
+
+function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
+  const key = `${circuitId}:${reverse ? 'rev' : 'fwd'}`;
+  if (key === activeCircuitKey && circuit && scenery) return;
+  if (scenery?.root) {
+    scene.remove(scenery.root);
+    disposeObject3D(scenery.root);
+  }
+  scene.fog = new THREE.Fog(HEX.paper, 95, 240);
+  circuit = createCircuit(circuitId, { reverse });
+  scenery = buildStoreScenery(scene, circuit);
+  activeCircuitKey = key;
+  activeCircuitId = circuitId;
+  activeReverse = Boolean(reverse);
+}
+
+loadCircuitScenery('fresh-hall', false);
+const effects = createEffectsManager(scene);
+const stage = createRaceStage(scene, camera, effects);
 
 let sim = null;
 let paused = false;
@@ -54,302 +114,152 @@ let currentSeed = 1977;
 let raceSessionCount = 0;
 let accumulator = 0;
 let lastFrameMs = performance.now();
-let firstTipsDone = { pickup: false, drift: false, throwItem: false };
+const firstTipsDone = { pickup: false, drift: false, throwItem: false };
 
-const cartRigs = new Map();
-const stockMeshes = new Map();
-const droppedMeshes = new Map();
-const projectileMeshes = new Map();
-const slickMeshes = new Map();
-const trailMeshes = new Map();
-
-const keys = new Set();
-let pendingUseItem = false;
-
-const hud = createRaceHud(hudRoot);
-const ui = createTitleAndSettings({
+const controls = createShopperControls();
+const { keys, taps } = controls;
+const replayReq = parseReplayQuery(window.location.search);
+const hud = createRaceHud(hudRoot, { touch: isTouchDevice });
+const lapClock = createLapClock();
+const ui = createStoreMenus({
+  openProgressStorage: replayReq ? createForgetfulStorage() : undefined,
   titleRoot,
   pauseRoot,
   settingsRoot,
   callbacks: {
-    onPlayRace: () => startFreshRace(),
+    onPlayRace: (opts) => startQuickRace(opts),
+    onPlayCup: (opts) => startCupRace(Boolean(opts?.reset)),
     onResume: () => resumeRace(),
-    onRestart: () => startFreshRace(),
+    onRestart: () => startFreshRace(currentSeed),
     onMainMenu: () => returnToTitle(),
     onSettingsChange: (s) => applyRendererSettings(s),
   },
 });
+const touchControls = isTouchDevice
+  ? createTouchControls(touchRoot, {
+      keys,
+      onPush: () => { taps.push = true; },
+      onHop: () => { taps.hop = true; },
+      onThrow: () => { taps.throwItem = true; },
+      onPause: () => pauseRace(),
+    })
+  : null;
 const audio = createStoreAudio(() => ui.getSettings());
+const announce = createRaceAnnouncer({
+  audio,
+  hud,
+  lapClock,
+  learned: firstTipsDone,
+  stampAlbum: (goodId, variant) => stampAlbumCard(ui, goodId, variant),
+});
 const receipt = createCheckoutReceipt(receiptRoot, {
-  onRaceAgain: () => startFreshRace(),
+  onContinue: () => continueFromReceipt(),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
+  onSelectUpgrade: (slotKey) => {
+    const res = applyStampUpgrade(ui.loadProgress(), slotKey);
+    if (res.ok) {
+      ui.saveProgress(res.progress);
+      audio.playBeep(90);
+      return res.progress;
+    }
+    return null;
+  },
 });
+
+const framePace = createFramePace(() => applyRendererSettings(ui.getSettings()));
 
 function applyRendererSettings(settings) {
   const capDpr = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr) * framePace.scale());
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
   document.body.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
 }
 
-function clearDynamicWorld() {
-  while (worldRoot.children.length > 0) {
-    worldRoot.remove(worldRoot.children[0]);
-  }
-  cartRigs.clear();
-  stockMeshes.clear();
-  droppedMeshes.clear();
-  projectileMeshes.clear();
-  slickMeshes.clear();
-  trailMeshes.clear();
-  effects.reset();
-}
-
-function buildWorldForSim(activeSim) {
-  clearDynamicWorld();
-  for (const r of activeSim.state.racers) {
-    const rig = createCartRig(r.spec);
-    rig.updateVisuals(r, SIM.fixedDt);
-    worldRoot.add(rig.group);
-    cartRigs.set(r.id, rig);
-  }
-  for (const item of activeSim.state.stock.items) {
-    const mesh = createGoodMesh(item.goodId, {
-      golden: item.golden,
-      withPriceTag: true,
-      scale: 1.15,
-    });
-    mesh.position.set(item.x, 0, item.z);
-    mesh.visible = !item.taken;
-    worldRoot.add(mesh);
-    stockMeshes.set(item.uid, mesh);
-  }
-}
-
-function syncDynamicVisuals(dt, events) {
-  const state = sim.state;
-  const settings = ui.getSettings();
-
-  for (const r of state.racers) {
-    const rig = cartRigs.get(r.id);
-    if (rig) rig.updateVisuals(r, dt);
-  }
-
-  for (const item of state.stock.items) {
-    const mesh = stockMeshes.get(item.uid);
-    if (mesh) {
-      mesh.visible = !item.taken;
-      if (mesh.visible) mesh.rotation.y += dt * 1.1;
-    }
-  }
-
-  // Sync dropped goods on floor
-  const activeDropIds = new Set();
-  for (const g of state.droppedGoods) {
-    activeDropIds.add(g.uid);
-    let mesh = droppedMeshes.get(g.uid);
-    if (!mesh) {
-      mesh = createGoodMesh(g.goodId, { golden: g.golden, withPriceTag: true, scale: 1.05 });
-      worldRoot.add(mesh);
-      droppedMeshes.set(g.uid, mesh);
-    }
-    mesh.position.set(g.x, 0.08 + Math.abs(Math.sin(state.raceElapsedSec * 5)) * 0.08, g.z);
-    mesh.rotation.y += dt * 2.4;
-  }
-  for (const [uid, mesh] of droppedMeshes) {
-    if (!activeDropIds.has(uid)) {
-      worldRoot.remove(mesh);
-      droppedMeshes.delete(uid);
-    }
-  }
-
-  // Sync rolling watermelon projectiles
-  const activeProjIds = new Set();
-  for (const p of state.itemWorld.projectiles) {
-    activeProjIds.add(p.uid);
-    let mesh = projectileMeshes.get(p.uid);
-    if (!mesh) {
-      mesh = createHazardMesh('watermelon');
-      worldRoot.add(mesh);
-      projectileMeshes.set(p.uid, mesh);
-    }
-    mesh.position.set(p.x, 0, p.z);
-    mesh.rotation.y = Math.atan2(p.vx, p.vz);
-    mesh.rotation.x = p.spinAngle;
-  }
-  for (const [uid, mesh] of projectileMeshes) {
-    if (!activeProjIds.has(uid)) {
-      worldRoot.remove(mesh);
-      projectileMeshes.delete(uid);
-    }
-  }
-
-  // Sync oil slicks
-  const activeSlickIds = new Set();
-  for (const s of state.itemWorld.slicks) {
-    activeSlickIds.add(s.uid);
-    let mesh = slickMeshes.get(s.uid);
-    if (!mesh) {
-      mesh = createHazardMesh('oil');
-      mesh.position.set(s.x, 0, s.z);
-      worldRoot.add(mesh);
-      slickMeshes.set(s.uid, mesh);
-    }
-  }
-  for (const [uid, mesh] of slickMeshes) {
-    if (!activeSlickIds.has(uid)) {
-      worldRoot.remove(mesh);
-      slickMeshes.delete(uid);
-    }
-  }
-
-  // Sync TP trailing ribbons behind owners
-  const activeTrailIds = new Set();
-  const racerById = new Map(state.racers.map((r) => [r.id, r]));
-  for (const tr of state.itemWorld.trails) {
-    activeTrailIds.add(tr.uid);
-    const owner = racerById.get(tr.ownerId);
-    let mesh = trailMeshes.get(tr.uid);
-    if (!mesh) {
-      mesh = createHazardMesh('tp');
-      worldRoot.add(mesh);
-      trailMeshes.set(tr.uid, mesh);
-    }
-    if (owner) {
-      const fx = Math.sin(owner.heading);
-      const fz = Math.cos(owner.heading);
-      mesh.position.set(owner.x - fx * 3.1, 0.12, owner.z - fz * 3.1);
-      mesh.rotation.y = owner.heading;
-    }
-  }
-  for (const [uid, mesh] of trailMeshes) {
-    if (!activeTrailIds.has(uid)) {
-      worldRoot.remove(mesh);
-      trailMeshes.delete(uid);
-    }
-  }
-
-  scenery.updateScenery(
-    {
-      ...state,
-      firstFinished: state.firstFinishTime !== null,
-      pyramidCollapsed: state.stock.pyramidCollapsed,
-      playerLoad: getBasketLoad(state.player.basket),
-    },
-    dt
-  );
-  effects.update(state.racers, events, dt, settings.reducedMotion);
-}
-
 function handleRaceEvents(events) {
-  for (const ev of events) {
-    if (ev.type === 'countdown-beep') {
-      audio.playCountdown(ev.step, ev.isGo);
-      if (ev.isGo) {
-        audio.startMusic(1);
-        hud.showToast('DOORS OPEN!', 'GRAB GOODS & DRIFT!', PALETTE.orange);
-      }
-    } else if (ev.type === 'launch-boost' && ev.isPlayer) {
-      audio.playBoost(2);
-      hud.showToast('CLEAN LAUNCH!', 'AISLE BOOST +5.5 M/S', PALETTE.mustard);
-    } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
-      audio.playBeep(ev.price);
-      firstTipsDone.pickup = true;
-      const spec = getGoodSpec(ev.goodId);
-      hud.showToast(
-        `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
-        `LOAD ${getBasketLoad(sim.state.player.basket)}/20`,
-        ev.golden ? PALETTE.gold : PALETTE.mustard
-      );
-    } else if (ev.type === 'basket-full' && ev.isPlayer) {
-      audio.playBeep(6);
-      hud.showToast('BASKET FULL 20/20!', 'PRESS E TO THROW TOP ITEM', PALETTE.tomato);
-    } else if (ev.type === 'item-used' && ev.isPlayer) {
-      audio.playThrow(ev.goodId);
-      firstTipsDone.throwItem = true;
-      hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
-    } else if (ev.type === 'drift-boost' && ev.isPlayer) {
-      audio.playBoost(ev.tier);
-      firstTipsDone.drift = true;
-      hud.showToast(`DRIFT BOOST TIER ${ev.tier}!`, '+6 M/S SURGE', PALETTE.mustard);
-    } else if (ev.type === 'spin-hit' && ev.isPlayer) {
-      audio.playHitSpin();
-      hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
-    } else if (ev.type === 'shield-block' && ev.isPlayer) {
-      audio.playBeep(90);
-      hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
-    } else if (ev.type === 'express-blocked' && ev.isPlayer) {
-      audio.playHitSpin();
-      hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
-    } else if (ev.type === 'lap-advance' && ev.isPlayer) {
-      audio.playLapChime(ev.isFinalLap);
-      audio.startMusic(ev.lap);
-      hud.showToast(
-        ev.isFinalLap ? 'FINAL LAP 3/3!' : `LAP ${ev.lap}/3`,
-        ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : 'PRODUCE PYRAMID LIVE!',
-        ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
-      );
-    } else if (ev.type === 'pyramid-collapse') {
-      hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);
-    } else if (ev.type === 'race-complete') {
-      audio.stopMusic();
-      audio.playFinishFanfare();
-      const prevProg = ui.loadProgress();
-      const rec = sim.getReceiptData(prevProg);
-      ui.saveProgress({
-        totalStamps: rec.totalStamps,
-        racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
-        wins: (prevProg.wins ?? 0) + (rec.rank === 1 ? 1 : 0),
-        bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
-      });
-      receipt.show({ ...rec, instant: false });
-    }
-  }
+  announce(events, sim);
+  if (!events.some((ev) => ev.type === 'race-complete')) return;
+  audio.stopMusic();
+  audio.playFinishFanfare();
+  const result = fileRaceResult(sim, ui, currentRaceMode === 'cup');
+  if (!sim.state.player.timedOut) lapClock.crossLine(sim.state.player.finishTime);
+  hud.hide();
+  receipt.show({ ...result, bestLap: lapClock.best() });
+}
+
+function showRace(dt, events) {
+  stage.follow(sim.state, dt, events, { scenery, reducedMotion: ui.getSettings().reducedMotion });
 }
 
 function buildHudPayload() {
   const snap = sim.getHudSnapshot();
-  const top = snap.nextItem;
-  const enrichedItem = top
-    ? {
-        goodId: top.goodId,
-        label: getGoodSpec(top.goodId).shortLabel,
-        shortLabel: getGoodSpec(top.goodId).shortLabel,
-        price: getGoodPrice(top),
-        golden: top.golden,
-      }
-    : null;
-
   let firstTip = '';
-  if (raceSessionCount === 1 && sim.state.phase === 'racing') {
+  if (raceSessionCount === 1 && !isTouchDevice && sim.state.phase === 'racing') {
     if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
     else if (!firstTipsDone.drift) firstTip = 'HOLD SPACE + A/D TO DRIFT FOR BOOST';
-    else if (!firstTipsDone.throwItem && top) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
+    else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = 'PRESS E OR CLICK TO THROW TOP ITEM';
   }
 
   return {
     ...snap,
-    nextItem: enrichedItem,
-    shoppingList: snap.shoppingList.done
-      ? `✓ ${snap.shoppingList.label}`
-      : `LIST: ${snap.shoppingList.label}`,
+    pushPrompt: snap.pushPrompt
+      ? { ...snap.pushPrompt, autoPush: Boolean(ui.getSettings().autoPush) }
+      : null,
+    basketItems: sim.state.player.basket.items,
+    drift: sim.state.player.drift,
+    racers: sim.state.racers,
+    circuit,
     firstTip,
   };
 }
 
-function readPlayerInput() {
-  const throttle = keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0;
-  const brake = keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0;
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0;
-  const right = keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0;
-  const steer = right - left;
-  const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const useItem = pendingUseItem;
-  pendingUseItem = false;
-  return { throttle, brake, steer, drift, useItem };
+function getCameraMode(reducedMotion) {
+  const { phase, player, raceElapsedSec } = sim.state;
+  if (phase === 'title') return 'title';
+  if (phase === 'finished') return 'finish';
+  const onFootAtStart = raceElapsedSec < 2.2 && player.push?.mode !== 'seated' && !reducedMotion;
+  return phase === 'grid' || onFootAtStart ? 'grid' : 'race';
+}
+
+function startQuickRace(opts = {}) {
+  currentRaceMode = 'quick';
+  activeManagerBoss = false;
+  const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
+  const targetRev = Boolean(opts?.reverse);
+  loadCircuitScenery(targetId, targetRev);
+  startFreshRace();
+}
+
+function startCupRace(resetCup = false) {
+  currentRaceMode = 'cup';
+  const prog = ui.loadProgress();
+  let cup = prog.cup;
+  if (resetCup || !cup || !cup.active || cup.finished) {
+    cup = { ...createCupState(), active: true };
+    ui.saveProgress({ cup });
+  }
+  const ev = getCurrentCupEvent(cup);
+  activeManagerBoss = Boolean(ev.managerBoss);
+  loadCircuitScenery(ev.circuitId, Boolean(ev.reverse));
+  startFreshRace();
+}
+
+// A replay is one still frame with no frame loop behind it; any button on it opens the real store.
+function leaveReplay() {
+  window.location.assign(window.location.pathname);
+}
+
+function continueFromReceipt() {
+  if (replayReq) return leaveReplay();
+  if (currentRaceMode === 'cup') startCupRace(false);
+  else startFreshRace();
+}
+
+function isRaceRunning() {
+  return !paused && !ui.isModalOpen() && (sim?.state.phase === 'grid' || sim?.state.phase === 'racing');
 }
 
 function startFreshRace(seedOverride = null) {
@@ -357,12 +267,18 @@ function startFreshRace(seedOverride = null) {
   currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
   paused = false;
   accumulator = 0;
-  pendingUseItem = false;
-  sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: false });
-  buildWorldForSim(sim);
-  ui.hideTitle();
-  ui.hidePause();
-  ui.hideSettings();
+  controls.letGo();
+  const prog = ui.loadProgress();
+  sim = createRaceSimulation(circuit, {
+    seed: currentSeed,
+    startInTitle: false,
+    upgrades: prog.upgrades,
+    managerBoss: activeManagerBoss,
+  });
+  stage.setTheField(sim);
+  renderer.compile(scene, camera); // build every shader behind the menu, not on the first corner
+  lapClock.reset();
+  ui.hideMenus();
   receipt.hide();
   hud.clearToast();
   hud.show();
@@ -371,23 +287,21 @@ function startFreshRace(seedOverride = null) {
 }
 
 function returnToTitle() {
+  if (replayReq) return leaveReplay();
   paused = false;
   audio.stopMusic();
   receipt.hide();
-  ui.hidePause();
-  ui.hideSettings();
   hud.hide();
   sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: true });
-  buildWorldForSim(sim);
+  stage.setTheField(sim);
   chaseCamera.snapTo('title', sim.state.player, circuit);
   ui.showTitle();
 }
 
 function pauseRace() {
-  if (!sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
+  if (replayReq || paused || !sim || (sim.state.phase !== 'racing' && sim.state.phase !== 'grid')) return;
   paused = true;
-  keys.clear();
-  pendingUseItem = false;
+  controls.letGo();
   audio.stopMusic();
   ui.showPause();
 }
@@ -395,20 +309,27 @@ function pauseRace() {
 function resumeRace() {
   if (!paused) return;
   paused = false;
-  keys.clear();
-  pendingUseItem = false;
-  ui.hidePause();
+  controls.letGo();
+  ui.hideMenus();
   if (sim?.state.phase === 'racing') audio.startMusic(sim.state.player.lap);
 }
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.defaultPrevented) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+  if (replayReq) {
+    if (e.code === 'KeyR' || e.code === 'Escape') leaveReplay();
+    return;
+  }
+  if (isRaceRunning() && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
   if (!paused && !ui.isModalOpen()) {
     keys.add(e.code);
+    if (!e.repeat && sim?.state.phase === 'racing') {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') taps.push = true;
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') taps.hop = true;
+    }
   }
   if (
     (e.code === 'KeyE' || e.code === 'KeyF') &&
@@ -417,10 +338,11 @@ window.addEventListener('keydown', (e) => {
     !ui.isModalOpen() &&
     sim?.state.phase === 'racing'
   ) {
-    pendingUseItem = true;
+    taps.throwItem = true;
   }
-  if (e.code === 'KeyR' && !e.repeat && sim && sim.state.phase !== 'title' && !ui.isModalOpen()) {
-    startFreshRace(currentSeed);
+  if (e.code === 'KeyR' && !e.repeat) {
+    if (isRaceRunning()) startFreshRace(currentSeed);
+    else if (receipt.isVisible()) continueFromReceipt();
   }
   if (e.code === 'Escape' && !e.repeat && !ui.isModalOpen() && sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid')) {
     if (paused) resumeRace();
@@ -430,20 +352,18 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => {
-  keys.clear();
-  pendingUseItem = false;
+  controls.letGo();
 });
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (e.button === 0 && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
-    pendingUseItem = true;
+  if (e.button === 0 && !isTouchDevice && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
+    taps.throwItem = true;
   }
 });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    keys.clear();
-    pendingUseItem = false;
+    controls.letGo();
     if (sim && (sim.state.phase === 'racing' || sim.state.phase === 'grid') && !paused) {
       pauseRace();
     }
@@ -452,6 +372,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('resize', () => applyRendererSettings(ui.getSettings()));
 
+window.__CRASH_CARRY_SIM__ = () => sim;
 window.__CRASH_CARRY_MEM__ = () => ({
   geometries: renderer.info.memory.geometries,
   textures: renderer.info.memory.textures,
@@ -460,29 +381,32 @@ window.__CRASH_CARRY_MEM__ = () => ({
 
 // Boot sequence: support deterministic ?replay=... mode or clean Title Screen
 applyRendererSettings(ui.getSettings());
-const replayReq = parseReplayQuery(window.location.search);
 
 if (replayReq) {
+  loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
-  advanceSimulationToReplayTarget(sim, replayReq.mode, replayReq.targetTicks);
-  buildWorldForSim(sim);
-  ui.hideTitle();
+  stage.setTheField(sim);
+  ui.hideMenus();
   hud.show();
-  syncDynamicVisuals(SIM.fixedDt, []);
-  hud.update(buildHudPayload());
-
-  const camMode =
-    replayReq.mode === 'grid'
-      ? 'grid'
-      : replayReq.mode === 'finish' || sim.state.phase === 'finished'
-        ? 'finish'
-        : 'race';
-  chaseCamera.snapTo(camMode, sim.state.player, circuit);
-
-  if (camMode === 'finish') {
-    const rec = sim.getReceiptData({ totalStamps: 4 });
-    receipt.show({ ...rec, instant: true });
+  chaseCamera.snapTo('grid', sim.state.player, circuit);
+  const showReplayTick = (events, dt) => {
+    if (events.length > 0) handleRaceEvents(events);
+    showRace(dt, events);
+    chaseCamera.update(getCameraMode(false), sim.state.player, circuit, dt);
+  };
+  playReplay(sim, replayReq, {
+    onVisibleTick: showReplayTick,
+    onHiddenTick: (events) => {
+      if (events.some((ev) => ev.type === 'lap-advance' && ev.isPlayer)) lapClock.crossLine(sim.state.raceElapsedSec);
+    },
+  });
+  if (sim.state.phase === 'finished') {
+    for (let i = 0; i < 330; i++) {
+      receipt.update(SIM.fixedDt);
+      showReplayTick([], SIM.fixedDt);
+    }
   }
+  hud.update(buildHudPayload());
   renderer.render(scene, camera);
 
   window.__CRASH_CARRY_DEBUG__ = () => ({
@@ -502,6 +426,7 @@ if (replayReq) {
 
   function frame(nowMs) {
     requestAnimationFrame(frame);
+    if (sim?.state.phase === 'racing' && !paused) framePace.noteFrame(nowMs - lastFrameMs);
     const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
@@ -511,7 +436,7 @@ if (replayReq) {
     if (!paused && sim && (sim.state.phase === 'grid' || sim.state.phase === 'racing')) {
       accumulator += rawDt;
       while (accumulator >= SIM.fixedDt) {
-        const evs = sim.step(readPlayerInput(), SIM.fixedDt);
+        const evs = sim.step(controls.read(ui.getSettings().autoPush), SIM.fixedDt);
         if (evs.length > 0) {
           handleRaceEvents(evs);
           frameEvents.push(...evs);
@@ -520,20 +445,13 @@ if (replayReq) {
       }
       hud.update(buildHudPayload());
     }
+    touchControls?.update({ isRunning: isRaceRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
 
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(rawDt);
 
-    syncDynamicVisuals(rawDt, frameEvents);
-    const camMode =
-      sim.state.phase === 'title'
-        ? 'title'
-        : sim.state.phase === 'grid'
-          ? 'grid'
-          : sim.state.phase === 'finished'
-            ? 'finish'
-            : 'race';
-    chaseCamera.update(camMode, sim.state.player, circuit, rawDt, settings.reducedMotion);
+    showRace(rawDt, frameEvents);
+    chaseCamera.update(getCameraMode(settings.reducedMotion), sim.state.player, circuit, rawDt, settings.reducedMotion);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);

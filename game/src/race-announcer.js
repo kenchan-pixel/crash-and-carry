@@ -1,0 +1,91 @@
+// Turns simulation events into what the shopper hears and reads: till beeps, chimes and paper notices.
+
+import { PALETTE } from './tuning.js';
+import { getBasketLoad, getGoodSpec } from './cart-load.js';
+
+// learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card.
+export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum }) {
+  return function announce(events, sim) {
+    for (const ev of events) {
+      if (ev.type === 'countdown-beep') {
+        audio.playCountdown(ev.step, ev.isGo);
+        if (ev.isGo) {
+          audio.startMusic(1);
+          hud.showToast('DOORS OPEN!', 'GRAB GOODS & DRIFT!', PALETTE.orange);
+        }
+      } else if (ev.type === 'push-step' && ev.isPlayer) {
+        audio.playBeep(ev.accurate ? 45 : 12);
+      } else if (ev.type === 'push-hop' && ev.isPlayer) {
+        if (ev.accurate) {
+          audio.playBoost(2);
+          hud.showToast('PERFECT VAULT!', 'LAUNCH BOOST!', PALETTE.mustard);
+        } else {
+          audio.playBeep(18);
+        }
+      } else if (ev.type === 'launch-boost' && ev.isPlayer) {
+        audio.playBoost(2);
+        hud.showToast('CLEAN LAUNCH!', 'AISLE BOOST +5.5 M/S', PALETTE.mustard);
+      } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
+        audio.playBeep(ev.price);
+        learned.pickup = true;
+        stampAlbum(ev.goodId, ev.golden ? 'golden' : 'normal');
+        const spec = getGoodSpec(ev.goodId);
+        hud.showToast(
+          `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
+          `LOAD ${getBasketLoad(sim.state.player.basket)}/${sim.state.player.basket.capacity}`,
+          ev.golden ? PALETTE.gold : PALETTE.mustard
+        );
+      } else if (ev.type === 'basket-full' && ev.isPlayer) {
+        audio.playBeep(6);
+        hud.showToast(
+          `BASKET FULL ${sim.state.player.basket.capacity}/${sim.state.player.basket.capacity}!`,
+          'THROW THE TOP ITEM TO MAKE ROOM',
+          PALETTE.tomato
+        );
+      } else if (ev.type === 'item-used' && ev.isPlayer) {
+        audio.playThrow(ev.goodId);
+        learned.throwItem = true;
+        stampAlbum(ev.goodId, 'hit');
+        hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
+      } else if (ev.type === 'drift-boost' && ev.isPlayer) {
+        audio.playBoost(ev.tier);
+        learned.drift = true;
+        hud.showToast(`DRIFT BOOST TIER ${ev.tier}!`, '+6 M/S SURGE', PALETTE.mustard);
+      } else if (ev.type === 'spin-hit' && ev.isPlayer) {
+        audio.playHitSpin();
+        hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
+      } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {
+        audio.playHitSpin();
+        hud.showToast('SHUTTER SCRAPED!', 'TOP ITEM KNOCKED OFF', PALETTE.tomato);
+      } else if (ev.type === 'flour-cloud' && ev.isPlayer) {
+        audio.playBeep(14);
+        hud.showToast('FLOUR CLOUD!', 'VISIBILITY LOW', PALETTE.paper);
+      } else if (ev.type === 'shield-block' && ev.isPlayer) {
+        audio.playBeep(90);
+        hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
+      } else if (ev.type === 'express-blocked' && ev.isPlayer) {
+        audio.playHitSpin();
+        hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
+      } else if (ev.type === 'lap-advance' && ev.isPlayer) {
+        audio.playLapChime(ev.isFinalLap);
+        lapClock.crossLine(sim.state.raceElapsedSec);
+        audio.startMusic(ev.lap);
+        const lap2Note =
+          sim.state.circuit.id === 'frozen-vault'
+            ? 'FREEZER MIST ROLLING IN!'
+            : sim.state.circuit.id === 'loading-bay'
+              ? 'DOUBLE FORKLIFTS ACTIVE!'
+              : sim.state.circuit.id === 'closing-bell'
+                ? 'SHUTTERS DROPPING · LIGHTS DIM!'
+                : 'PRODUCE PYRAMID LIVE!';
+        hud.showToast(
+          ev.isFinalLap ? 'FINAL LAP 3/3!' : `LAP ${ev.lap}/3`,
+          ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note,
+          ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
+        );
+      } else if (ev.type === 'pyramid-collapse') {
+        hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);
+      }
+    }
+  };
+}

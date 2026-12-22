@@ -1,10 +1,24 @@
 // Non-restocking supermarket shelf stock, pickup resolution, watermelon pyramid hazard,
 // and strict total-item conservation tracking.
 
-import { SPIN_AND_DROP } from './tuning.js';
+import { GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
 import { canFitItem, pushBasketItem, getGoodPrice } from './cart-load.js';
 
-export function createShelfStock(circuit) {
+const GOLD_ROTATION = Object.freeze(Object.keys(GOODS_CATALOG));
+
+// Besides the circuit's fixed golden apex good, every race gilds one more good. The kind rotates
+// with the seed, so all seven golden album cards turn up within a few races.
+function gildRotatingGood(items, seed) {
+  for (let i = 0; i < GOLD_ROTATION.length; i++) {
+    const goodId = GOLD_ROTATION[(Math.abs(seed) + i) % GOLD_ROTATION.length];
+    const candidates = items.filter((item) => item.goodId === goodId && !item.golden);
+    if (!candidates.length) continue;
+    candidates[Math.floor(Math.abs(seed) / GOLD_ROTATION.length) % candidates.length].golden = true;
+    return;
+  }
+}
+
+export function createShelfStock(circuit, seed = 1977) {
   const items = circuit.goodsPlacements.map((p) => ({
     uid: p.uid,
     goodId: p.goodId,
@@ -17,6 +31,8 @@ export function createShelfStock(circuit) {
     taken: false,
     takenBy: null,
   }));
+
+  gildRotatingGood(items, seed);
 
   return {
     items,

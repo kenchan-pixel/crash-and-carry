@@ -30,7 +30,7 @@ export function cancelDriftCharge(drift) {
   drift.tier = 0;
 }
 
-export function stepDrift(drift, { dt, speed, steerInput, driftHeld, spinning }) {
+export function stepDrift(drift, { dt, speed, steerInput, driftHeld, spinning, chargeRateMult = 1.0 }) {
   drift.lastReleaseTier = 0;
 
   if (drift.boostTimer > 0) {
@@ -56,7 +56,7 @@ export function stepDrift(drift, { dt, speed, steerInput, driftHeld, spinning })
       }
     } else {
       const steerMatch = steerInput * drift.direction > -0.6 ? 1.0 : 0.45;
-      drift.chargeSec += dt * steerMatch;
+      drift.chargeSec += dt * steerMatch * chargeRateMult;
       let newTier = 0;
       for (let i = 0; i < DRIFT.tierTimes.length; i++) {
         if (drift.chargeSec >= DRIFT.tierTimes[i]) newTier = i + 1;

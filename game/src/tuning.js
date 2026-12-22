@@ -19,6 +19,13 @@ export const PALETTE = Object.freeze({
   rivalPink: '#D95D7E',
   rivalSage: '#6A836B',
   rivalCream: '#F4ECE1',
+  frostFloorA: '#EAF4FA',
+  frostFloorB: '#D0E6F2',
+  frostGlow: '#A5D8F3',
+  bayFloorA: '#EFE6D5',
+  bayFloorB: '#DDD0BA',
+  closingFloorA: '#FBE5C0',
+  closingFloorB: '#E9C58E',
 });
 
 export const HEX = Object.freeze({
@@ -40,6 +47,13 @@ export const HEX = Object.freeze({
   rivalPink: 0xd95d7e,
   rivalSage: 0x6a836b,
   rivalCream: 0xf4ece1,
+  frostFloorA: 0xeaf4fa,
+  frostFloorB: 0xd0e6f2,
+  frostGlow: 0xa5d8f3,
+  bayFloorA: 0xefe6d5,
+  bayFloorB: 0xddd0ba,
+  closingFloorA: 0xfbe5c0,
+  closingFloorB: 0xe9c58e,
 });
 
 export const SIM = Object.freeze({
@@ -69,8 +83,10 @@ export const CART = Object.freeze({
   accelPenaltyPerLoadSec: 0.05,
   turnPenaltyPerLoad: 0.01,
   pushPenaltyPerLoad: 0.012,
-  wallBounceRestitution: 0.35,
-  wallSlowFactor: 0.72,
+  wallImpactLoss: 0.5, // share of speed lost driving square into a shelf; a glancing brush costs almost nothing
+  wallScrapeDecel: 5.0, // m/s lost per second while leaning on a shelf
+  wallBounceRad: 0.05,
+  wallHardHit: 0.42,
   stuckSpeedThreshold: 1.4,
   stuckResetSec: 2.0,
   cartBumpSeparation: 2.15,
@@ -84,6 +100,8 @@ export const DRIFT = Object.freeze({
   boostSpeedBonus: 6.0,
   visualSlipAngleRad: (25 * Math.PI) / 180,
   turnMultiplier: 1.28,
+  baseSteer: 0.54, // a drift turns this much on its own; steering tightens it to 0.96 or opens it to 0.12
+  steerRange: 0.42,
   speedHoldFactor: 0.94,
 });
 
@@ -99,6 +117,15 @@ export const SPIN_AND_DROP = Object.freeze({
   oilSlowFactor: 0.58,
   tpSlowDurationSec: 1.0,
   tpSlowFactor: 0.68,
+  flourSlowDurationSec: 1.5,
+  flourSlowFactor: 0.72,
+  flourCloudDurationSec: 2.2,
+});
+
+export const SURFACE = Object.freeze({
+  iceGripFactor: 0.75,
+  iceDriftChargeBonus: 1.2,
+  conveyorBoostSpeed: 3.0,
 });
 
 export const MULTIPLIER = Object.freeze({
@@ -116,11 +143,11 @@ export const EXPRESS_LANE = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  chaseBack: 7.8,
-  chaseHeight: 3.75,
-  chaseLookAhead: 5.5,
-  baseFov: 60,
-  boostFov: 70,
+  chaseBack: 5.7,
+  chaseHeight: 3.35,
+  chaseLookAhead: 6.5,
+  baseFov: 58,
+  boostFov: 69,
   driftLateralShift: 0.8,
   tallStackHeightBonus: 0.4,
   tallStackThreshold: 12,
@@ -130,6 +157,7 @@ export const CAMERA = Object.freeze({
   finishFront: 7.6,
   finishHeight: 2.5,
   finishFov: 57,
+  finishOpenAisleYaw: 0.42,
 });
 
 export const GOODS_CATALOG = Object.freeze({
@@ -193,6 +221,30 @@ export const GOODS_CATALOG = Object.freeze({
     colorHex: HEX.paper,
     accentHex: HEX.teal,
     dims: [0.42, 0.36, 0.42],
+  }),
+  turkey: Object.freeze({
+    id: 'turkey',
+    label: 'FROZEN TURKEY',
+    shortLabel: 'TURKEY',
+    weight: 5,
+    price: 70,
+    tier: 'red',
+    role: 'pierce',
+    colorHex: HEX.frostGlow,
+    accentHex: HEX.paper,
+    dims: [0.64, 0.44, 0.52],
+  }),
+  flour: Object.freeze({
+    id: 'flour',
+    label: 'FLOUR SACK',
+    shortLabel: 'FLOUR',
+    weight: 2,
+    price: 16,
+    tier: 'paper',
+    role: 'cloud',
+    colorHex: HEX.paper,
+    accentHex: HEX.tomato,
+    dims: [0.44, 0.52, 0.32],
   }),
 });
 
@@ -313,6 +365,21 @@ export const RACERS = Object.freeze([
   }),
 ]);
 
+export const MR_STACKLEBY = Object.freeze({
+  id: 'stackleby',
+  name: 'MR STACKLEBY',
+  number: 99,
+  isPlayer: false,
+  colorHex: HEX.ink,
+  hatStyle: 'sunhat',
+  hatHex: HEX.gold,
+  temperament: 'sprinter',
+  targetLoad: 12,
+  linePref: 'express',
+  skill: 1.0,
+  throwAggro: 0.58,
+});
+
 export const FRESH_HALL = Object.freeze({
   id: 'fresh-hall',
   name: 'FRESH HALL',
@@ -328,4 +395,50 @@ export const FRESH_HALL = Object.freeze({
   pyramidLapTrigger: 2,
   pyramidMelonCount: 8,
   pyramidRollSec: 5.0,
+});
+
+export const FROZEN_VAULT = Object.freeze({
+  id: 'frozen-vault',
+  name: 'FROZEN VAULT',
+  subtitle: 'AISLE 2 CHILLER LOOP',
+  targetLapSec: 43,
+  targetLength: 782,
+  expressHalfWidth: 2.6,
+  wallHeight: 2.8,
+  shelfSpacing: 3.0,
+  gridRowSpacing: 4.1,
+  gridColOffset: 1.85,
+  fogStartLap: 2,
+});
+
+export const LOADING_BAY = Object.freeze({
+  id: 'loading-bay',
+  name: 'LOADING BAY',
+  subtitle: 'AISLE 3 FREIGHT DOCK',
+  targetLapSec: 46,
+  targetLength: 830,
+  expressHalfWidth: 2.6,
+  wallHeight: 3.0,
+  shelfSpacing: 3.2,
+  gridRowSpacing: 4.1,
+  gridColOffset: 1.85,
+  forkliftPeriodSec: 8.0,
+  forkliftWarnSec: 1.5,
+  conveyorBoostSpeed: 3.0,
+});
+
+export const CLOSING_BELL = Object.freeze({
+  id: 'closing-bell',
+  name: 'CLOSING BELL',
+  subtitle: 'AISLE 4 11:58 FINALE',
+  targetLapSec: 47,
+  targetLength: 855,
+  expressHalfWidth: 2.6,
+  wallHeight: 2.9,
+  shelfSpacing: 3.1,
+  gridRowSpacing: 4.1,
+  gridColOffset: 1.85,
+  shutterLapHeights: [4.2, 3.6, 3.0],
+  shutterLoadThresholds: [25, 15, 11],
+  lightsOutLap: 2,
 });

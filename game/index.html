@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CRASH &amp; CARRY: BUY ONE, GET WRECKED</title>
   <script type="importmap">
     {
@@ -11,11 +11,17 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="./styles/paper-ui.css">
+  <link rel="stylesheet" href="./styles/printed-paper.css">
+  <link rel="stylesheet" href="./styles/race-hud.css">
+  <link rel="stylesheet" href="./styles/till-receipt.css">
+  <link rel="stylesheet" href="./styles/title-flyer.css">
+  <link rel="stylesheet" href="./styles/counter-cards.css">
+  <link rel="stylesheet" href="./styles/touch-controls.css">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="CRASH &amp; CARRY 3D RACE VIEWPORT"></canvas>
   <div id="hud-root" class="ui-layer" hidden></div>
+  <div id="touch-root" class="ui-layer" hidden></div>
   <div id="receipt-root" class="ui-layer" hidden></div>
   <div id="title-root" class="ui-layer"></div>
   <div id="pause-root" class="ui-layer" hidden></div>

@@ -1,0 +1,113 @@
+// Everything on paper outside the race: title flyer, pause menu and the cards that open over them.
+
+import { creditsCard } from './credits-card.js';
+import { goodsAlbumCard } from './goods-album-card.js';
+import { howToPlayCard } from './how-to-play-card.js';
+import { walkMenu } from './menu-keys.js';
+import { createPauseMenu } from './pause-menu.js';
+import { createPlayerSettings } from './player-settings.js';
+import { settingsCard } from './settings-card.js';
+import { createShopperProgress } from './shopper-progress.js';
+import { createTitleScreen } from './title-screen.js';
+
+const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
+
+export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage }) {
+  const settings = createPlayerSettings({ onChange: callbacks.onSettingsChange });
+  const progress = createShopperProgress(openProgressStorage);
+  let openMenu = null; // null | 'title' | 'pause'
+  let returnFocusTo = null;
+
+  const title = createTitleScreen(titleRoot, {
+    progress,
+    onStart: (choice) => leaveMenu(() => callbacks.onPlayRace(choice)),
+    onCup: (choice) => leaveMenu(() => callbacks.onPlayCup(choice)),
+    onOpenCard: openCard,
+  });
+  const pause = createPauseMenu(pauseRoot, {
+    onResume: () => leaveMenu(callbacks.onResume),
+    onRestart: () => leaveMenu(callbacks.onRestart),
+    onLeave: () => leaveMenu(callbacks.onMainMenu),
+    onOpenCard: openCard,
+  });
+
+  function leaveMenu(next) {
+    hideMenus();
+    next();
+  }
+
+  function hideMenus() {
+    closeCard();
+    title.hide();
+    pause.hide();
+    openMenu = null;
+  }
+
+  function openCard(name) {
+    const card = CARDS[name];
+    const source = name === 'settings' ? settings.get() : progress.load();
+    returnFocusTo = document.activeElement;
+    settingsRoot.innerHTML = `
+      <div class="counter" role="dialog" aria-label="${card.title}">
+        <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}">
+          <div class="counter-title">${card.title}</div>
+          <div class="counter-body">${card.html(source)}</div>
+          <button type="button" class="print-btn print-btn--primary" data-action="back">BACK [ESC]</button>
+        </div>
+      </div>`;
+    card.wire?.(settingsRoot.querySelector('.counter-body'), settings);
+    const back = settingsRoot.querySelector('[data-action="back"]');
+    back.addEventListener('click', closeCard);
+    settingsRoot.hidden = false;
+    back.focus();
+  }
+
+  function closeCard() {
+    if (settingsRoot.hidden) return;
+    settingsRoot.hidden = true;
+    returnFocusTo?.focus();
+  }
+
+  function onKeyDown(event) {
+    if (!settingsRoot.hidden) {
+      if (event.code === 'Escape' && !event.repeat) {
+        event.stopImmediatePropagation();
+        closeCard();
+      } else walkMenu(settingsRoot, event);
+    } else if (openMenu === 'pause') {
+      if (event.code === 'KeyR' && !event.repeat) {
+        event.stopImmediatePropagation();
+        leaveMenu(callbacks.onRestart);
+      } else if (event.code === 'Escape' && !event.repeat) {
+        event.stopImmediatePropagation();
+        leaveMenu(callbacks.onResume);
+      } else walkMenu(pauseRoot, event);
+    } else if (openMenu === 'title') {
+      const nothingFocused = !titleRoot.contains(document.activeElement);
+      if (nothingFocused && !event.repeat && ['Enter', 'Space'].includes(event.code)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        title.start();
+      } else walkMenu(titleRoot, event);
+    }
+  }
+  window.addEventListener('keydown', onKeyDown);
+
+  return {
+    showTitle() {
+      hideMenus();
+      openMenu = 'title';
+      title.show();
+    },
+    showPause() {
+      hideMenus();
+      openMenu = 'pause';
+      pause.show();
+    },
+    hideMenus,
+    isModalOpen: () => openMenu !== null || !settingsRoot.hidden,
+    getSettings: settings.get,
+    loadProgress: progress.load,
+    saveProgress: progress.save,
+  };
+}

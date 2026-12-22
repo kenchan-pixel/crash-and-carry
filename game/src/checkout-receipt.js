@@ -1,309 +1,131 @@
-function formatMult(mult) {
-  const m = Number.isFinite(mult) ? mult : 1;
-  const r = Math.round(m * 10) / 10;
-  return Number.isInteger(r) ? `×${r}` : `×${r.toFixed(1)}`;
+// Checkout receipt: a long till roll that prints line by line down the right side after the race.
+
+import { createLoyaltyStamps } from './loyalty-stamps.js';
+import { priceBurst } from './price-burst.js';
+import { findParts, ordinalSuffix, print } from './price-lettering.js';
+import {
+  barcodeFooter, cupTable, goodsLines, headLine, multiplierLine,
+  shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar,
+} from './receipt-lines.js';
+
+const LONGEST_GOODS_PRINT_SEC = 2.4;
+
+function elementFrom(html) {
+  const holder = document.createElement('template');
+  holder.innerHTML = html;
+  return holder.content.firstElementChild;
 }
 
-function formatRank(rank) {
-  const n = Math.max(1, Math.round(Number(rank) || 1));
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}TH`;
-  const mod10 = n % 10;
-  if (mod10 === 1) return `${n}ST`;
-  if (mod10 === 2) return `${n}ND`;
-  if (mod10 === 3) return `${n}RD`;
-  return `${n}TH`;
+// Each entry: what to print, how long the till waits before it, and the price it beeps for.
+function planPrintout(data, onRedeem) {
+  const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
+  const goods = goodsLines(data.items, isCup ? 3 : 5);
+  const goodsWait = Math.min(0.3, LONGEST_GOODS_PRINT_SEC / goods.length);
+  const line = (html, wait, beep = 0) => ({ element: elementFrom(html), wait, beep });
+  return [
+    line(headLine(data), 0),
+    ...goods.map(({ html, price }) => line(html, goodsWait, price)),
+    line(subtotalLine(data), 0.3),
+    line(multiplierLine(data), 0.45, 45),
+    { ...line(totalDueBar(data), 0.5, 90), stampsRank: true },
+    line(shoppingListLine(data), 0.5),
+    line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
+    ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),
+    { element: createLoyaltyStamps(data, onRedeem), wait: 0.15, beep: 0 },
+    line(timesLine(data), 0.1),
+    line(barcodeFooter(data), 0.05),
+  ];
 }
 
-export function createCheckoutReceipt(container, callbacks = {}) {
-  if (!container) throw new Error('createCheckoutReceipt requires a container element');
-
+export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onSelectUpgrade }) {
+  container.innerHTML = `
+    <aside class="receipt" role="dialog" aria-label="CHECKOUT RECEIPT" data-part="receipt">
+      <div class="receipt-roll" data-part="roll"></div>
+      <div class="receipt-actions" data-part="actions">
+        <button type="button" class="print-btn print-btn--primary" data-part="next"></button>
+        <button type="button" class="print-btn print-btn--teal" data-part="menu">MAIN MENU</button>
+      </div>
+      <div class="receipt-hurry" data-part="hurry">SPACE: PRINT FASTER</div>
+      <div class="receipt-rank" data-part="rank">${priceBurst({ points: 20, depth: 0.14 })}<b><span data-part="place"></span><small data-part="suffix"></small></b></div>
+    </aside>`;
+  const parts = findParts(container);
   let visible = false;
-  let data = null;
-  let elapsed = 0;
-  let printedItems = 0;
-  let stage = 0; // 0: items, 1: summary, 2: standings+stamps, 3: done
-  let itemInterval = 0.28;
-  let summaryDelay = 0.45;
-  let finishDelay = 0.55;
-  let refs = null;
+  let waiting = [];
+  let sinceLastLine = 0;
 
-  function buildShell() {
-    container.innerHTML = `
-      <aside class="receipt-wrap" role="dialog" aria-label="CHECKOUT RECEIPT">
-        <div class="receipt-edge receipt-edge--top" aria-hidden="true"></div>
-        <div class="receipt-body" data-ref="body">
-          <div class="receipt-head">
-            <div class="receipt-title">CRASH &amp; CARRY</div>
-            <div class="receipt-sub" data-ref="headerSub">CHECKOUT LANE #1</div>
-          </div>
+  parts.next.addEventListener('click', () => onContinue());
+  parts.menu.addEventListener('click', () => onMainMenu());
+  parts.roll.addEventListener('click', printEverything);
+  parts.roll.addEventListener('upgraded', () => parts.next.focus());
 
-          <div class="receipt-list" data-ref="itemList"></div>
-          <div class="receipt-bonus" data-ref="shopBonus" hidden>★ SHOPPING LIST COMPLETE ★</div>
-
-          <div data-ref="summaryBlock" hidden>
-            <div class="receipt-row">
-              <span>GOODS SUBTOTAL</span>
-              <span data-ref="goodsSub">$0</span>
-            </div>
-            <div class="receipt-row">
-              <span data-ref="multLabel">FINISH BONUS</span>
-              <span data-ref="multVal">×1</span>
-            </div>
-            <div class="receipt-total-box">
-              <span class="receipt-total-label">TOTAL DUE</span>
-              <span class="receipt-total-val" data-ref="totalDue">$0</span>
-            </div>
-          </div>
-
-          <div data-ref="resultsBlock" hidden>
-            <table class="receipt-standings" aria-label="TOP 5 STANDINGS">
-              <thead>
-                <tr>
-                  <th>POS</th>
-                  <th>RACER</th>
-                  <th>GOODS</th>
-                  <th>MULT</th>
-                  <th>TOTAL</th>
-                </tr>
-              </thead>
-              <tbody data-ref="standingsBody"></tbody>
-            </table>
-
-            <div class="stamp-card">
-              <div class="stamp-card-head">
-                <span>LOYALTY STAMP CARD</span>
-                <span data-ref="stampHint">COLLECT 6 STAMPS</span>
-              </div>
-              <div class="stamp-slots" data-ref="stampSlots"></div>
-            </div>
-          </div>
-
-          <div class="receipt-skip-hint" data-ref="skipHint">PRESS SPACE / CLICK TO PRINT FAST</div>
-
-          <div class="receipt-actions" data-ref="actions" hidden>
-            <button type="button" class="print-btn print-btn--primary" data-ref="btnAgain">RACE AGAIN</button>
-            <button type="button" class="print-btn print-btn--teal" data-ref="btnMenu">MAIN MENU</button>
-          </div>
-        </div>
-        <div class="receipt-edge receipt-edge--bottom" aria-hidden="true"></div>
-      </aside>
-    `;
-
-    refs = {};
-    container.querySelectorAll('[data-ref]').forEach((el) => {
-      refs[el.dataset.ref] = el;
-    });
-
-    refs.btnAgain.addEventListener('click', (e) => {
-      e.stopPropagation();
-      callbacks.onRaceAgain?.();
-    });
-    refs.btnMenu.addEventListener('click', (e) => {
-      e.stopPropagation();
-      callbacks.onMainMenu?.();
-    });
-    refs.body.addEventListener('click', () => {
-      if (stage < 3) skipAnimation();
-    });
+  function printNextLine() {
+    const { element, stampsRank } = waiting.shift();
+    parts.roll.append(element);
+    parts.roll.scrollTop = parts.roll.scrollHeight;
+    if (stampsRank) parts.rank.hidden = false;
+    if (waiting.length === 0) finishPrinting();
   }
 
-  function appendItemRow(item, index) {
-    const row = document.createElement('div');
-    row.className = item.golden ? 'receipt-row is-golden' : 'receipt-row';
-    const label = document.createElement('span');
-    label.textContent = `${String(index + 1).padStart(2, '0')} ${item.label || 'ITEM'}${item.golden ? ' ★' : ''}`;
-    const price = document.createElement('span');
-    const numericPrice = Math.max(0, Math.round(Number(item.price) || 0));
-    price.textContent = `$${numericPrice}`;
-    row.append(label, price);
-    refs.itemList.appendChild(row);
-    refs.body.scrollTop = refs.body.scrollHeight;
+  function finishPrinting() {
+    parts.receipt.classList.add('is-complete');
+    parts.actions.hidden = false;
+    parts.hurry.hidden = true;
+    parts.roll.scrollTop = 0;
+    parts.next.focus();
   }
 
-  function revealSummary() {
-    refs.shopBonus.hidden = !data.shoppingListDone;
-    refs.goodsSub.textContent = `$${Math.max(0, Math.round(Number(data.goodsValue) || 0))}`;
-    refs.multLabel.textContent = data.multiplierLabel || 'CHECKOUT MULT';
-    refs.multVal.textContent = formatMult(data.multiplier);
-    refs.totalDue.textContent = `${Math.max(0, Math.round(Number(data.totalDue) || 0))}`;
-    refs.summaryBlock.hidden = false;
-    refs.body.scrollTop = refs.body.scrollHeight;
+  function printEverything() {
+    while (waiting.length > 0) printNextLine();
   }
 
-  function revealResults() {
-    const standings = Array.isArray(data.standings) ? data.standings.slice(0, 5) : [];
-    refs.standingsBody.innerHTML = '';
-    for (const rowData of standings) {
-      const tr = document.createElement('tr');
-      if (rowData.isPlayer) tr.className = 'is-player';
-      const cols = [
-        formatRank(rowData.rank),
-        rowData.name || 'RACER',
-        `$${Math.max(0, Math.round(Number(rowData.goodsValue) || 0))}`,
-        formatMult(rowData.multiplier),
-        `${Math.max(0, Math.round(Number(rowData.totalDue) || 0))}`,
-      ];
-      for (const text of cols) {
-        const td = document.createElement('td');
-        td.textContent = text;
-        tr.appendChild(td);
-      }
-      refs.standingsBody.appendChild(tr);
-    }
-
-    const totalStamps = Math.max(0, Math.round(Number(data.totalStamps) || 0));
-    const stampsEarned = Math.max(0, Math.round(Number(data.stampsEarned) || 0));
-    const filledSlots = totalStamps === 0 ? 0 : totalStamps % 6 === 0 ? 6 : totalStamps % 6;
-    const newStart = Math.max(0, filledSlots - Math.min(stampsEarned, filledSlots));
-
-    refs.stampHint.textContent = data.nextUpgradeHint || `${filledSlots}/6 STAMPS`;
-    refs.stampSlots.innerHTML = '';
-    for (let i = 0; i < 6; i += 1) {
-      const slot = document.createElement('div');
-      const isFilled = i < filledSlots;
-      const isNew = isFilled && i >= newStart && stampsEarned > 0;
-      slot.className = `stamp-slot${isFilled ? ' is-stamped' : ''}${isNew ? ' is-new' : ''}`;
-      slot.textContent = isFilled ? '★' : String(i + 1);
-      refs.stampSlots.appendChild(slot);
-    }
-
-    refs.resultsBlock.hidden = false;
-    refs.skipHint.hidden = true;
-    refs.actions.hidden = false;
-    refs.body.scrollTop = refs.body.scrollHeight;
-    refs.btnAgain.focus();
-  }
-
-  function skipAnimation() {
-    if (!visible || !data || stage >= 3) return;
-    const items = Array.isArray(data.items) ? data.items : [];
-    if (items.length === 0 && printedItems === 0) {
-      const emptyRow = document.createElement('div');
-      emptyRow.className = 'receipt-row';
-      emptyRow.textContent = 'NO GOODS SCANNED — EMPTY CART';
-      refs.itemList.appendChild(emptyRow);
-      printedItems = 1;
-    } else {
-      while (printedItems < items.length) {
-        appendItemRow(items[printedItems], printedItems);
-        printedItems += 1;
-      }
-    }
-    if (stage < 1) revealSummary();
-    if (stage < 2) revealResults();
-    stage = 3;
-  }
-
-  function onKeyDown(e) {
-    if (!visible) return;
-    if (e.code === 'Space' || e.code === 'Enter') {
-      if (stage < 3) {
-        e.preventDefault();
-        skipAnimation();
-        return;
-      }
-      if (document.activeElement !== refs.btnMenu) {
-        e.preventDefault();
-        callbacks.onRaceAgain?.();
-      }
-    } else if (e.code === 'Escape') {
-      e.preventDefault();
-      callbacks.onMainMenu?.();
+  function onKeyDown(event) {
+    if (event.code === 'Escape' && !event.repeat) {
+      event.preventDefault();
+      onMainMenu();
+    } else if (waiting.length > 0 && !event.repeat && ['Space', 'Enter'].includes(event.code)) {
+      event.preventDefault();
+      printEverything();
     }
   }
 
-  function show(receiptData = {}) {
-    if (!refs) buildShell();
-    data = receiptData;
-    elapsed = 0;
-    printedItems = 0;
-    stage = 0;
+  function nextButtonLabel(cup) {
+    if (!cup) return 'RACE AGAIN';
+    return cup.finished ? 'NEW CUP' : 'NEXT CUP RACE';
+  }
 
-    const items = Array.isArray(data.items) ? data.items : [];
-    const totalItemBudget = items.length > 0 ? 3.8 : 0.4;
-    itemInterval = items.length > 0 ? Math.max(0.14, Math.min(0.42, totalItemBudget / items.length)) : 0.4;
-    summaryDelay = 0.75;
-    finishDelay = 0.85;
-
-    refs.headerSub.textContent = `${data.racerName || 'KIT'} · FINISHED ${formatRank(data.rank)}`;
-    refs.itemList.innerHTML = '';
-    refs.shopBonus.hidden = true;
-    refs.summaryBlock.hidden = true;
-    refs.resultsBlock.hidden = true;
-    refs.actions.hidden = true;
-    refs.skipHint.hidden = false;
-
+  function show(data) {
+    waiting = planPrintout(data, onSelectUpgrade);
+    sinceLastLine = 0;
+    parts.roll.replaceChildren();
+    parts.receipt.classList.remove('is-complete');
+    parts.actions.hidden = true;
+    parts.hurry.hidden = false;
+    parts.rank.hidden = true;
+    parts.rank.classList.toggle('is-first', data.rank === 1);
+    print(parts.place, data.rank);
+    print(parts.suffix, ordinalSuffix(data.rank));
+    print(parts.next, nextButtonLabel(data.cupSummary));
     container.hidden = false;
-    if (!visible) {
-      visible = true;
-      window.addEventListener('keydown', onKeyDown);
-    }
-
-    if (data.instant) {
-      skipAnimation();
-    }
+    if (!visible) window.addEventListener('keydown', onKeyDown);
+    visible = true;
+    if (data.instant) printEverything();
   }
 
   function hide() {
-    if (visible) {
-      window.removeEventListener('keydown', onKeyDown);
-      visible = false;
-    }
+    window.removeEventListener('keydown', onKeyDown);
+    visible = false;
+    waiting = [];
     container.hidden = true;
   }
 
   function update(dt) {
-    if (!visible || !data || stage >= 3) return;
-    const stepDt = Math.max(0, Math.min(0.25, Number(dt) || 0));
-    elapsed += stepDt;
-
-    const items = Array.isArray(data.items) ? data.items : [];
-    if (stage === 0) {
-      if (items.length === 0) {
-        if (elapsed >= itemInterval) {
-          const emptyRow = document.createElement('div');
-          emptyRow.className = 'receipt-row';
-          emptyRow.textContent = 'NO GOODS SCANNED — EMPTY CART';
-          refs.itemList.appendChild(emptyRow);
-          printedItems = 1;
-          elapsed = 0;
-          stage = 1;
-        }
-        return;
-      }
-      while (printedItems < items.length && elapsed >= itemInterval) {
-        elapsed -= itemInterval;
-        const item = items[printedItems];
-        appendItemRow(item, printedItems);
-        callbacks.onBeep?.(item.price);
-        printedItems += 1;
-      }
-      if (printedItems >= items.length) {
-        elapsed = 0;
-        stage = 1;
-      }
-      return;
-    }
-
-    if (stage === 1 && elapsed >= summaryDelay) {
-      elapsed = 0;
-      revealSummary();
-      callbacks.onBeep?.(90);
-      stage = 2;
-      return;
-    }
-
-    if (stage === 2 && elapsed >= finishDelay) {
-      elapsed = 0;
-      revealResults();
-      stage = 3;
+    sinceLastLine += dt;
+    while (waiting.length > 0 && sinceLastLine >= waiting[0].wait) {
+      sinceLastLine -= waiting[0].wait;
+      if (waiting[0].beep) onBeep(waiting[0].beep);
+      printNextLine();
     }
   }
 
-  function isVisible() {
-    return visible;
-  }
-
-  return { show, hide, skipAnimation, update, isVisible };
+  return { show, hide, update, isVisible: () => visible };
 }

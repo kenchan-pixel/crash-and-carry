@@ -1,15 +1,19 @@
 // Complete deterministic race simulation controller: grid countdown, 3 laps,
 // shelf pickups, items, spins, EXPRESS lane, multiplier gate, shopping list, and standings.
 
-import { RACERS, SIM, MULTIPLIER, CART } from './tuning.js';
+import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER, CART } from './tuning.js';
 import { createSeededRandom } from './seeded-random.js';
-import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem } from './cart-load.js';
+import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem, popTopItem } from './cart-load.js';
 import { createDriftState, applyBoost } from './drift-boost.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
 import { evaluateExpressLane } from './express-lane.js';
 import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { createItemWorld, useTopGoodAsItem, stepItemWorld } from './goods-as-items.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
+import { createPushState, beginStartPush, stepPushMechanic } from './push-start.js';
+import { computeCartUpgradeMods } from './cart-upgrades.js';
+import { computeShopperGearMods } from './shopper-gear.js';
+import { getStampCardView } from './stamp-card.js';
 import {
   computeCheckoutMultiplier,
   computeLiveMultiplierForRacer,
@@ -42,7 +46,11 @@ const SHOPPING_LISTS = [
   },
 ];
 
-function createRacerState(spec, slot, gridIndex) {
+function createRacerState(spec, slot, gridIndex, upgrades) {
+  const cartMods = computeCartUpgradeMods(upgrades);
+  const gearMods = computeShopperGearMods(upgrades);
+  const aiPushJitter =
+    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.skill >= 0.96 ? 0.07 : 0.10;
   return {
     id: spec.id,
     name: spec.name,
@@ -61,8 +69,12 @@ function createRacerState(spec, slot, gridIndex) {
     sector: 0,
     passedHalfway: false,
     liveRank: gridIndex + 1,
-    basket: createBasket(CART.loadCap),
+    basket: createBasket(cartMods.basketCapacity),
     drift: createDriftState(),
+    push: createPushState(),
+    cartMods,
+    gearMods,
+    aiPushJitter,
     shieldActive: false,
     spinTimer: 0,
     spinVisualAngle: 0,
@@ -83,6 +95,12 @@ function createRacerState(spec, slot, gridIndex) {
     melonHitsLanded: 0,
     itemsPickedCount: 0,
     itemsUsedCount: 0,
+    itemUseByGood: {},
+    unstickCount: 0,
+    touchingWall: false,
+    timedOut: false, // still in the aisles when the checkout gate closed
+    expressStage: 0,
+    expressAbandoned: false,
   };
 }
 
@@ -91,9 +109,10 @@ export function createRaceSimulation(circuit, options = {}) {
   const totalLaps = options.totalLaps ?? SIM.totalLaps;
   const rng = createSeededRandom(seed);
 
-  // Place Dash (1) in P1.. Kit (player) in P8 (back-left) as specified in design doc
+  // Place Dash (1) (or Mr Stackleby #99 in Closing Bell Cup Finale) in P1.. Kit in P8
+  const p1Spec = options.managerBoss ? MR_STACKLEBY : RACERS[7];
   const orderedSpecs = [
-    RACERS[7], // Dash P1
+    p1Spec,    // Dash P1 (or Mr Stackleby #99)
     RACERS[6], // The Twins P2
     RACERS[5], // Ines P3
     RACERS[3], // Theo P4
@@ -103,11 +122,24 @@ export function createRaceSimulation(circuit, options = {}) {
     RACERS[0], // Kit (Player) P8
   ];
 
+  const playerUpgrades = options.upgrades ?? {};
+  const rivalUpgrades = {
+    wheels: Math.floor((Number(playerUpgrades.wheels) || 0) / 2),
+    basket: Math.floor((Number(playerUpgrades.basket) || 0) / 2),
+    sneakers: Math.floor((Number(playerUpgrades.sneakers) || 0) / 2),
+    gloves: Math.floor((Number(playerUpgrades.gloves) || 0) / 2),
+  };
+
   const racers = orderedSpecs.map((spec, idx) =>
-    createRacerState(spec, circuit.gridSlots[idx], idx)
+    createRacerState(
+      spec,
+      circuit.gridSlots[idx],
+      idx,
+      spec.isPlayer ? playerUpgrades : rivalUpgrades
+    )
   );
   const player = racers.find((r) => r.isPlayer);
-  const stock = createShelfStock(circuit);
+  const stock = createShelfStock(circuit, seed);
   const itemWorld = createItemWorld();
   const droppedGoods = [];
   const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
@@ -132,6 +164,17 @@ export function createRaceSimulation(circuit, options = {}) {
     droppedGoods,
     shoppingList,
     playerLaunchBoostUsed: false,
+    forkliftStates: (circuit.forkliftCrossings ?? []).map((fl) => ({
+      id: fl.id,
+      active: false,
+      warning: false,
+      x: fl.x,
+      z: fl.z,
+      lateral: -fl.halfWidth - 2.5,
+      heading: fl.heading,
+    })),
+    shutterCooldowns: new Map(),
+    fastForwardTicks: 0,
     eventsQueue: [],
   };
 
@@ -172,11 +215,40 @@ export function createRaceSimulation(circuit, options = {}) {
     });
   }
 
+  // Once the player has crossed, the rest of the field is settled by running the very same
+  // simulation forward (player parked, finished carts untouchable) until everyone is through
+  // or the checkout gate closes. Deterministic, uses the shared seeded rng, conserves goods.
+  const PARKED_INPUT = Object.freeze({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false });
+  function fastForwardToCheckout(dt) {
+    const maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt);
+    let guard = 0;
+    while (!state.gateClosed && state.racers.some((r) => !r.finished) && guard < maxTicks) {
+      state.eventsQueue = [];
+      state.tick += 1;
+      state.fastForwardTicks += 1;
+      simulateRacingTick(PARKED_INPUT, dt);
+      guard += 1;
+    }
+  }
+
   function step(playerInput, dt = SIM.fixedDt) {
     state.eventsQueue = [];
     state.tick += 1;
 
     if (state.phase === 'title' || state.phase === 'finished') {
+      return state.eventsQueue;
+    }
+
+    if (state.phase === 'racing') {
+      simulateRacingTick(playerInput, dt);
+      if (state.player.finished) {
+        const visibleEvents = state.eventsQueue;
+        fastForwardToCheckout(dt);
+        state.eventsQueue = visibleEvents;
+        updateRankings();
+        state.phase = 'finished';
+        state.eventsQueue.push({ type: 'race-complete' });
+      }
       return state.eventsQueue;
     }
 
@@ -191,18 +263,19 @@ export function createRaceSimulation(circuit, options = {}) {
       if (state.gridTimer <= 0) {
         state.phase = 'racing';
         state.eventsQueue.push({ type: 'countdown-beep', step: 0, isGo: true });
-        if (playerInput.throttle > 0.3) {
-          applyBoost(state.player.drift, SIM.launchBoostDuration, SIM.launchBoostSpeed);
-          state.playerLaunchBoostUsed = true;
-          state.eventsQueue.push({ type: 'launch-boost', racerId: state.player.id, isPlayer: true });
+        for (const r of state.racers) {
+          beginStartPush(r.push, r.gearMods);
         }
       }
       return state.eventsQueue;
     }
+    return state.eventsQueue;
+  }
 
+  function simulateRacingTick(playerInput, dt) {
     state.raceElapsedSec += dt;
 
-    // 1. Step each racer's controls & physics; defer final finish resolution to sort sub-tick crossings accurately
+    // 1. Step each racer's push-start rhythm, controls & physics; defer finish resolution for exact sub-tick order
     const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
@@ -216,9 +289,31 @@ export function createRaceSimulation(circuit, options = {}) {
           ? { throttle: 0.2, brake: 0, steer: 0, drift: false, useItem: false }
           : computeRivalInput(racer, state, circuit, dt);
 
-      if (input.useItem && !racer.finished) {
+      // Step push-start / post-spin push-back-on for both player and AI rivals identically
+      const pushRes = stepPushMechanic(racer, {
+        dt,
+        wPressed: racer.isPlayer ? Boolean(input.pushTap) : false,
+        wHeld: racer.isPlayer ? input.throttle > 0.2 : true,
+        spacePressed: racer.isPlayer ? Boolean(input.hopTap) : false,
+        autoPush: racer.isPlayer ? Boolean(input.autoPush) : false,
+        aiTimingError: racer.isPlayer ? null : state.rng.range(-racer.aiPushJitter, racer.aiPushJitter),
+        load: getBasketLoad(racer.basket),
+        gearMods: racer.gearMods,
+      });
+      if (pushRes.event) {
+        state.eventsQueue.push(pushRes.event);
+        if (pushRes.event.type === 'push-hop' && pushRes.event.boostDuration > 0) {
+          applyBoost(racer.drift, pushRes.event.boostDuration, pushRes.event.boostSpeed);
+        }
+      }
+
+      const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
+      if (input.useItem && !racer.finished && !isPushingNow) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld);
         if (useEv) state.eventsQueue.push(useEv);
+        if (useEv && useEv.type === 'item-used') {
+          racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
+        }
       }
 
       const prevS = racer.trackS;
@@ -231,6 +326,9 @@ export function createRaceSimulation(circuit, options = {}) {
           isPlayer: racer.isPlayer,
           tier: phys.releasedTier,
         });
+      }
+      if (phys.wallHit && !phys.hitBarrier && racer.speed > 6) {
+        state.eventsQueue.push({ type: 'wall-bump', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
       }
       if (phys.hitBarrier) {
         state.eventsQueue.push({
@@ -327,6 +425,94 @@ export function createRaceSimulation(circuit, options = {}) {
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
 
+    // 4b. Department hazards: Loading Bay forklifts & Closing Bell descending shutters
+    const maxLap = state.racers.reduce((m, r) => Math.max(m, r.lap), 1);
+    if (circuit.forkliftCrossings && circuit.forkliftCrossings.length > 0) {
+      for (let i = 0; i < circuit.forkliftCrossings.length; i++) {
+        const fl = circuit.forkliftCrossings[i];
+        const fs = state.forkliftStates[i];
+        const enabled = maxLap >= (fl.activeFromLap ?? 1);
+        if (!enabled) {
+          fs.active = false;
+          fs.warning = false;
+          continue;
+        }
+        const period = fl.periodSec ?? 8.0;
+        const warn = fl.warnSec ?? 1.5;
+        const crossDur = 2.6;
+        const t = (state.raceElapsedSec + i * 3.1) % period;
+        fs.warning = t < warn;
+        fs.active = t >= warn && t < warn + crossDur;
+        if (fs.active) {
+          const u = (t - warn) / crossDur;
+          const span = (fl.halfWidth ?? 7.4) + 2.2;
+          const lat = -span + u * span * 2;
+          fs.lateral = lat;
+          fs.x = fl.x + fl.rightX * lat;
+          fs.z = fl.z + fl.rightZ * lat;
+          for (const target of state.racers) {
+            if (target.finished || target.invulnTimer > 0) continue;
+            const dx = target.x - fs.x;
+            const dz = target.z - fs.z;
+            if (dx * dx + dz * dz <= 2.2 * 2.2) {
+              const ev = onSpinHit(target, null, 'forklift');
+              if (ev) state.eventsQueue.push(ev);
+            }
+          }
+        } else {
+          const restLat = -((fl.halfWidth ?? 7.4) + 2.6);
+          fs.lateral = restLat;
+          fs.x = fl.x + fl.rightX * restLat;
+          fs.z = fl.z + fl.rightZ * restLat;
+        }
+      }
+    }
+
+    if (circuit.shutterGates && circuit.shutterGates.length > 0) {
+      for (const [k, cd] of state.shutterCooldowns) {
+        if (cd <= dt) state.shutterCooldowns.delete(k);
+        else state.shutterCooldowns.set(k, cd - dt);
+      }
+      for (const gate of circuit.shutterGates) {
+        for (const r of state.racers) {
+          if (r.finished) continue;
+          const lapIdx = Math.min(2, Math.max(0, r.lap - 1));
+          const maxSafeLoad = gate.loadThresholds?.[lapIdx] ?? 25;
+          if (getBasketLoad(r.basket) <= maxSafeLoad) continue;
+          const cdKey = `${gate.id}:${r.id}`;
+          if (state.shutterCooldowns.has(cdKey)) continue;
+          const distS = Math.abs(circuit.spline.signedDeltaS(r.trackS, gate.s));
+          if (distS < 1.9 && Math.abs(r.lateralOffset) <= (gate.halfWidth ?? 7.4) + 0.5) {
+            state.shutterCooldowns.set(cdKey, 3.5);
+            const scraped = popTopItem(r.basket);
+            if (scraped) {
+              state.droppedGoods.push({
+                uid: scraped.uid,
+                goodId: scraped.goodId,
+                golden: scraped.golden,
+                x: r.x - Math.sin(r.heading) * 1.6,
+                z: r.z - Math.cos(r.heading) * 1.6,
+                vx: -Math.sin(r.heading) * 2.5,
+                vz: -Math.cos(r.heading) * 2.5,
+                pickupDelay: 0.7,
+                rollingHazardTimer: 0,
+                ownerId: r.id,
+                source: 'shutter',
+              });
+              state.eventsQueue.push({
+                type: 'shutter-scrape',
+                racerId: r.id,
+                isPlayer: r.isPlayer,
+                goodId: scraped.goodId,
+                x: r.x,
+                z: r.z,
+              });
+            }
+          }
+        }
+      }
+    }
+
     // 5. Floor-scattered dropped goods
     const dropEvs = stepDroppedGoods(
       state.droppedGoods,
@@ -348,6 +534,7 @@ export function createRaceSimulation(circuit, options = {}) {
       for (const r of state.racers) {
         if (!r.finished) {
           r.finished = true;
+          r.timedOut = true;
           r.finishTime = state.raceElapsedSec;
           r.finishOrder = ++state.finishCount;
           r.finishMultiplier = MULTIPLIER.floor;
@@ -357,27 +544,6 @@ export function createRaceSimulation(circuit, options = {}) {
       }
     }
 
-    if (state.player.finished) {
-      // Settle any unfinished AI racers at projected finish time so full receipt standings show immediately
-      for (const r of state.racers) {
-        if (!r.finished) {
-          const remainingDist = Math.max(
-            2,
-            state.totalLaps * circuit.totalLength - Math.max(0, r.totalProgress)
-          );
-          const estTime = state.raceElapsedSec + remainingDist / Math.max(14, r.speed || 18);
-          const sinceFirst = Math.max(0, estTime - (state.firstFinishTime ?? state.raceElapsedSec));
-          r.finishTime = estTime;
-          r.finishMultiplier = computeCheckoutMultiplier(sinceFirst, false);
-          r.finalGoodsValue = getBasketValue(r.basket);
-          r.finalTotalDue = computeTotalDue(r.finalGoodsValue, r.finishMultiplier);
-        }
-      }
-      state.phase = 'finished';
-      state.eventsQueue.push({ type: 'race-complete' });
-    }
-
-    return state.eventsQueue;
   }
 
   function getHudSnapshot() {
@@ -419,6 +585,19 @@ export function createRaceSimulation(circuit, options = {}) {
       if (idx >= 0) displayRank = idx + 1;
     }
 
+    let pushPrompt = null;
+    if (state.phase === 'racing' && (p.push.mode === 'pushing' || p.push.mode === 'vaulting')) {
+      const clampedStep = Math.min(p.push.totalSteps, p.push.stepIndex + 1);
+      const progress = Math.max(0, Math.min(1, 1 - p.push.beatTimer / Math.max(0.1, p.push.stepInterval)));
+      pushPrompt = {
+        step: clampedStep,
+        totalSteps: p.push.totalSteps,
+        isHopStep: clampedStep === p.push.totalSteps,
+        progress,
+        feedback: p.push.lastFeedbackTimer > 0 ? p.push.lastFeedback : '',
+      };
+    }
+
     return {
       lap: p.lap,
       totalLaps: state.totalLaps,
@@ -437,10 +616,11 @@ export function createRaceSimulation(circuit, options = {}) {
       speed: Math.round(Math.max(0, p.speed)),
       phase: state.phase,
       countdownText,
+      pushPrompt,
       broadcastText:
         p.lap === state.totalLaps
           ? 'EVERYTHING MUST GO FAST'
-          : `8 SHOPPERS · 5 GOODS · ${circuit.name} · 3 LAPS`,
+          : `8 SHOPPERS · 7 GOODS · ${circuit.name} · 3 LAPS`,
       shoppingList: {
         label: state.shoppingList.label,
         done: state.shoppingList.check(p),
@@ -463,20 +643,26 @@ export function createRaceSimulation(circuit, options = {}) {
     const sorted = sortFinalStandings(standingsRaw);
     const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
-    const shoppingListDone = state.shoppingList.check(state.player);
-    const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
+    // Stamps and the shopping list are for shoppers who reach the checkout.
+    const { timedOut } = state.player;
+    const shoppingListDone = !timedOut && state.shoppingList.check(state.player);
+    const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
-    const rowPos = totalStamps % 6;
-    const rem = 6 - rowPos;
+    const stampView = getStampCardView({
+      ...progressBefore,
+      totalStamps,
+    });
+    const rem = 6 - (stampView.unspent % 6 || 6);
     const nextUpgradeHint =
-      totalStamps >= 6
-        ? 'CART UPGRADE READY!'
+      stampView.readyCount > 0
+        ? 'UPGRADE READY — PICK BELOW!'
         : `${rem} ${rem === 1 ? 'STAMP' : 'STAMPS'} TO UPGRADE`;
 
     return {
       rank: playerStanding.rank,
       finishOrder: state.player.finishOrder ?? 1,
       racerName: state.player.name,
+      circuitName: circuit.name,
       items: state.player.basket.items.map((it) => ({
         goodId: it.goodId,
         label: it.golden ? `GOLD ${getGoodSpec(it.goodId).label}` : getGoodSpec(it.goodId).label,
@@ -486,11 +672,15 @@ export function createRaceSimulation(circuit, options = {}) {
       goodsValue: playerStanding.goodsValue,
       multiplier: playerStanding.multiplier,
       multiplierLabel:
-        state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+        timedOut ? 'CHECKOUT CLOSED' : state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+      timedOut,
       totalDue: playerStanding.totalDue,
       standings,
       stampsEarned,
       totalStamps,
+      spentStamps: stampView.spentStamps,
+      upgradeReady: stampView.readyCount > 0,
+      upgrades: stampView.upgrades,
       nextUpgradeHint,
       shoppingListLabel: state.shoppingList.label,
       shoppingListDone,
