@@ -13,7 +13,7 @@ const PER_KIND = 96;
 const FLOOR_SCALE = 1.32;
 const FLOAT_HEIGHT = 0.26;
 const SIGHT_MARGIN = 3;
-const TOO_CLOSE = 5;
+const TOO_CLOSE = 4.2;
 const FLIGHT_SEC = 0.62;
 const FLIGHT_REACH = 5;
 // Motion lines behind a thrown good: [side, height, length, thickness, ink]

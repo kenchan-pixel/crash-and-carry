@@ -73,7 +73,7 @@ function baguettes() {
   return [...loaf(-0.78, 0.28, 2.0), ...loaf(-0.56, 0.02, 2.2), painted(tube(0.36, 0.3, 0.6, 10), HEX.tomato, [-0.66, 1.3, 0.02])];
 }
 
-// THE TWINS: bunny-ear bows, one balloon each
+// THE TWINS: two seats and one balloon each
 function twinBalloons(firstHex, secondHex) {
   return [[-0.8, firstHex, 2.95], [0.8, secondHex, 3.2]].flatMap(([x, hex, y]) => [
     painted(wireBetween([x * 0.95, 1.4, -1.2], [x * 1.1, y - 0.36, -1.3], 0.02, 4), HEX.ink, undefined, { ink: 0.4 }),
