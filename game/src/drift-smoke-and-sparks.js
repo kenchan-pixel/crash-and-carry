@@ -6,7 +6,7 @@ import { DRIFT, HEX } from './tuning.js';
 import { besideCart, cartPoseAgo, scatter } from './cart-wake.js';
 import { cloudCutout, createCutoutBatch, starCutout } from './paper-cutouts.js';
 
-const PUFF = { every: 0.036, life: 0.55, carried: 0.76, capacity: 200 };
+const PUFF = { every: 0.036, life: 0.55, carried: 0.83, capacity: 200 };
 const SPARK = { every: 0.03, life: 0.42, carried: 0.62, capacity: 160 };
 const TIER_INK = [null, HEX.paper, HEX.mustard, HEX.tomato];
 const REAR_WHEEL = { side: 0.84, behind: -1.15 };
@@ -92,7 +92,7 @@ export function createDriftSmokeAndSparks() {
       const t = age / PUFF.life;
       if (t >= 1) continue;
       const size = (0.24 + 0.34 * Math.sqrt(t)) * (0.75 + scatter(seed) * 0.55) * Math.min(1, (1 - t) * 3.2);
-      clouds.hold(x + vx * age, 0.1 + size * 0.7 + t * 0.35, z + vz * age, size, scatter(seed + 0.5) * 6.3);
+      clouds.hold(x + vx * age, 0.1 + size * 0.7 + t * 0.55, z + vz * age, size, scatter(seed + 0.5) * 6.3);
     }
     for (const { bornAt, x, z, vx, vz, seed, tier } of sparks.pieces) {
       const age = clock - bornAt;

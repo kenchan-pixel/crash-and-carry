@@ -56,7 +56,6 @@ const HAIR = {
     painted(ball(0.45, 12), hex, [0, HEAD_LIFT, -0.13]),
     painted(roundedBox(0.7, 0.26, 0.26, 0.12), hex, [0, HEAD_LIFT - 0.27, -0.28], { turn: [-0.3, 0, 0] }),
   ],
-  bun: (hex) => [painted(ball(0.44, 12), hex, [0, HEAD_LIFT + 0.02, -0.1]), painted(ball(0.23, 10), hex, [0, HEAD_LIFT - 0.22, -0.46])],
   bob: (hex) => [
     painted(ball(0.49, 12), hex, [0, HEAD_LIFT + 0.02, -0.08]),
     painted(roundedBox(0.98, 0.34, 0.62, 0.15), hex, [0, HEAD_LIFT - 0.2, -0.2]),
@@ -82,7 +81,7 @@ const EXTRAS = {
 
 export function buildHead({ skinHex, hairHex, hair, extra }) {
   return [
-    painted(ball(HEAD_RADIUS, 14), skinHex, [0, HEAD_LIFT, 0]),
+    painted(ball(HEAD_RADIUS, 13), skinHex, [0, HEAD_LIFT, 0]),
     painted(ball(0.09, 6), skinHex, [-HEAD_RADIUS, HEAD_LIFT - 0.02, 0]),
     painted(ball(0.09, 6), skinHex, [HEAD_RADIUS, HEAD_LIFT - 0.02, 0]),
     painted(ball(0.055, 6), skinHex, [0, HEAD_LIFT - 0.05, HEAD_RADIUS + 0.03], { ink: 0.7 }),

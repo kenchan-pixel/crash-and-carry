@@ -8,7 +8,7 @@ import { buildHead } from './shopper-faces.js';
 
 const WARDROBE = {
   kit: { shirtHex: HEX.orange, bandHexes: [HEX.paper, HEX.tomato], flaresHex: HEX.rivalNavy, skinHex: HEX.floorB, hairHex: HEX.orangeMuted, hair: 'shag', scarfHex: HEX.tomato },
-  nan: { shirtHex: HEX.rivalPurple, bandHexes: [HEX.mustard], flaresHex: HEX.rivalPink, skinHex: HEX.paperLight, hairHex: HEX.rivalCream, hair: 'bun', extra: 'spectacles' },
+  nan: { shirtHex: HEX.rivalPurple, bandHexes: [HEX.mustard], flaresHex: HEX.rivalPink, skinHex: HEX.paperLight, hairHex: HEX.rivalCream, hair: 'crop', extra: 'spectacles' },
   olga: { shirtHex: HEX.rivalNavy, bandHexes: [HEX.paper, HEX.paper], flaresHex: HEX.wood, skinHex: HEX.paperLight, hairHex: HEX.mustard, hair: 'plaits', scarfHex: HEX.tomato },
   theo: { shirtHex: HEX.mustard, bandHexes: [HEX.tomato, HEX.teal], flaresHex: HEX.teal, skinHex: HEX.wood, hairHex: HEX.ink, hair: 'crop', extra: 'moustache' },
   gus: { shirtHex: HEX.rivalSage, bandHexes: [HEX.paper], flaresHex: HEX.wood, skinHex: HEX.floorB, hairHex: HEX.wood, hair: 'crop', extra: 'beard' },
@@ -18,13 +18,13 @@ const WARDROBE = {
   stackleby: { shirtHex: HEX.ink, bandHexes: [HEX.tomato], flaresHex: HEX.ink, skinHex: HEX.paperLight, hairHex: HEX.ink, hair: 'crop', extra: 'moustache' },
 };
 
-const GLOVE_HEXES = [HEX.paper, HEX.teal, HEX.wood, HEX.mustard];
+const GLOVE_HEXES = [HEX.wood, HEX.teal, HEX.tomato, HEX.gold];
 const TRAINER_HEXES = [HEX.paper, HEX.teal, HEX.mustard, HEX.tomato];
 
 function buildTorso({ shirtHex, bandHexes, scarfHex }, collarHex) {
   const bone = 'torso';
   const parts = [
-    painted(roundedBox(0.66, 0.64, 0.46, 0.17, 2), shirtHex, [0, 0.3, 0], { bone }),
+    painted(roundedBox(0.66, 0.64, 0.46, 0.15), shirtHex, [0, 0.3, 0], { bone }),
     painted(roundedBox(0.68, 0.12, 0.48, 0.05), HEX.ink, [0, 0.03, 0], { bone, ink: 0.4 }),
     painted(block(0.16, 0.13, 0.08), HEX.gold, [0, 0.03, 0.23], { bone, ink: 0.4 }),
   ];
@@ -51,7 +51,7 @@ function buildArm(bone, { shirtHex, bandHexes }, glovesLevel) {
   return [
     painted(roundedBox(0.22, 0.5, 0.24, 0.1), shirtHex, [0, -0.2, 0], { bone }),
     painted(block(0.23, 0.08, 0.25), bandHexes[0], [0, -0.26, 0], { bone, ink: 0.2 }),
-    painted(block(0.23, 0.1, 0.25), glovesLevel > 1 ? HEX.paper : gloveHex, [0, -0.45, 0], { bone }),
+    painted(block(0.23, 0.1, 0.25), HEX.paper, [0, -0.45, 0], { bone }),
     painted(ball(0.15, 7), gloveHex, [0, -0.58, 0.01], { bone }),
     painted(ball(0.07, 5), gloveHex, [0, -0.52, 0.15], { bone, ink: 0.6 }),
   ];

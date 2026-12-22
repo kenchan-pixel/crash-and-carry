@@ -3,22 +3,30 @@
 // piled in baskets, rolling as a thrown melon, or flying out of a crashed cart.
 
 import * as THREE from 'three';
-import { GOODS_CATALOG } from './tuning.js';
+import { GOODS_CATALOG, HEX } from './tuning.js';
 import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { GOOD_SIZES, buildGoodGeometry } from './goods-shapes.js';
 import { createFloorPickupMarkers } from './floor-pickup-markers.js';
+import { createSpeedStreaks } from './speed-streaks.js';
 
 const PER_KIND = 96;
 const FLOOR_SCALE = 1.32;
 const FLOAT_HEIGHT = 0.26;
 const SIGHT_MARGIN = 3;
+const TOO_CLOSE = 5;
 const FLIGHT_SEC = 0.62;
 const FLIGHT_REACH = 5;
+// Motion lines behind a thrown good: [side, height, length, thickness, ink]
+const ROLL_LINES = [
+  [0, 0.55, 4.6, 0.34, HEX.tomato], [-0.34, 0.8, 3.6, 0.16, HEX.ink], [0.34, 0.8, 3.4, 0.16, HEX.ink],
+  [-0.4, 0.25, 3, 0.16, HEX.ink], [0.4, 0.25, 3.2, 0.16, HEX.ink], [0, 1.05, 3.8, 0.14, HEX.mustard],
+];
 
 export function createGoodsCrowd() {
   const group = new THREE.Group();
   const markers = createFloorPickupMarkers();
-  group.add(markers.group);
+  const streaks = createSpeedStreaks(64);
+  group.add(markers.group, streaks.mesh);
   const kinds = new Map();
   for (const goodId of Object.keys(GOODS_CATALOG)) {
     for (const golden of [false, true]) {
@@ -39,6 +47,7 @@ export function createGoodsCrowd() {
   const turn = new THREE.Quaternion();
   const tumble = new THREE.Euler(0, 0, 0, 'YXZ');
   const scale = new THREE.Vector3();
+  const path = { x: 0, z: 0, heading: 0 };
   let crashes = [];
   let eye = null;
 
@@ -76,6 +85,12 @@ export function createGoodsCrowd() {
     lift.set(0, -middle * scale.y, 0).applyQuaternion(turn).add(sight.center);
     lift.y += middle * scale.y;
     matrix.compose(lift, turn, scale);
+    path.x = sight.center.x;
+    path.z = sight.center.z;
+    path.heading = rotation.y;
+    for (const [side, height, length, thickness, hex] of ROLL_LINES) {
+      streaks.draw(path, side, height, -0.5 - length / 2, length, thickness, hex);
+    }
   }
 
   function place(object) {
@@ -83,6 +98,7 @@ export function createGoodsCrowd() {
     if (!good) return;
     sight.center.setFromMatrixPosition(object.matrixWorld);
     if (!frustum.intersectsSphere(sight)) return;
+    if (good.inRivalCart && eye.distanceTo(sight.center) < TOO_CLOSE) return;
     const kind = kinds.get(`${good.goodId}:${good.golden}`);
     if (kind.count >= PER_KIND) return;
     if (good.onFloor) placeOnFloor(object, good);
@@ -97,6 +113,7 @@ export function createGoodsCrowd() {
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const kind of kinds.values()) kind.count = 0;
     markers.clear();
+    streaks.clear();
     scene.traverseVisible(place);
     for (const { mesh, outline, count } of kinds.values()) {
       mesh.count = outline.count = count;
@@ -104,6 +121,7 @@ export function createGoodsCrowd() {
       mesh.instanceMatrix.needsUpdate = true;
     }
     markers.print();
+    streaks.print();
   }
 
   return {

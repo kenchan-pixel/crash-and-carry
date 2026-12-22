@@ -12,7 +12,7 @@ const PILE_SPOTS = [
 const MAX_VISIBLE = 23;
 const BOUNCE_SEC = 0.26;
 
-export function createBasketPile() {
+export function createBasketPile({ inRivalCart }) {
   const group = new THREE.Group();
   const spares = new Map();
   const shown = [];
@@ -42,6 +42,7 @@ export function createBasketPile() {
     let mesh = spares.get(key).pop();
     if (!mesh) {
       mesh = createGoodMesh(item.goodId, { golden: item.golden, scale: PILE_SCALE });
+      mesh.userData.good.inRivalCart = inRivalCart;
       group.add(mesh);
     }
     mesh.visible = true;

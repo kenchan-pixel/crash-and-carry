@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
 import { scatter } from './cart-wake.js';
+import { createSpeedStreaks } from './speed-streaks.js';
 
 const RIBBONS_PER_CART = 2;
 const MAX_RIBBONS = 16;
@@ -40,9 +41,9 @@ function flameGeometry() {
 export function createBoostFlames() {
   const group = new THREE.Group();
   const flames = new THREE.InstancedMesh(flameGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), MAX_RIBBONS);
-  const lines = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.5), new THREE.MeshBasicMaterial({ color: HEX.ink }), LINES);
-  flames.frustumCulled = lines.frustumCulled = false;
-  group.add(flames, lines);
+  const streaks = createSpeedStreaks(LINES);
+  flames.frustumCulled = false;
+  group.add(flames, streaks.mesh);
   const cart = new THREE.Matrix4();
   const local = new THREE.Matrix4();
   const spot = new THREE.Vector3();
@@ -61,34 +62,29 @@ export function createBoostFlames() {
     }
   }
 
-  function placeSpeedLines(clock) {
+  function drawSpeedLines(racer, clock) {
     for (let i = 0; i < LINES; i++) {
       const run = (scatter(i) + clock * (1.7 + scatter(i + 0.4))) % 1;
       const side = (i % 2 ? 1 : -1) * (1.7 + scatter(i + 0.2) * 3.2);
-      spot.set(side, 0.15 + scatter(i + 0.7) * 2.7, 9 - run * 13);
-      size.set(0.045, 0.045, 1.6 + scatter(i + 0.9) * 2.6);
-      lines.setMatrixAt(i, local.compose(spot, turn.identity(), size).premultiply(cart));
+      streaks.draw(racer, side, 0.15 + scatter(i + 0.7) * 2.7, 9 - run * 13, 1.6 + scatter(i + 0.9) * 2.6, 0.055, HEX.ink);
     }
   }
 
   function update(racers, clock, calm) {
     let count = 0;
-    lines.visible = false;
+    streaks.clear();
     for (const racer of racers) {
       const left = racer.drift.boostTimer;
       if (left <= 0 || calm || racer.finished || count >= MAX_RIBBONS) continue;
       cart.makeRotationY(racer.heading - racer.drift.visualSlipRad).setPosition(racer.x, 0, racer.z);
       placeFlames(clock, Math.min(1, 0.35 + left * 2), count);
       count += RIBBONS_PER_CART;
-      if (racer.isPlayer) {
-        lines.visible = true;
-        placeSpeedLines(clock);
-      }
+      if (racer.isPlayer) drawSpeedLines(racer, clock);
     }
     flames.count = count;
     flames.visible = count > 0;
     flames.instanceMatrix.needsUpdate = true;
-    lines.instanceMatrix.needsUpdate = true;
+    streaks.print();
   }
 
   return { group, update };

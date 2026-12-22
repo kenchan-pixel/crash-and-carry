@@ -44,7 +44,7 @@ function chimneyStacks(capHex) {
 // THEO: a sprinter's rear wing on two struts
 function rearWing(colorHex, stripeHex) {
   return [
-    painted(roundedBox(2.0, 0.12, 0.56, 0.06), colorHex, [0, 2.34, -1.42], { turn: [-0.2, 0, 0] }),
+    painted(roundedBox(1.9, 0.12, 0.56, 0.06), colorHex, [0, 2.34, -1.42], { turn: [-0.2, 0, 0] }),
     painted(roundedBox(0.5, 0.14, 0.58, 0.06), stripeHex, [0, 2.34, -1.42], { turn: [-0.2, 0, 0], ink: 0.3 }),
     painted(roundedBox(0.1, 0.5, 0.72, 0.05), stripeHex, [-1.0, 2.36, -1.42]),
     painted(roundedBox(0.1, 0.5, 0.72, 0.05), stripeHex, [1.0, 2.36, -1.42]),
@@ -76,9 +76,9 @@ function baguettes() {
 // THE TWINS: bunny-ear bows, one balloon each
 function twinBalloons(firstHex, secondHex) {
   return [[-0.8, firstHex, 2.95], [0.8, secondHex, 3.2]].flatMap(([x, hex, y]) => [
-    painted(wireBetween([x * 0.95, 1.4, -1.2], [x * 1.1, y - 0.4, -1.3], 0.02, 4), HEX.ink, undefined, { ink: 0.4 }),
-    painted(ball(0.38, 14), hex, [x * 1.1, y, -1.3], { size: [1, 1.18, 1] }),
-    painted(tube(0.02, 0.09, 0.12, 6), hex, [x * 1.1, y - 0.48, -1.3]),
+    painted(wireBetween([x * 0.95, 1.4, -1.2], [x * 1.1, y - 0.36, -1.3], 0.02, 4), HEX.ink, undefined, { ink: 0.4 }),
+    painted(ball(0.32, 12), hex, [x * 1.1, y, -1.3], { size: [1, 1.18, 1] }),
+    painted(tube(0.02, 0.09, 0.12, 6), hex, [x * 1.1, y - 0.4, -1.3]),
   ]);
 }
 

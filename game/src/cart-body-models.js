@@ -11,7 +11,7 @@ export const BASKET = Object.freeze({ floorY: 0.76, pileY: 1.08, rimY: 1.5, cent
 
 function buildTub(mainHex, stripeHex) {
   return [
-    painted(roundedBox(1.36, 0.46, 2.9, 0.2, 2), mainHex, [0, 0.52, 0]),
+    painted(roundedBox(1.36, 0.46, 2.9, 0.18), mainHex, [0, 0.52, 0]),
     painted(roundedBox(1.18, 0.4, 0.98, 0.19, 2), mainHex, [0, 0.78, 1.02], { turn: [0.16, 0, 0] }),
     // Bonnet stripe, side flashes and a dark belly
     painted(roundedBox(0.36, 0.46, 1.03, 0.2, 2), stripeHex, [0, 0.795, 1.02], { turn: [0.16, 0, 0], ink: 0.35 }),

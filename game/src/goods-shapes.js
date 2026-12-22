@@ -49,7 +49,7 @@ function television() {
 function watermelon() {
   const at = [0, 0.33, 0];
   const size = [1.1, 0.94, 1];
-  const parts = [painted(ball(0.35, 16), HEX.avocado, at, { size })];
+  const parts = [painted(ball(0.35, 14), HEX.avocado, at, { size })];
   for (let i = 0; i < 7; i++) {
     const stripe = new THREE.SphereGeometry(0.357, 2, 9, (i / 7) * Math.PI * 2, 0.34);
     parts.push(painted(stripe, HEX.ink, at, { size, ink: 0 }));
@@ -74,8 +74,8 @@ function sodaPack() {
   for (const x of [-0.24, 0, 0.24]) {
     for (const z of [-0.13, 0.13]) {
       parts.push(
-        painted(tube(0.045, 0.1, 0.26, 8), HEX.avocado, [x, 0.46, z]),
-        painted(tube(0.065, 0.065, 0.07, 8), HEX.mustard, [x, 0.61, z])
+        painted(tube(0.045, 0.1, 0.26, 7), HEX.avocado, [x, 0.46, z]),
+        painted(tube(0.065, 0.065, 0.07, 6), HEX.mustard, [x, 0.61, z])
       );
     }
   }
@@ -131,8 +131,10 @@ function flourSack() {
     painted(tube(0.22, 0.1, 0.13, 8), HEX.paper, [0, 0.69, 0]),
     painted(tube(0.18, 0.18, 0.41, 14), HEX.tomato, [0, 0.28, 0], { turn: FACING_FRONT, ink: 0.3 }),
     painted(block(0.045, 0.24, 0.43), HEX.mustard, [0, 0.28, 0], { ink: 0 }),
-    painted(block(0.17, 0.04, 0.43), HEX.mustard, [0, 0.32, 0], { ink: 0, turn: [0, 0, 0.5] }),
-    painted(block(0.17, 0.04, 0.43), HEX.mustard, [0, 0.25, 0], { ink: 0, turn: [0, 0, -0.5] }),
+    // An ear of wheat on both faces of the label
+    ...[0.2, 0.27, 0.34].flatMap((y) =>
+      [-1, 1].map((side) => painted(block(0.1, 0.04, 0.43), HEX.mustard, [side * 0.05, y, 0], { ink: 0, turn: [0, 0, side * 0.7] }))
+    ),
   ];
 }
 
