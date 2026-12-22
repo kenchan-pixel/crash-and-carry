@@ -55,7 +55,7 @@ const PADS = [
     { id: 'top-drifts', label: 'LAND 2 TIER 3 DRIFTS', isDone: (shopper, diary) => diary.topDrifts >= 2, isPossible: needsNoGoods },
     {
       id: 'four-kinds',
-      label: 'FINISH WITH 4 KINDS',
+      label: 'BUY 4 KINDS OF GOODS',
       isDone: ({ basket }) => kindsIn(basket.items) >= 4,
       isPossible: (goods) => kindsIn(goods) >= 4,
     },

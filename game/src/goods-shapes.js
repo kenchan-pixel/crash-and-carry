@@ -1,4 +1,4 @@
-// The seven supermarket goods as chunky toys. Each stands on y = 0 and shows its best side to +Z.
+// The eight supermarket goods as chunky toys. Each stands on y = 0 and shows its best side to +Z.
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
@@ -16,6 +16,7 @@ export const GOOD_SIZES = Object.freeze({
   tp: [0.56, 0.54, 0.46],
   turkey: [0.84, 0.56, 0.62],
   flour: [0.56, 0.7, 0.4],
+  vacuum: [0.84, 0.66, 0.6],
 });
 
 // A set with a cheerful test-card face
@@ -138,7 +139,26 @@ function flourSack() {
   ];
 }
 
-const RECIPES = { tv: television, watermelon, soda: sodaPack, oil: oilBottle, tp: toiletRoll, turkey: frozenTurkey, flour: flourSack };
+// A round 1970s cylinder cleaner with its hose arched over like a swan's neck
+function vacuumCleaner() {
+  const body = [-0.12, 0.36, 0];
+  const parts = [
+    painted(ball(0.31, 14), HEX.rivalPurple, body, { size: [1.12, 0.9, 0.98] }),
+    painted(tube(0.35, 0.35, 0.1, 16), HEX.mustard, body, { size: [1.03, 1, 0.9], ink: 0.4 }),
+    painted(tube(0.13, 0.13, 0.06, 12), HEX.paper, [-0.12, 0.4, 0.28], { turn: FACING_FRONT, ink: 0.5 }),
+    painted(tube(0.06, 0.06, 0.08, 8), HEX.tomato, [-0.12, 0.4, 0.29], { turn: FACING_FRONT, ink: 0 }),
+    painted(bentTube([[-0.3, 0.6, 0], [-0.26, 0.76, 0], [-0.02, 0.76, 0], [0.02, 0.6, 0]], 0.035, { segments: 8, sides: 6 }), HEX.ink),
+    painted(bentTube([[0.14, 0.42, 0], [0.3, 0.62, 0], [0.36, 0.98, 0], [0.55, 0.98, 0], [0.58, 0.5, 0], [0.6, 0.12, 0]], 0.06, { segments: 20, sides: 7 }), HEX.paper),
+    painted(roundedBox(0.3, 0.13, 0.56, 0.05), HEX.tomato, [0.6, 0.07, 0]),
+  ];
+  for (const [x, y, lean] of [[0.31, 0.68, 0.15], [0.35, 0.84, 0.1], [0.58, 0.82, 0], [0.585, 0.66, 0], [0.59, 0.5, 0]]) {
+    parts.push(painted(tube(0.07, 0.07, 0.045, 8), HEX.ink, [x, y, 0], { turn: [0, 0, -lean], ink: 0 }));
+  }
+  for (const z of [-0.24, 0.24]) parts.push(painted(tube(0.12, 0.12, 0.09, 10), HEX.ink, [-0.26, 0.12, z], { turn: FACING_FRONT }));
+  return parts;
+}
+
+const RECIPES = { tv: television, watermelon, soda: sodaPack, oil: oilBottle, tp: toiletRoll, turkey: frozenTurkey, flour: flourSack, vacuum: vacuumCleaner };
 
 // Golden goods keep their brown linework but everything else is gold, picked out in paper and orange.
 const GILDED = { [HEX.ink]: HEX.ink, [HEX.paper]: HEX.paper, [HEX.tomato]: HEX.orangeMuted, [HEX.teal]: HEX.paper };
@@ -151,6 +171,24 @@ export function buildGoodGeometry(goodId, golden) {
 
 export function buildTvBrackets() {
   return mergePainted([-0.3, 0.3].map((x) => painted(tube(0.05, 0.05, 0.6, 6), HEX.mustard, [x, 0.12, -0.45], { turn: FACING_FRONT })));
+}
+
+// Three curved arrows on the floor, whirling inwards around a cart whose vacuum is running
+export function buildSuctionWhirl() {
+  const parts = [];
+  for (let arm = 0; arm < 3; arm++) {
+    const start = (arm / 3) * Math.PI * 2;
+    const at = (t) => [Math.cos(start + t * 1.7) * (4.7 - t * 2.4), 0.12, Math.sin(start + t * 1.7) * (4.7 - t * 2.4)];
+    const [x, y, z] = at(1);
+    const [nearX, , nearZ] = at(0.94);
+    parts.push(
+      painted(bentTube([0, 0.25, 0.5, 0.75, 1].map(at), 0.13, { segments: 16, sides: 5 }), arm === 0 ? HEX.mustard : HEX.paper),
+      painted(tube(0, 0.34, 0.75, 10), arm === 0 ? HEX.mustard : HEX.paper, [x, y, z], {
+        turn: [Math.PI / 2, Math.atan2(x - nearX, z - nearZ), 0, 'YXZ'],
+      })
+    );
+  }
+  return mergePainted(parts);
 }
 
 export function buildPaperTrail() {

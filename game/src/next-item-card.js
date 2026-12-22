@@ -12,15 +12,16 @@ export const THROW_EFFECTS = Object.freeze({
   tp: { name: 'ROLL', effect: 'SLOWS' },
   turkey: { name: 'TURKEY', effect: 'PIERCES 2' },
   flour: { name: 'FLOUR', effect: 'BLINDS' },
+  vacuum: { name: 'VACUUM', effect: 'PULLS GOODS' },
 });
 
-export function createNextItemCard(corner) {
+export function createNextItemCard(corner, keyFor) {
   corner.innerHTML = `
     <div class="next-good paper-card" data-part="card">
       <div class="next-good-picture"><div data-part="picture"></div><span class="next-good-price" data-part="price"></span></div>
       <div class="next-good-words">
         <span class="next-good-name" data-part="name"></span>
-        <span class="next-good-effect"><span class="key-cap" data-part="key">E</span><span data-part="effect"></span></span>
+        <span class="next-good-effect"><span class="key-cap" data-part="key"></span><span data-part="effect"></span></span>
         <div class="goods-below" data-part="below">
           <span class="print-label">THEN</span>
           <div class="goods-below-slot" data-part="second"></div>
@@ -32,6 +33,7 @@ export function createNextItemCard(corner) {
   let shownStack = null;
 
   function update(basketItems) {
+    print(parts.key, keyFor('throw'));
     const [top, second, third] = basketItems.slice(-3).reverse();
     const stack = basketItems.slice(-3).map((item) => `${item.goodId}${item.golden}`).join();
     if (stack === shownStack) return;

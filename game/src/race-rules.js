@@ -58,6 +58,7 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     spinVisualAngle: 0,
     invulnTimer: 0,
     slowTimer: 0,
+    vacuumTimer: 0,
     slowFactor: 1.0,
     stuckTimer: 0,
     pickupBounce: 0,
@@ -256,6 +257,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
+      if (racer.vacuumTimer > 0) racer.vacuumTimer = Math.max(0, racer.vacuumTimer - dt);
       if (racer.fullAlertCooldown > 0) racer.fullAlertCooldown = Math.max(0, racer.fullAlertCooldown - dt);
 
       const input = racer.isPlayer
@@ -582,10 +584,6 @@ export function createRaceSimulation(circuit, options = {}) {
       phase: state.phase,
       countdownText,
       pushPrompt,
-      broadcastText:
-        p.lap === state.totalLaps
-          ? 'EVERYTHING MUST GO FAST'
-          : `8 SHOPPERS · 7 GOODS · ${circuit.name} · 3 LAPS`,
       shoppingList: {
         label: state.shoppingList.label,
         done: state.shoppingList.isDone(p),

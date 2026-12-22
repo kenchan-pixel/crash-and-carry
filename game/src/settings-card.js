@@ -1,7 +1,9 @@
-// Settings card: three volume sliders, print quality and two switches.
+// Settings card: three volume sliders, print quality, two switches and, on keyboards, the keys.
 
+import { keySettingsHtml, wireKeySettings } from './key-settings.js';
 import { QUALITY_LEVELS } from './player-settings.js';
 import { print } from './price-lettering.js';
+import { isTouchDevice } from './touch-controls.js';
 
 const VOLUMES = [['musicVolume', 'MUSIC'], ['sfxVolume', 'SOUND EFFECTS'], ['announceVolume', 'STORE ANNOUNCER']];
 const SWITCHES = [['reducedMotion', 'REDUCED MOTION'], ['autoPush', 'AUTOMATIC PUSH-START']];
@@ -11,7 +13,7 @@ const percent = (volume) => `${Math.round(volume * 100)}%`;
 export const settingsCard = {
   title: 'SETTINGS',
 
-  html(settings) {
+  html({ settings }) {
     const sliders = VOLUMES.map(([key, label]) => `
       <label class="setting-row"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${settings[key]}" data-volume="${key}"><output>${percent(settings[key])}</output></label>`);
     const qualities = QUALITY_LEVELS.map((level) => `<button type="button" class="option-btn" data-quality="${level}">${level}</button>`);
@@ -19,10 +21,13 @@ export const settingsCard = {
       <div class="setting-row"><span>${label}</span><button type="button" class="option-btn" data-switch="${key}"></button></div>`);
     return `${sliders.join('')}
       <div class="setting-row"><span>PRINT QUALITY</span><div class="option-row">${qualities.join('')}</div></div>
-      ${switches.join('')}`;
+      ${switches.join('')}
+      ${isTouchDevice ? '' : keySettingsHtml()}`;
   },
 
-  wire(card, playerSettings) {
+  wire(card, { playerSettings }) {
+    if (!isTouchDevice) wireKeySettings(card, playerSettings);
+
     function showChoices() {
       const settings = playerSettings.get();
       for (const button of card.querySelectorAll('[data-quality]')) {

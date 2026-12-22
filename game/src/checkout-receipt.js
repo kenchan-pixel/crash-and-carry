@@ -102,6 +102,7 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     parts.hurry.hidden = false;
     parts.rank.hidden = true;
     parts.rank.classList.toggle('is-first', data.rank === 1);
+    parts.receipt.classList.toggle('is-gold', data.goldPaper);
     print(parts.place, data.rank);
     print(parts.suffix, ordinalSuffix(data.rank));
     print(parts.next, nextButtonLabel(data.cupSummary));

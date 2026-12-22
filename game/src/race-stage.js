@@ -30,7 +30,7 @@ export function createRaceStage(scene, camera, effects) {
     effects.reset();
   }
 
-  function setTheField(activeSim) {
+  function setTheField(activeSim, { chromePaint }) {
     clearDynamicWorld();
     for (const r of activeSim.state.racers) {
       const rigUpgrades = {
@@ -38,6 +38,7 @@ export function createRaceStage(scene, camera, effects) {
         basket: r.cartMods?.basketLevel ?? 0,
         sneakers: r.gearMods?.sneakersLevel ?? 0,
         gloves: r.gearMods?.glovesLevel ?? 0,
+        chromePaint: r.isPlayer && chromePaint,
       };
       const rig = createCartRig(r.spec, rigUpgrades);
       rig.updateVisuals(r, SIM.fixedDt);
