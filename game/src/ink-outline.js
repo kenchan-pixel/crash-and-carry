@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
+import { createPrintMaterial } from './halftone-print.js';
 
 const ALLOWED_HEX_SET = new Set(Object.values(HEX));
 const MATERIAL_CACHE = new Map();
@@ -48,7 +49,7 @@ export function createMatteMaterial(colorHex, options = {}) {
           depthWrite,
           vertexColors,
         })
-      : new THREE.MeshLambertMaterial({
+      : createPrintMaterial({
           color: safeHex,
           flatShading,
           side,
@@ -76,12 +77,12 @@ export function createMatteMaterial(colorHex, options = {}) {
 
   return unlit
     ? new THREE.MeshBasicMaterial(baseParams)
-    : new THREE.MeshLambertMaterial({ ...baseParams, flatShading });
+    : createPrintMaterial({ ...baseParams, flatShading });
 }
 
 export function getVertexColorMatteMaterial() {
   if (!sharedVertexColorMat) {
-    sharedVertexColorMat = new THREE.MeshLambertMaterial({
+    sharedVertexColorMat = createPrintMaterial({
       color: 0xffffff,
       vertexColors: true,
       flatShading: true,

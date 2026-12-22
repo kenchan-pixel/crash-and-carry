@@ -7,6 +7,7 @@ import { HEX, PALETTE, SIM } from './tuning.js';
 import { createCircuit } from './circuits/index.js';
 import { getBasketLoad, getGoodPrice, getGoodSpec } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
+import { setPrintDotSize } from './halftone-print.js';
 import { buildStoreScenery } from './store-scenery.js';
 import { createCartRig } from './cart-models.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
@@ -20,6 +21,11 @@ import { applyStampUpgrade } from './stamp-card.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
 import { recordAlbumEvent } from './goods-album.js';
 import { parseReplayQuery, advanceSimulationToReplayTarget } from './shot-replays.js';
+
+// Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
+await Promise.all(
+  ['400 60px "Bowlby One"', '800 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '600 20px "IBM Plex Mono"'].map((f) => document.fonts.load(f))
+);
 
 const canvas = document.getElementById('game-canvas');
 const hudRoot = document.getElementById('hud-root');
@@ -36,6 +42,8 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setClearColor(HEX.paper, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(HEX.paper);
@@ -155,6 +163,7 @@ function applyRendererSettings(settings) {
   const capDpr = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
   document.body.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
@@ -184,6 +193,7 @@ function buildWorldForSim(activeSim) {
     };
     const rig = createCartRig(r.spec, rigUpgrades);
     rig.updateVisuals(r, SIM.fixedDt);
+    rig.group.traverse((o) => { if (o.isMesh && !o.userData.isInkOutline && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
     worldRoot.add(rig.group);
     cartRigs.set(r.id, rig);
   }

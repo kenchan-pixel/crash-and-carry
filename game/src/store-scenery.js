@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { EXPRESS_LANE, FRESH_HALL, HEX, PALETTE } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
+import { aimSkylightSun, createPrintMaterial, createSkylightSun, setStoreDim } from './halftone-print.js';
 import { createMatteMaterial, getVertexColorMatteMaterial, mergeColoredParts } from './ink-outline.js';
 
 const box = (w, h, d, colorHex, pos, rot) => ({
@@ -246,7 +247,7 @@ function buildCurbsInstanced(spline, expressLane, theme) {
   }
   const inst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.7, 0.24, step * 0.96),
-    new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
+    createPrintMaterial({ color: 0xffffff, flatShading: true }),
     items.length
   );
   const dummy = new THREE.Object3D();
@@ -309,8 +310,8 @@ function buildShelvesInstanced(circuit, theme) {
   }
 
   // NO ink outlines on shelves! Pure instanced matte geometry (3 draw calls total)
-  const frameMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  const goodsMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  const frameMat = createPrintMaterial({ color: 0xffffff, flatShading: true });
+  const goodsMat = createPrintMaterial({ color: 0xffffff, flatShading: true });
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const frames = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, wallHeight, spacing * 0.92), frameMat, placements.length);
   const goodsInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.52, spacing * 0.78), goodsMat, placements.length * 2);
@@ -942,12 +943,10 @@ export function buildStoreScenery(sceneOrCircuit, maybeCircuit) {
     explicitScene.fog = null;
   }
 
-  const hemiLight = new THREE.HemisphereLight(HEX.paper, theme.floorBHex, 0.94);
-  const keyLight = new THREE.DirectionalLight(HEX.paper, 0.92);
-  keyLight.position.set(-48, 82, -52);
-  const fillLight = new THREE.DirectionalLight(theme.floorAHex, 0.32);
-  fillLight.position.set(55, 42, 60);
-  group.add(hemiLight, keyLight, fillLight);
+  const sun = createSkylightSun();
+  group.add(sun, sun.target);
+  setStoreDim(0);
+  let storeDim = 0;
 
   let minX = Infinity;
   let maxX = -Infinity;
@@ -1073,6 +1072,8 @@ export function buildStoreScenery(sceneOrCircuit, maybeCircuit) {
     group.add(holder);
   }
 
+  group.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.material.isMeshBasicMaterial; } });
+  floorMesh.castShadow = false;
   // Core Checkout Arch & EXPRESS lane
   const { archGroup, finishArchSign } = buildCheckoutArch(circuit.spline);
   group.add(archGroup);
@@ -1138,6 +1139,7 @@ export function buildStoreScenery(sceneOrCircuit, maybeCircuit) {
 
   function updateScenery(raceState, dtOrTime = 1 / 60) {
     if (!raceState) return;
+    if (raceState.player) aimSkylightSun(sun, raceState.player.x + Math.sin(raceState.player.heading) * 22, raceState.player.z + Math.cos(raceState.player.heading) * 22);
     const safeDt = dtOrTime > 0 && dtOrTime <= 0.25 ? dtOrTime : 1 / 60;
     elapsed += safeDt;
     const simTime = raceState.raceElapsedSec ?? raceState.raceTime ?? (dtOrTime > 0.25 ? dtOrTime : elapsed);
@@ -1266,10 +1268,9 @@ export function buildStoreScenery(sceneOrCircuit, maybeCircuit) {
     // Closing Bell Lap 2+ warm dim pulse (always clearly readable, never pitch black!)
     if (circuit.lightsOutLap) {
       const pulse = Math.sin(simTime * 3.0) * 0.08;
-      const targetHemi = maxLap >= circuit.lightsOutLap ? 0.58 + pulse : 0.94;
-      const targetKey = maxLap >= circuit.lightsOutLap ? 0.54 + pulse : 0.92;
-      hemiLight.intensity += (targetHemi - hemiLight.intensity) * Math.min(1, safeDt * 4);
-      keyLight.intensity += (targetKey - keyLight.intensity) * Math.min(1, safeDt * 4);
+      const targetDim = maxLap >= circuit.lightsOutLap ? 0.62 - pulse : 0;
+      storeDim += (targetDim - storeDim) * Math.min(1, safeDt * 4);
+      setStoreDim(storeDim);
     }
   }
 
