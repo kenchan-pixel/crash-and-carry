@@ -66,7 +66,7 @@ export function buildPriceBursts(circuit, banners, isOpen) {
   const mesh = createFlyerMesh({ sunLift: 3.2 });
   const count = Math.round(totalLength / BURST_SPACING);
   for (let i = 0; i < count; i++) {
-    const s = ((i + 0.5) / count) * totalLength;
+    const s = ((i + 0.95) / count) * totalLength;
     const side = i % 2 === 0 ? -1 : 1;
     const toArch = spline.signedDeltaS(s, 0);
     const hidesArch = toArch > 0 && toArch < 60;

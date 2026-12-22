@@ -41,7 +41,8 @@ function createBay(near, far, boards, section, index) {
   const width = Math.hypot(near[1][0] - near[0][0], near[1][1] - near[0][1]);
   const rightX = (near[1][0] - near[0][0]) / width;
   const rightZ = (near[1][1] - near[0][1]) / width;
-  return { at, width, rightX, rightZ, outX: -rightZ, outZ: rightX, boards, section, index };
+  const depth = Math.hypot(far[0][0] - near[0][0], far[0][1] - near[0][1]);
+  return { at, width, depth, rightX, rightZ, outX: -rightZ, outZ: rightX, boards, section, index };
 }
 
 function buildCarcass(frames, bay, topY, isFront) {
@@ -61,6 +62,20 @@ function buildEndPanel(frames, bay, u, fromY, toY) {
   const corners = [bay.at(u, 0, fromY), bay.at(u, 1, fromY), bay.at(u, 1, toY), bay.at(u, 0, toY)];
   if (u === 1) frames.quad(...corners, ink);
   else frames.quad(corners[1], corners[0], corners[3], corners[2], ink);
+}
+
+// A big printed pack on the end of a tall run, so the step down to a low gondola never reads as a blank slab.
+function hangEndPoster(goods, bay, u, fromY, toY) {
+  const [, colourway, second] = bay.section;
+  const size = Math.min(1.05, bay.depth - 0.12, toY - fromY - 0.45);
+  if (size < 0.35) return;
+  const [v0, v1] = [0.5 - size / bay.depth / 2, 0.5 + size / bay.depth / 2];
+  const lift = (u === 1 ? 1 : -1) * 0.02;
+  const at = (v, y) => bay.at(u + lift, u === 1 ? v : 1 - v, y);
+  const poster = (y0, y1, cell) => goods.quad(at(v0, y0), at(v1, y0), at(v1, y1), at(v0, y1), 0xffffff, cell);
+  const top = toY - 0.2;
+  poster(top - size, top, labelOf(bay.index % 2 === 0 ? colourway : second, bay.index));
+  if (top - size - 0.3 > fromY) poster(top - size - 0.26, top - size - 0.04, { ...PRICE_STRIP, u1: (PRICE_STRIP.u0 + PRICE_STRIP.u1) / 2 });
 }
 
 function stockBay(goods, bay, topY, isFront) {
@@ -102,7 +117,7 @@ function stockBay(goods, bay, topY, isFront) {
   goods.quad(bay.at(-0.02, -out * 2, 0), bay.at(0.02, -out * 2, 0), bay.at(0.02, -out * 2, topY), bay.at(-0.02, -out * 2, topY), ink);
 }
 
-// Low gondolas on the inside of bends carry one more row on their open top.
+// Low gondolas on the inside of bends carry one more row on their open top, seen from all round.
 function stockOpenTop(goods, bay, topY) {
   const [ink, colourway, second, , kinds] = bay.section;
   const kind = SHELF_GOODS[kinds[2]];
@@ -110,7 +125,9 @@ function stockOpenTop(goods, bay, topY) {
   for (let i = 0; i < count; i++) {
     const [x, , z] = bay.at((i + 0.5) / count, 0.24, 0);
     const label = labelOf((bay.index >> 1) % 2 === 0 ? second : colourway, (bay.index >> 1) * 3 + 1);
-    kind.place(goods, { x, z, rightX: bay.rightX, rightZ: bay.rightZ, outX: bay.outX, outZ: bay.outZ }, 0, topY, label, ink);
+    const { rightX, rightZ, outX, outZ } = bay;
+    kind.place(goods, { x, z, rightX, rightZ, outX, outZ }, 0, topY, label, ink);
+    kind.place(goods, { x, z, rightX: -rightX, rightZ: -rightZ, outX: -outX, outZ: -outZ }, 0, topY, label, ink);
   }
 }
 
@@ -159,8 +176,12 @@ export function buildAisleShelving(circuit, theme, isOpen) {
       stockBay(goods, hallBay, topY, false);
       if (roadBay.boards === 2) for (const bay of [roadBay, hallBay]) stockOpenTop(goods, bay, topY);
       const [startU, endU] = next.startsAtLeft ? [0, 1] : [1, 0];
-      if (next.before < roadBay.boards) buildEndPanel(frames, roadBay, startU, next.before ? topOf(next.before) : 0, topY);
-      if (next.after < roadBay.boards) buildEndPanel(frames, roadBay, endU, next.after ? topOf(next.after) : 0, topY);
+      for (const [neighbour, u] of [[next.before, startU], [next.after, endU]]) {
+        if (neighbour >= roadBay.boards) continue;
+        const fromY = neighbour ? topOf(neighbour) : 0;
+        buildEndPanel(frames, roadBay, u, fromY, topY);
+        hangEndPoster(goods, roadBay, u, fromY, topY);
+      }
     });
   }
   for (const { frames, goods } of chunks.values()) {

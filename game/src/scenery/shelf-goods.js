@@ -27,10 +27,13 @@ function roundWall(mesh, frame, x, y, z, r0, r1, h, facets, hex, cell) {
   }
 }
 
-function roundLid(mesh, frame, x, y, z, r, hex) {
-  const rim = [];
-  for (let i = 0; i < 6; i++) rim.push(placeInFrame(frame, x + Math.cos((-i * Math.PI) / 3) * r, y, z + Math.sin((-i * Math.PI) / 3) * r));
-  for (let i = 1; i < 5; i++) mesh.tri(rim[0], rim[i], rim[i + 1], hex);
+// `facets` matches the round wall below it, so lid and wall share their corners.
+function roundLid(mesh, frame, x, y, z, r, facets, hex) {
+  const rim = Array.from({ length: facets * 2 }, (_, i) => {
+    const a = (-i * Math.PI) / facets;
+    return placeInFrame(frame, x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+  });
+  for (let i = 1; i < rim.length - 1; i++) mesh.tri(rim[0], rim[i], rim[i + 1], hex);
 }
 
 function carton(mesh, frame, x, y, w, h, label, sideHex) {
@@ -56,7 +59,7 @@ export const SHELF_GOODS = Object.freeze({
     w: 0.46,
     place(m, f, x, y, label) {
       roundWall(m, f, x, y, 0.05, 0.21, 0.21, 0.5, 4, 0xffffff, label);
-      roundLid(m, f, x, y + 0.5, 0.05, 0.21, HEX.paperLight);
+      roundLid(m, f, x, y + 0.5, 0.05, 0.21, 4, HEX.paperLight);
     },
   },
   bottle: {
@@ -71,8 +74,8 @@ export const SHELF_GOODS = Object.freeze({
     w: 0.52,
     place(m, f, x, y, label) {
       roundWall(m, f, x, y, 0.05, 0.23, 0.23, 0.4, 4, 0xffffff, label);
-      roundWall(m, f, x, y + 0.4, 0.05, 0.2, 0.2, 0.13, 3, HEX.gold);
-      roundLid(m, f, x, y + 0.53, 0.05, 0.2, HEX.gold);
+      roundWall(m, f, x, y + 0.4, 0.05, 0.2, 0.2, 0.13, 4, HEX.mustard);
+      roundLid(m, f, x, y + 0.53, 0.05, 0.2, 4, HEX.gold);
     },
   },
   melon: {
