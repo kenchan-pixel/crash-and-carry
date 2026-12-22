@@ -48,8 +48,8 @@ test('every shopping list goal is completed by a shopper driving real races', ()
 });
 
 test('all twelve goals come up, and the replayed screenshots keep theirs', () => {
-  const seedsOfQuickRaces = Array.from({ length: 12 }, (_, race) => 1977 + (race + 1) * 17);
-  assert.ok(new Set(seedsOfQuickRaces.map((seed) => goalForSeed(seed).id)).size >= 9);
+  const seedsOfQuickRaces = Array.from({ length: 24 }, (_, race) => 1977 + (race + 1) * 17);
+  assert.equal(new Set(seedsOfQuickRaces.map((seed) => goalForSeed(seed).id)).size, 12);
   assert.equal(goalForSeed(231).id, 'melon-hit');
   assert.equal(goalForSeed(41).id, 'clean-checkout');
   assert.equal(goalForSeed(571).id, 'melon-hit');
