@@ -6,7 +6,7 @@ import { distanceToExpressLane } from './aisle-edges.js';
 import { createFlyerMaterial, createFlyerMesh, placeInFrame } from './flyer-mesh.js';
 import { css, paintBurst, paintTexture, paintWord } from './sign-painter.js';
 
-const GRID = 21;
+const GRID = 24;
 const CLEARANCE = 6.5;
 const TIN = { r: 0.36, h: 0.82 };
 const LAYERS = [4, 3, 2, 1];
