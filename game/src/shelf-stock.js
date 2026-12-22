@@ -1,0 +1,157 @@
+// Non-restocking supermarket shelf stock, pickup resolution, watermelon pyramid hazard,
+// and strict total-item conservation tracking.
+
+import { SPIN_AND_DROP } from './tuning.js';
+import { canFitItem, pushBasketItem, getGoodPrice } from './cart-load.js';
+
+export function createShelfStock(circuit) {
+  const items = circuit.goodsPlacements.map((p) => ({
+    uid: p.uid,
+    goodId: p.goodId,
+    golden: Boolean(p.golden),
+    x: p.x,
+    z: p.z,
+    s: p.s,
+    lateral: p.lateral,
+    tag: p.tag,
+    taken: false,
+    takenBy: null,
+  }));
+
+  return {
+    items,
+    initialCount: items.length,
+    pyramidCollapsed: false,
+    pyramidMelonsAdded: 0,
+  };
+}
+
+export function resolveShelfPickups(stock, racers) {
+  const events = [];
+  const rSq = SPIN_AND_DROP.pickupRadius * SPIN_AND_DROP.pickupRadius;
+
+  for (const stockItem of stock.items) {
+    if (stockItem.taken) continue;
+
+    // Nearest eligible cart wins if two carts touch simultaneously.
+    let bestRacer = null;
+    let bestD2 = rSq;
+
+    for (const racer of racers) {
+      if (racer.finished || racer.spinTimer > 0) continue;
+      const dx = racer.x - stockItem.x;
+      const dz = racer.z - stockItem.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
+        bestRacer = racer;
+      }
+    }
+
+    if (!bestRacer) continue;
+
+    if (canFitItem(bestRacer.basket, stockItem)) {
+      pushBasketItem(bestRacer.basket, stockItem);
+      stockItem.taken = true;
+      stockItem.takenBy = bestRacer.id;
+      bestRacer.pickupBounce = 0.25;
+      bestRacer.itemsPickedCount += 1;
+      events.push({
+        type: 'pickup',
+        racerId: bestRacer.id,
+        isPlayer: bestRacer.isPlayer,
+        uid: stockItem.uid,
+        goodId: stockItem.goodId,
+        golden: stockItem.golden,
+        price: getGoodPrice(stockItem),
+        x: stockItem.x,
+        z: stockItem.z,
+      });
+    } else if (bestRacer.isPlayer && bestRacer.fullAlertCooldown <= 0) {
+      bestRacer.fullAlertCooldown = 1.1;
+      events.push({
+        type: 'basket-full',
+        racerId: bestRacer.id,
+        isPlayer: true,
+        x: stockItem.x,
+        z: stockItem.z,
+      });
+    }
+  }
+
+  return events;
+}
+
+export function checkWatermelonPyramid(stock, circuit, racers, droppedGoods, rng) {
+  if (stock.pyramidCollapsed || !circuit.watermelonPyramid) return [];
+  const pyr = circuit.watermelonPyramid;
+  const hitR = pyr.radius + 1.15;
+  const hitRSq = hitR * hitR;
+
+  let triggeredBy = null;
+  for (const racer of racers) {
+    if (racer.lap < pyr.triggerLap) continue;
+    const dx = racer.x - pyr.x;
+    const dz = racer.z - pyr.z;
+    if (dx * dx + dz * dz <= hitRSq) {
+      triggeredBy = racer;
+      break;
+    }
+  }
+
+  if (!triggeredBy) return [];
+
+  stock.pyramidCollapsed = true;
+  stock.pyramidMelonsAdded = pyr.melonCount;
+
+  // Scatter 8 rolling watermelons across the aisle; after rolling they become pickupable!
+  for (let i = 0; i < pyr.melonCount; i++) {
+    const angle = (i / pyr.melonCount) * Math.PI * 2 + rng.range(-0.22, 0.22);
+    const speed = rng.range(5.5, 9.5);
+    droppedGoods.push({
+      uid: `pyramid-melon-${i + 1}`,
+      goodId: 'watermelon',
+      golden: false,
+      x: pyr.x + Math.cos(angle) * 1.4,
+      z: pyr.z + Math.sin(angle) * 1.4,
+      vx: Math.cos(angle) * speed,
+      vz: Math.sin(angle) * speed,
+      pickupDelay: 0.7,
+      rollingHazardTimer: 3.0,
+      ownerId: null,
+      source: 'pyramid',
+    });
+  }
+
+  return [
+    {
+      type: 'pyramid-collapse',
+      racerId: triggeredBy.id,
+      x: pyr.x,
+      z: pyr.z,
+    },
+  ];
+}
+
+export function verifyGoodsConservation(stock, racers, droppedGoods, usedItemsCount) {
+  let onShelf = 0;
+  for (const item of stock.items) {
+    if (!item.taken) onShelf++;
+  }
+  let inBaskets = 0;
+  for (const r of racers) {
+    inBaskets += r.basket.items.length;
+  }
+  const onFloor = droppedGoods.length;
+  const expectedTotal = stock.initialCount + stock.pyramidMelonsAdded;
+  const actualTotal = onShelf + inBaskets + onFloor + usedItemsCount;
+  return {
+    balanced: actualTotal === expectedTotal,
+    expectedTotal,
+    actualTotal,
+    onShelf,
+    inBaskets,
+    onFloor,
+    usedItemsCount,
+  };
+}
