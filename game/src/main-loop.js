@@ -20,7 +20,7 @@ import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
 import { recordAlbumEvent } from './goods-album.js';
-import { parseReplayQuery, advanceSimulationToReplayTarget } from './shot-replays.js';
+import { parseReplayQuery, playReplay } from './shot-replays.js';
 
 // Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
 await Promise.all(
@@ -505,6 +505,14 @@ function readPlayerInput() {
   };
 }
 
+function getCameraMode(reducedMotion) {
+  const { phase, player, raceElapsedSec } = sim.state;
+  if (phase === 'title') return 'title';
+  if (phase === 'finished') return 'finish';
+  const onFootAtStart = raceElapsedSec < 2.2 && player.push?.mode !== 'seated' && !reducedMotion;
+  return phase === 'grid' || onFootAtStart ? 'grid' : 'race';
+}
+
 function startQuickRace(opts = {}) {
   currentRaceMode = 'quick';
   activeManagerBoss = false;
@@ -653,25 +661,23 @@ const replayReq = parseReplayQuery(window.location.search);
 if (replayReq) {
   loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
-  advanceSimulationToReplayTarget(sim, replayReq.mode, replayReq.targetTicks);
   buildWorldForSim(sim);
   ui.hideTitle();
   hud.show();
-  syncDynamicVisuals(SIM.fixedDt, []);
-  hud.update(buildHudPayload());
-
-  const camMode =
-    replayReq.mode === 'grid'
-      ? 'grid'
-      : replayReq.mode === 'finish' || sim.state.phase === 'finished'
-        ? 'finish'
-        : 'race';
-  chaseCamera.snapTo(camMode, sim.state.player, circuit);
-
-  if (camMode === 'finish') {
-    const rec = sim.getReceiptData({ totalStamps: 5, spentStamps: 0, upgrades: { wheels: 0, basket: 0, sneakers: 0, gloves: 0 } });
-    receipt.show({ ...rec, instant: true });
+  chaseCamera.snapTo('grid', sim.state.player, circuit);
+  const showReplayTick = (events, dt) => {
+    if (events.length > 0) handleRaceEvents(events);
+    syncDynamicVisuals(dt, events);
+    chaseCamera.update(getCameraMode(false), sim.state.player, circuit, dt);
+  };
+  playReplay(sim, replayReq, showReplayTick);
+  if (sim.state.phase === 'finished') {
+    for (let i = 0; i < 150; i++) {
+      receipt.update(SIM.fixedDt);
+      showReplayTick([], SIM.fixedDt);
+    }
   }
+  hud.update(buildHudPayload());
   renderer.render(scene, camera);
 
   window.__CRASH_CARRY_DEBUG__ = () => ({
@@ -714,21 +720,7 @@ if (replayReq) {
     audio.update(rawDt);
 
     syncDynamicVisuals(rawDt, frameEvents);
-    const inStartPush =
-      sim.state.phase === 'racing' &&
-      sim.state.raceElapsedSec < 2.2 &&
-      sim.state.player.push &&
-      sim.state.player.push.mode !== 'seated' &&
-      !settings.reducedMotion;
-    const camMode =
-      sim.state.phase === 'title'
-        ? 'title'
-        : sim.state.phase === 'grid' || inStartPush
-          ? 'grid'
-          : sim.state.phase === 'finished'
-            ? 'finish'
-            : 'race';
-    chaseCamera.update(camMode, sim.state.player, circuit, rawDt, settings.reducedMotion);
+    chaseCamera.update(getCameraMode(settings.reducedMotion), sim.state.player, circuit, rawDt, settings.reducedMotion);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
