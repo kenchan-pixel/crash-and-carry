@@ -18,7 +18,8 @@ function elementFrom(html) {
 
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
 function planPrintout(data, onRedeem) {
-  const goods = goodsLines(data.items);
+  const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
+  const goods = goodsLines(data.items, isCup ? 3 : 5);
   const goodsWait = Math.min(0.3, LONGEST_GOODS_PRINT_SEC / goods.length);
   const line = (html, wait, beep = 0) => ({ element: elementFrom(html), wait, beep });
   return [
@@ -28,8 +29,8 @@ function planPrintout(data, onRedeem) {
     line(multiplierLine(data), 0.45, 45),
     { ...line(totalDueBar(data), 0.5, 90), stampsRank: true },
     line(shoppingListLine(data), 0.5),
-    line(standingsTable(data.standings, data.cupSummary ? 3 : 5), 0.15),
-    ...(data.cupSummary ? [line(cupTable(data.cupSummary), 0.15)] : []),
+    line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
+    ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),
     { element: createLoyaltyStamps(data, onRedeem), wait: 0.15, beep: 0 },
     line(timesLine(data), 0.1),
     line(barcodeFooter(data), 0.05),

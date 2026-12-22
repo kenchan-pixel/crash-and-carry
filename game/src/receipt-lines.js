@@ -2,8 +2,6 @@
 
 import { clockTime, dollars, ordinal, times } from './price-lettering.js';
 
-const MOST_GOODS_LINES = 5;
-
 function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
@@ -13,7 +11,7 @@ export function headLine({ circuitName, racerName }) {
 }
 
 // Same goods share a line: "3 MELON  $135". Whatever does not fit is summed up on the last line.
-export function goodsLines(items) {
+export function goodsLines(items, mostLines) {
   const groups = new Map();
   for (const { label, golden, price } of items) {
     const group = groups.get(label) ?? { label, golden, count: 0, price: 0 };
@@ -22,7 +20,7 @@ export function goodsLines(items) {
     groups.set(label, group);
   }
   const sorted = [...groups.values()].sort((a, b) => b.price - a.price);
-  const shown = sorted.length > MOST_GOODS_LINES ? sorted.slice(0, MOST_GOODS_LINES - 1) : sorted;
+  const shown = sorted.length > mostLines ? sorted.slice(0, mostLines - 1) : sorted;
   const rest = sorted.slice(shown.length);
   const lines = shown.map(({ label, golden, count, price }) => ({
     html: row(`${count} ${label}`, dollars(price), golden ? 'is-golden' : ''),
@@ -81,5 +79,5 @@ export function barcodeFooter({ totalDue, rank }) {
     if (i % 2 === 0) bars.push(`M${x} 0h${width}v10h-${width}z`);
     x += width;
   }
-  return `<div class="receipt-footer"><svg viewBox="0 0 ${x} 10" preserveAspectRatio="none" aria-hidden="true"><path d="${bars.join('')}"/></svg><span>THANK YOU FOR CRASHING</span></div>`;
+  return `<div class="receipt-footer"><span>THANK YOU FOR CRASHING</span><svg viewBox="0 0 ${x} 10" preserveAspectRatio="none" aria-hidden="true"><path d="${bars.join('')}"/></svg></div>`;
 }
