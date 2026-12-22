@@ -100,7 +100,7 @@ export function dissolveNearEye(material, programName) {
       'void main() {',
       `void main() {
         vec2 dotCell = fract(mat2(0.891, -0.454, 0.454, 0.891) * gl_FragCoord.xy / 7.0) - 0.5;
-        if (length(dotCell) < 0.72 * smoothstep(5.8, 3.9, 1.0 / gl_FragCoord.w)) discard;`
+        if (length(dotCell) < 0.72 * smoothstep(4.5, 3.1, 1.0 / gl_FragCoord.w)) discard;`
     );
   };
   material.customProgramCacheKey = () => `${programName}-dissolving`;
