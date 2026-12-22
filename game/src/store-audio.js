@@ -213,11 +213,30 @@ export function createStoreAudio(getSettings = () => ({})) {
     } else if (goodId === 'tp') {
       playNoise({ duration: 0.13, gain: vol * 0.1, highpass: 2400 });
       playTone({ type: 'triangle', freq: 620, endFreq: 420, duration: 0.1, gain: vol * 0.08 });
+    } else if (goodId === 'vacuum') {
+      playTone({ type: 'sawtooth', freq: 90, endFreq: 380, duration: 0.7, gain: vol * 0.1 });
+      playNoise({ duration: 0.24, gain: vol * 0.1, highpass: 700 });
+      playNoise({ duration: 0.24, gain: vol * 0.12, highpass: 1500, delay: 0.22 });
     } else if (goodId === 'tv') {
       playTone({ type: 'square', freq: 240, endFreq: 110, duration: 0.18, gain: vol * 0.15 });
     } else {
       playTone({ type: 'triangle', freq: 320, endFreq: 150, duration: 0.17, gain: vol * 0.16 });
       playNoise({ duration: 0.08, gain: vol * 0.09, highpass: 1200 });
+    }
+  }
+
+  // The prize is a chord of truck air horns; every other cart has a rubber bulb.
+  function playHorn(isAirHorn) {
+    const vol = readVolumes().sfx;
+    if (vol <= 0.001) return;
+    if (isAirHorn) {
+      for (const freq of [277.18, 349.23, 440]) {
+        playTone({ type: 'sawtooth', freq, endFreq: freq * 0.985, duration: 0.75, gain: vol * 0.085 });
+        playTone({ type: 'square', freq: freq * 1.006, duration: 0.6, gain: vol * 0.035 });
+      }
+    } else {
+      playTone({ type: 'square', freq: 310, endFreq: 440, duration: 0.09, gain: vol * 0.1 });
+      playTone({ type: 'square', freq: 430, endFreq: 250, duration: 0.16, gain: vol * 0.1, delay: 0.09 });
     }
   }
 
@@ -286,6 +305,7 @@ export function createStoreAudio(getSettings = () => ({})) {
     playBeep,
     playCountdown,
     playThrow,
+    playHorn,
     playHitSpin,
     playBoost,
     playLapChime,

@@ -22,29 +22,7 @@ import {
   computeStampsEarned,
 } from './time-multiplier.js';
 import { computeRivalInput } from './rival-shoppers.js';
-
-const SHOPPING_LISTS = [
-  {
-    id: 'two-melons',
-    label: 'FINISH WITH 2 MELONS',
-    check: (racer) => racer.basket.items.filter((i) => i.goodId === 'watermelon').length >= 2,
-  },
-  {
-    id: 'clean-checkout',
-    label: 'CLEAN RUN: ZERO SPINS',
-    check: (racer) => racer.timesSpun === 0 && racer.finished,
-  },
-  {
-    id: 'big-basket',
-    label: 'CARRY $140+ ACROSS LINE',
-    check: (racer) => getBasketValue(racer.basket) >= 140,
-  },
-  {
-    id: 'melon-hit',
-    label: 'TAG A RIVAL WITH MELON',
-    check: (racer) => racer.melonHitsLanded >= 1,
-  },
-];
+import { createShoppingList } from './shopping-list.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
 
@@ -82,6 +60,7 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     spinVisualAngle: 0,
     invulnTimer: 0,
     slowTimer: 0,
+    vacuumTimer: 0,
     slowFactor: 1.0,
     stuckTimer: 0,
     pickupBounce: 0,
@@ -146,7 +125,7 @@ export function createRaceSimulation(circuit, options = {}) {
   const stock = createShelfStock(circuit, seed);
   const itemWorld = createItemWorld();
   const droppedGoods = [];
-  const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
+  const shoppingList = createShoppingList(seed);
 
   const state = {
     seed,
@@ -296,6 +275,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
+      if (racer.vacuumTimer > 0) racer.vacuumTimer = Math.max(0, racer.vacuumTimer - dt);
       if (racer.fullAlertCooldown > 0) racer.fullAlertCooldown = Math.max(0, racer.fullAlertCooldown - dt);
 
       const input = racer.isPlayer
@@ -423,21 +403,8 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...pyrEvs);
 
     // 4. Item projectiles, slicks, TP ribbons & single-spin hits
-    const onSpinHit = (target, attackerId, sourceKind) => {
-      const ev = applySingleSpinHit(
-        target,
-        attackerId,
-        sourceKind,
-        state.droppedGoods,
-        circuit,
-        state.rng
-      );
-      if (ev && ev.type === 'spin-hit' && sourceKind === 'watermelon') {
-        const atk = state.racers.find((r) => r.id === attackerId);
-        if (atk) atk.melonHitsLanded += 1;
-      }
-      return ev;
-    };
+    const onSpinHit = (target, attackerId, sourceKind) =>
+      applySingleSpinHit(target, attackerId, sourceKind, state.droppedGoods, circuit, state.rng);
 
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
@@ -542,6 +509,8 @@ export function createRaceSimulation(circuit, options = {}) {
 
     houseRules?.afterTick?.(state);
     updateRankings();
+    const listSwap = state.shoppingList.follow(state.eventsQueue, state);
+    if (listSwap) state.eventsQueue.push(listSwap);
 
     // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
     if (
@@ -633,13 +602,9 @@ export function createRaceSimulation(circuit, options = {}) {
       phase: state.phase,
       countdownText,
       pushPrompt,
-      broadcastText:
-        p.lap === state.totalLaps
-          ? 'EVERYTHING MUST GO FAST'
-          : `8 SHOPPERS · 7 GOODS · ${circuit.name} · 3 LAPS`,
       shoppingList: {
         label: state.shoppingList.label,
-        done: state.shoppingList.check(p),
+        done: state.shoppingList.isDone(p),
       },
       ...houseRules?.hudFields?.(state),
     };
@@ -665,7 +630,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
     // Stamps and the shopping list are for shoppers who reach the checkout.
     const { timedOut } = state.player;
-    const shoppingListDone = !timedOut && !state.player.outAfterLap && state.shoppingList.check(state.player);
+    const shoppingListDone = !timedOut && !state.player.outAfterLap && state.shoppingList.isDone(state.player);
     const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
     const stampView = getStampCardView({

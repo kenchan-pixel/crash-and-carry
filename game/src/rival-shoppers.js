@@ -1,8 +1,8 @@
 // AI shopper drivers sharing the exact same cart physics as the player (zero speed cheats).
 // Each of the 7 rivals follows a distinct shopping temperament, line preference, and item tactic.
 
-import { EXPRESS_LANE } from './tuning.js';
-import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
+import { EXPRESS_LANE, SPIN_AND_DROP } from './tuning.js';
+import { canFitItem, getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 import { getExpressWaypoint } from './express-lane.js';
 
 function normalizeAngle(rad) {
@@ -89,6 +89,18 @@ function chooseTargetPoint(racer, state, circuit) {
   return { x: pt.x, z: pt.z, isExpress: false };
 }
 
+// Goods a running vacuum would catch within the next car length or two, if the cart has room for them.
+function countGoodsInSuction(racer, state) {
+  const aheadX = racer.x + Math.sin(racer.heading) * 5;
+  const aheadZ = racer.z + Math.cos(racer.heading) * 5;
+  return [...state.stock.items, ...state.droppedGoods].filter(
+    (good) =>
+      !good.taken &&
+      canFitItem(racer.basket, good) &&
+      Math.hypot(good.x - aheadX, good.z - aheadZ) < SPIN_AND_DROP.vacuumRadius
+  ).length;
+}
+
 function decideItemThrow(racer, state, dt) {
   racer.aiThrowCooldown = Math.max(0, racer.aiThrowCooldown - dt);
   if (racer.aiThrowCooldown > 0 || racer.spinTimer > 0) return false;
@@ -105,6 +117,15 @@ function decideItemThrow(racer, state, dt) {
     // Protect big baskets on Lap 2-3
     if (racer.lap >= 2 && getBasketLoad(racer.basket) >= 12) {
       racer.aiThrowCooldown = 4.5;
+      return true;
+    }
+    return false;
+  }
+
+  if (top.goodId === 'vacuum') {
+    // Worth its price only where at least two goods lie close together
+    if (countGoodsInSuction(racer, state) >= 2) {
+      racer.aiThrowCooldown = 4.0;
       return true;
     }
     return false;

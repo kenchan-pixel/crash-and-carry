@@ -13,7 +13,7 @@ import { createStoreNotices } from './store-notices.js';
 import { createTimeTrialCards } from './time-trial-cards.js';
 import { createTotalDueSum } from './total-due-sum.js';
 
-export function createRaceHud(container, { touch = false } = {}) {
+export function createRaceHud(container, { touch, keyFor }) {
   container.innerHTML = `
     <div class="position-corner">
       <div class="position-row" data-part="position"></div>
@@ -42,8 +42,8 @@ export function createRaceHud(container, { touch = false } = {}) {
   const loadBar = createLoadBar(parts.load);
   const totalDue = createTotalDueSum(parts.till);
   const drift = createDriftMeter(parts.drift);
-  const pushStart = createPushStartPrompt(parts.push, { touch });
-  const nextItem = createNextItemCard(parts.next);
+  const pushStart = createPushStartPrompt(parts.push, { touch, keyFor });
+  const nextItem = createNextItemCard(parts.next, keyFor);
   const notices = createStoreNotices(parts.notices);
 
   function update(race) {

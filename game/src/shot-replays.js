@@ -11,7 +11,7 @@ export const SHOT_REPLAYS = Object.freeze({
   cover: Object.freeze({ circuitId: 'fresh-hall', seed: 231, ticks: 2694 }),
   grid: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
-  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 571, ticks: 9000 }),
+  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 551, ticks: 9000 }),
 });
 
 // How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.

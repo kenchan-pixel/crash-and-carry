@@ -1,4 +1,4 @@
-// Thumb pads for phones and tablets. They press the same keys as the keyboard; GAS is always held.
+// Thumb pads for phones and tablets. They hold the same controls as the keys; DRIVE is always held.
 
 import { findParts, print } from './price-lettering.js';
 
@@ -6,7 +6,7 @@ export const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
 
 const ARROW = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M28 6V34L8 20Z"/></svg>';
 
-export function createTouchControls(root, { keys, onPush, onHop, onThrow, onPause }) {
+export function createTouchControls(root, { holdPad, releasePad, onPush, onHop, onThrow, onPause }) {
   root.innerHTML = `
     <div class="thumb-pads" data-part="pads" hidden>
       <div class="thumb-pair thumb-pair--left">
@@ -37,13 +37,13 @@ export function createTouchControls(root, { keys, onPush, onHop, onThrow, onPaus
     });
   }
 
-  function holdKey(pad, code) {
-    onTouch(pad, () => keys.add(code), () => keys.delete(code));
+  function holdControl(pad, control) {
+    onTouch(pad, () => holdPad(control), () => releasePad(control));
   }
 
-  holdKey(parts.left, 'ArrowLeft');
-  holdKey(parts.right, 'ArrowRight');
-  holdKey(parts.drift, 'Space');
+  holdControl(parts.left, 'left');
+  holdControl(parts.right, 'right');
+  holdControl(parts.drift, 'drift');
   onTouch(parts.throw, onThrow);
   onTouch(parts.push, () => (isHopNext ? onHop() : onPush()));
   onTouch(parts.pause, onPause);
@@ -56,7 +56,7 @@ export function createTouchControls(root, { keys, onPush, onHop, onThrow, onPaus
   function update({ isRunning, pushPrompt }) {
     parts.pads.hidden = !isRunning;
     if (!isRunning) return;
-    keys.add('ArrowUp');
+    holdPad('drive');
     isHopNext = Boolean(pushPrompt?.isHopStep);
     parts.push.hidden = !pushPrompt;
     parts.racePads.hidden = Boolean(pushPrompt);

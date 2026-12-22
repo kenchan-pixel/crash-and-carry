@@ -19,12 +19,13 @@ const STRIPES = {
   kit: HEX.paper, nan: HEX.mustard, olga: HEX.paperLight, theo: HEX.tomato, gus: HEX.orangeMuted,
   ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
 };
+const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
 const parkedRigs = new Map();
 
 const upgradeLevel = (level) => Math.max(0, Math.min(3, Math.floor(Number(level) || 0)));
 
 function buildRacerGeometry(spec, levels) {
-  const colors = { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
+  const colors = levels.chromePaint ? CHROME : { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
   return mergePainted(
     [
       ...buildCartBody({ ...colors, basketLevel: levels.basket }),
@@ -64,9 +65,10 @@ export function assembleRig(spec, levels) {
   const shield = createHazardMesh('tv');
   shield.position.set(0, 0.55, -2.05);
   shield.rotation.y = Math.PI;
+  const suction = createHazardMesh('vacuum');
   body.add(shopper.group, pile.group, plate, shield);
   const joints = { body, frontAxle, rearAxle, ...shopper.joints };
-  group.add(body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));
+  group.add(suction, body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));
 
   let clock = 0;
 
@@ -88,6 +90,8 @@ export function assembleRig(spec, levels) {
     shopper.updatePose(racer, step, lean * 0.6);
     pile.update(racer.basket?.items ?? [], step);
     shield.visible = Boolean(racer.shieldActive);
+    suction.visible = racer.vacuumTimer > 0;
+    suction.rotation.y -= step * 9;
   }
 
   return { group, updateVisuals };
@@ -100,6 +104,7 @@ export function createCartRig(racerSpec, upgrades = {}) {
     basket: upgradeLevel(upgrades.basket),
     sneakers: upgradeLevel(upgrades.sneakers),
     gloves: upgradeLevel(upgrades.gloves),
+    chromePaint: Boolean(upgrades.chromePaint),
   };
   const key = `${racerSpec.id}:${Object.values(levels).join('')}`;
   const parked = parkedRigs.get(key);
