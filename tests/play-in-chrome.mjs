@@ -2,6 +2,7 @@
 // frame rate, console errors, finishing place, and whether the next race starts from the receipt.
 //   node tests/play-in-chrome.mjs <gameDir> <outDir> [circuitButtonText ...]
 //   START="LAST BASKET"  starts with that title button instead; SHOTS=3,40,60  picks the seconds to photograph.
+//   STYLES=express,cover  is how each race in turn is driven, e.g. two different TIME TRIAL runs of one department.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,9 +68,9 @@ await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` 
 await sleep(4000);
 
 // The "hands": reads the race like a player would see it and holds or releases real keys every frame.
-const HANDS = `(async () => {
+const handsFor = (style) => `(async () => {
   const { createScriptedInputProvider } = await import('./src/shot-replays.js');
-  const think = createScriptedInputProvider('finish');
+  const think = createScriptedInputProvider('${style}');
   const down = new Set();
   const key = (code, on) => {
     if (on === down.has(code)) return;
@@ -122,8 +123,9 @@ for (const [index, department] of departments.entries()) {
     coupon?.click(); return Boolean(coupon); })()`);
   await clickButton(process.env.START ?? 'START');
   await sleep(600);
-  await run(HANDS);
-  const slug = department.toLowerCase().replace(/\W+/g, '-');
+  await run(handsFor((process.env.STYLES ?? '').split(',')[index] || 'finish'));
+  const repeats = departments.slice(0, index).filter((name) => name === department).length;
+  const slug = department.toLowerCase().replace(/\W+/g, '-') + (repeats ? `-again${repeats}` : '');
   for (let second = 0; second < 200; second++) {
     await sleep(1000);
     if (process.env.PROFILE && second === 20) { await send('Profiler.enable'); await send('Profiler.start'); }

@@ -6,8 +6,10 @@ function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
 
+const MODE_HEADS = { 'last-basket': 'LAST BASKET · ', 'time-trial': 'TIME TRIAL · ' };
+
 export function headLine({ circuitName, racerName, mode }) {
-  return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${mode === 'last-basket' ? 'LAST BASKET · ' : ''}${circuitName} · SHOPPER ${racerName}</span></div>`;
+  return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${MODE_HEADS[mode] ?? ''}${circuitName} · SHOPPER ${racerName}</span></div>`;
 }
 
 // Same goods share a line: "3 MELON  $135". Whatever does not fit is summed up on the last line.

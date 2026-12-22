@@ -2,7 +2,7 @@
 
 import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
-import { ordinal, shortName } from './price-lettering.js';
+import { ordinal, shortName, stopwatch } from './price-lettering.js';
 
 // learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card.
 export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum }) {
@@ -27,7 +27,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
         audio.playCountdown(ev.step, ev.isGo);
         if (ev.isGo) {
           audio.startMusic(1);
-          hud.showToast('DOORS OPEN!', 'GRAB GOODS & DRIFT!', PALETTE.orange);
+          hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
       } else if (ev.type === 'push-step' && ev.isPlayer) {
         audio.playBeep(ev.accurate ? 45 : 12);
@@ -94,10 +94,11 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
               : sim.state.circuit.id === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
-        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : lap2Note;
+        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
+        const lapTime = sim.state.timeTrial?.lapTimes.at(-1);
         hud.showToast(
           ev.isFinalLap ? `FINAL LAP ${ev.lap}/${sim.state.totalLaps}!` : `LAP ${ev.lap}/${sim.state.totalLaps}`,
-          ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lapNote,
+          lapTime ? `LAP TIME ${stopwatch(lapTime)}` : lapNote,
           ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
         );
       } else if (ev.type === 'baskets-counted') {

@@ -10,6 +10,7 @@ import { createPushStartPrompt } from './push-start-prompt.js';
 import { createRacePositionCard } from './race-position-card.js';
 import { createStandingsStrip } from './standings-strip.js';
 import { createStoreNotices } from './store-notices.js';
+import { createTimeTrialCards } from './time-trial-cards.js';
 import { createTotalDueSum } from './total-due-sum.js';
 
 export function createRaceHud(container, { touch = false } = {}) {
@@ -18,6 +19,7 @@ export function createRaceHud(container, { touch = false } = {}) {
       <div class="position-row" data-part="position"></div>
       <div class="running-order paper-card" data-part="standings"></div>
       <div class="running-order paper-card" data-part="baskets" hidden></div>
+      <div class="running-order paper-card" data-part="trialTimes" hidden></div>
     </div>
     <div class="map-corner">
       <div class="shopping-list paper-card" data-part="list"><small data-part="listHead"></small><span data-part="listGoal"></span></div>
@@ -25,6 +27,7 @@ export function createRaceHud(container, { touch = false } = {}) {
     </div>
     <div class="load-corner" data-part="load"></div>
     <div class="till-corner" data-part="till"></div>
+    <div class="till-corner" data-part="trialClock" hidden></div>
     <div class="drift-meter paper-card" data-part="drift" hidden></div>
     <div class="push-start paper-card torn-top" data-part="push" hidden></div>
     <div class="next-good-corner" data-part="next"></div>
@@ -34,6 +37,7 @@ export function createRaceHud(container, { touch = false } = {}) {
   const position = createRacePositionCard(parts.position);
   const standings = createStandingsStrip(parts.standings);
   const lastBasket = createLastBasketStrip(parts.baskets);
+  const timeTrial = createTimeTrialCards({ clockCorner: parts.trialClock, timesCard: parts.trialTimes });
   const minimap = createAisleMinimap(parts.map);
   const loadBar = createLoadBar(parts.load);
   const totalDue = createTotalDueSum(parts.till);
@@ -44,16 +48,20 @@ export function createRaceHud(container, { touch = false } = {}) {
 
   function update(race) {
     position.update(race);
-    parts.standings.hidden = Boolean(race.lastBasket);
+    container.classList.toggle('is-time-trial', Boolean(race.timeTrial));
+    parts.standings.hidden = Boolean(race.lastBasket || race.timeTrial);
     parts.baskets.hidden = !race.lastBasket;
+    parts.trialTimes.hidden = !race.timeTrial;
+    parts.trialClock.hidden = !race.timeTrial || Boolean(race.pushPrompt);
     if (race.lastBasket) lastBasket.update(race);
+    else if (race.timeTrial) timeTrial.update(race.timeTrial);
     else standings.update(race.racers);
-    minimap.update(race.circuit, race.racers);
+    minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose);
     loadBar.update(race);
     totalDue.update(race);
     drift.update(race.drift);
     pushStart.update(race.pushPrompt);
-    parts.till.hidden = Boolean(race.pushPrompt);
+    parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial);
     nextItem.update(race.basketItems);
     notices.update(race);
     parts.list.classList.toggle('is-done', race.shoppingList.done);
