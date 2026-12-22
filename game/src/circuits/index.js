@@ -150,7 +150,7 @@ function buildReversedCircuit(base) {
 
   // Remap department-specific zones, hazards, and landmarks
   const iceZones = base.iceZones
-    ? base.iceZones.map((z) => ({ startS: mapS(z.endS), endS: mapS(z.startS) }))
+    ? base.iceZones.map((z) => ({ ...z, startS: mapS(z.endS), endS: mapS(z.startS), lateral: -z.lateral }))
     : undefined;
 
   const conveyorZones = base.conveyorZones
