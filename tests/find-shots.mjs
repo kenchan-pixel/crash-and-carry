@@ -40,8 +40,8 @@ function scoreCover(state) {
     return ahead > 5 && ahead < 26 && Math.hypot(dx, dz) < ahead * 1.25;
   }).length;
   return (
-    near.length * 3 + p.drift.tier * 2 + load * 0.35 + Math.min(goodsAhead, 4) * 1.5 +
-    (kinds.has('tv') ? 3 : 0) + (kinds.has('watermelon') ? 2 : 0) + (p.liveRank <= 3 ? 4 : p.liveRank <= 5 ? 1 : 0) +
+    near.length * 3 + p.drift.tier * 2 + (load >= 14 && load <= 19 ? 5 : 0) + Math.min(goodsAhead, 4) * 1.5 +
+    (kinds.has('tv') ? 3 : 0) + (kinds.has('watermelon') ? 2 : 0) + (p.liveRank <= 2 ? 9 : p.liveRank === 3 ? 6 : 0) +
     (seen.some((v) => v.r.spinTimer > 0) ? 2 : 0)
   );
 }
@@ -78,7 +78,7 @@ for (let seed = Number(first); seed <= Number(last); seed++) {
   if (shot === 'finish') {
     const receipt = sim.getReceiptData({ totalStamps: 5 });
     const p = sim.state.player;
-    if (p.finishOrder === 1 && receipt.rank === 1) best = { score: receipt.totalDue, seed, tick, items: p.basket.items.length };
+    if (p.finishOrder === 1 && receipt.rank === 1) best = { score: receipt.totalDue + p.basket.items.length * 150, due: receipt.totalDue, seed, tick, items: p.basket.items.length };
   }
   if (best.score > 0) found.push(best);
 }
