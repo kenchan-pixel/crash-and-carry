@@ -5,7 +5,7 @@ import { HEX } from '../tuning.js';
 import { createFlyerMaterial, createFlyerMesh, LOCAL_FRAME } from './flyer-mesh.js';
 import { css, paintTexture, paintWord } from './sign-painter.js';
 
-const CROSSING_SEC = 2.4;
+const HIT_REACH = 2.2; // how close a forklift has to come to spin a cart
 
 function buildForkliftBody() {
   const mesh = createFlyerMesh({ sunLift: 1 });
@@ -47,7 +47,7 @@ function buildCrossingPaint(crossings) {
     const width = (c.halfWidth * 2) / bars;
     for (let i = 0; i < bars; i++) {
       const x = -c.halfWidth + i * width;
-      mesh.quad(at(x, -1.8), at(x + width, -1.8), at(x + width, 1.8), at(x, 1.8), i % 2 === 0 ? HEX.mustard : HEX.ink);
+      mesh.quad(at(x, -HIT_REACH), at(x + width, -HIT_REACH), at(x + width, HIT_REACH), at(x, HIT_REACH), i % 2 === 0 ? HEX.mustard : HEX.ink);
     }
     for (const side of [-1, 1]) {
       const x = c.x + c.rightX * side * (c.halfWidth + 1.25);
@@ -58,29 +58,24 @@ function buildCrossingPaint(crossings) {
   return mesh.toMesh(createFlyerMaterial(), { receiveShadow: true });
 }
 
-// Moves one forklift: from the simulated state when the race supplies one, else on its own timetable.
-function moveForklift({ crossing: c, unit, beaconMaterial, boards }, state, time, lap) {
-  let warning = false;
-  if (state) {
-    if (typeof state.x === 'number') unit.position.set(state.x, 0, state.z);
-    else if (typeof state.lateral === 'number') unit.position.set(c.x + c.rightX * state.lateral, 0, c.z + c.rightZ * state.lateral);
-    const dir = state.dir ?? 1;
-    unit.rotation.y = state.heading ?? Math.atan2(c.rightX * dir, c.rightZ * dir);
-    warning = Boolean(state.warning || state.crossing || state.active);
-  } else {
-    const period = c.periodSec ?? 8;
-    const warnSec = c.warnSec ?? 1.5;
-    const idleSec = Math.max(0.5, period - warnSec - CROSSING_SEC);
-    const clock = ((time % period) + period) % period;
-    const dir = Math.floor(time / period) % 2 === 0 ? 1 : -1;
-    warning = lap >= (c.activeFromLap ?? 1) && clock >= idleSec;
-    const progress = warning ? Math.max(0, Math.min(1, (clock - idleSec - warnSec) / CROSSING_SEC)) : 0;
-    const lateral = (-dir + 2 * dir * progress) * (c.halfWidth + 3.4);
-    unit.position.set(c.x + c.rightX * lateral, 0, c.z + c.rightZ * lateral);
-    unit.rotation.y = Math.atan2(c.rightX * dir, c.rightZ * dir);
+// Tomato bars that blink over the crossing while a forklift is about to come or is on its way.
+function buildWarningBars(crossing) {
+  const mesh = createFlyerMesh({ sunLift: 1 });
+  const [fwdX, fwdZ] = [Math.sin(crossing.heading), Math.cos(crossing.heading)];
+  const { x, z, rightX, rightZ, halfWidth } = crossing;
+  const at = (lateral, ahead) => [x + rightX * lateral + fwdX * ahead, 0.06, z + rightZ * lateral + fwdZ * ahead];
+  for (const from of [-HIT_REACH - 1.5, HIT_REACH + 0.3]) {
+    mesh.quad(at(-halfWidth, from), at(halfWidth, from), at(halfWidth, from + 1.2), at(-halfWidth, from + 1.2), HEX.tomato);
   }
-  const flash = warning && Math.floor(time * 8) % 2 === 0;
+  return mesh.toMesh(new THREE.MeshBasicMaterial({ vertexColors: true }));
+}
+
+function moveForklift({ crossing, unit, beaconMaterial, boards, warningBars }, forklift, time) {
+  unit.position.set(forklift.x, 0, forklift.z);
+  unit.rotation.y = Math.atan2(crossing.rightX * forklift.dir, crossing.rightZ * forklift.dir);
+  const flash = (forklift.warning || forklift.active) && Math.floor(time * 6) % 2 === 0;
   boards.offset.y = flash ? 0 : 0.5;
+  warningBars.visible = flash;
   beaconMaterial.color.setHex(flash ? HEX.tomato : HEX.mustard);
 }
 
@@ -105,15 +100,13 @@ export function buildForkliftCrossings(crossings) {
     const beacon = new THREE.Mesh(beaconGeometry, beaconMaterial);
     beacon.position.set(0, 3.1, -0.28);
     unit.add(buildForkliftBody().toMesh(createFlyerMaterial(), { castShadow: true }), beacon);
-    forkliftGroup.add(unit);
-    return { crossing, unit, beaconMaterial, boards };
+    const warningBars = buildWarningBars(crossing);
+    forkliftGroup.add(unit, warningBars);
+    return { crossing, unit, beaconMaterial, boards, warningBars };
   });
 
-  function updateForklifts(states, time, lap) {
-    for (let i = 0; i < forklifts.length; i++) {
-      const state = Array.isArray(states) ? states[i] : states?.[forklifts[i].crossing.id];
-      moveForklift(forklifts[i], state, time, lap);
-    }
+  function updateForklifts(states, time) {
+    forklifts.forEach((forklift, i) => moveForklift(forklift, states[i], time));
   }
   return { forkliftGroup, updateForklifts };
 }

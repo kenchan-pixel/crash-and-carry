@@ -2,21 +2,9 @@
 // EXPRESS lane gating, cart-to-cart bump, and 2-second stuck auto-recovery.
 
 import { CART, DRIFT, EXPRESS_LANE, SURFACE } from './tuning.js';
-
-function isInZoneList(s, zones) {
-  if (!zones || !zones.length) return false;
-  for (let i = 0; i < zones.length; i++) {
-    const z = zones[i];
-    if (z.startS <= z.endS) {
-      if (s >= z.startS && s <= z.endS) return true;
-    } else if (s >= z.startS || s <= z.endS) {
-      return true;
-    }
-  }
-  return false;
-}
 import { computeLoadPerformance, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
+import { isInZone, slideOnIce } from './floor-zones.js';
 import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
 
 function normalizeAngle(rad) {
@@ -29,8 +17,8 @@ function normalizeAngle(rad) {
 export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
-  const onIce = isInZoneList(racer.trackS, circuit.iceZones);
-  const onConveyor = isInZoneList(racer.trackS, circuit.conveyorZones);
+  const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
+  const onConveyor = isInZone(racer, circuit.conveyorZones, circuit.totalLength);
   const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
   const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1);
   const effectiveTurnRate = perf.turnRate * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
@@ -130,7 +118,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   // Advance position along velocity heading (slight drift slip offset for authentic feel)
   const prevX = racer.x;
   const prevZ = racer.z;
-  const moveHeading = racer.heading - racer.drift.visualSlipRad * 0.22;
+  const moveHeading = slideOnIce(racer, onIce, racer.heading - racer.drift.visualSlipRad * 0.22, dt);
   const vx = Math.sin(moveHeading) * racer.speed;
   const vz = Math.cos(moveHeading) * racer.speed;
   racer.x += vx * dt;

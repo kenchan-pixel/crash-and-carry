@@ -2,7 +2,7 @@
 // Faces are given by corners as the viewer reads them (bottom-left, bottom-right, top-right, top-left).
 
 import * as THREE from 'three';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 
 const WHITE_CELL = Object.freeze({ u0: 0.004, v0: 0.004, u1: 0.006, v1: 0.006 });
 const inkCache = new Map();
@@ -23,12 +23,14 @@ export function createFlyerMesh({ sunLift = 0 } = {}) {
   const normals = [];
   const uvs = [];
   const colors = [];
+  const index = [];
 
   function corner(p, nx, ny, nz, u, v, ink) {
     positions.push(p[0], p[1], p[2]);
     normals.push(nx, ny, nz);
     uvs.push(u, v);
     colors.push(ink.r, ink.g, ink.b);
+    return positions.length / 3 - 1;
   }
 
   // Works out the facing from the corners themselves: counter-clockwise as seen by the viewer.
@@ -52,30 +54,26 @@ export function createFlyerMesh({ sunLift = 0 } = {}) {
   function tri(a, b, c, hex) {
     const [nx, ny, nz] = litNormal(a, b, c);
     const ink = inkOf(hex);
-    for (const p of [a, b, c]) corner(p, nx, ny, nz, WHITE_CELL.u0, WHITE_CELL.v0, ink);
+    for (const p of [a, b, c]) index.push(corner(p, nx, ny, nz, WHITE_CELL.u0, WHITE_CELL.v0, ink));
   }
 
   function quad(a, b, c, d, hex, cell = WHITE_CELL) {
     const [nx, ny, nz] = litNormal(a, b, c);
     const ink = inkOf(hex);
-    corner(a, nx, ny, nz, cell.u0, cell.v0, ink);
+    const first = corner(a, nx, ny, nz, cell.u0, cell.v0, ink);
     corner(b, nx, ny, nz, cell.u1, cell.v0, ink);
     corner(c, nx, ny, nz, cell.u1, cell.v1, ink);
-    corner(a, nx, ny, nz, cell.u0, cell.v0, ink);
-    corner(c, nx, ny, nz, cell.u1, cell.v1, ink);
     corner(d, nx, ny, nz, cell.u0, cell.v1, ink);
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
 
   // Fan with a planar label: `texel(point index)` returns the [u, v] of each rim point.
   function printedFan(centre, rim, hex, centreUv, rimUv) {
     const ink = inkOf(hex);
     const [nx, ny, nz] = litNormal(centre, rim[0], rim[1]);
-    for (let i = 0; i < rim.length; i++) {
-      const j = (i + 1) % rim.length;
-      corner(centre, nx, ny, nz, centreUv[0], centreUv[1], ink);
-      corner(rim[i], nx, ny, nz, rimUv[i][0], rimUv[i][1], ink);
-      corner(rim[j], nx, ny, nz, rimUv[j][0], rimUv[j][1], ink);
-    }
+    const hub = corner(centre, nx, ny, nz, centreUv[0], centreUv[1], ink);
+    rim.forEach((p, i) => corner(p, nx, ny, nz, rimUv[i][0], rimUv[i][1], ink));
+    for (let i = 0; i < rim.length; i++) index.push(hub, hub + 1 + i, hub + 1 + ((i + 1) % rim.length));
   }
 
   // Box in a local frame: { x, z, rightX, rightZ, outX, outZ }. `out` faces the viewer.
@@ -96,12 +94,20 @@ export function createFlyerMesh({ sunLift = 0 } = {}) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(index);
     geo.computeBoundingSphere();
     return geo;
   }
 
-  function toMesh(material, { castShadow = false, receiveShadow = false } = {}) {
-    const mesh = new THREE.Mesh(toGeometry(), material);
+  // `centred` moves the mesh origin to its middle, so chunks of one aisle are drawn nearest first
+  // and the shelf in front hides the one behind before it costs any ink.
+  function toMesh(material, { castShadow = false, receiveShadow = false, centred = false } = {}) {
+    const geometry = toGeometry();
+    const mesh = new THREE.Mesh(geometry, material);
+    if (centred) {
+      mesh.position.copy(geometry.boundingSphere.center);
+      geometry.translate(-mesh.position.x, -mesh.position.y, -mesh.position.z);
+    }
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     return mesh;
@@ -138,5 +144,5 @@ export function frameFacingAisle(spline, s, side, out) {
 export const LOCAL_FRAME = Object.freeze({ x: 0, z: 0, rightX: 1, rightZ: 0, outX: 0, outZ: 1 });
 
 export function createFlyerMaterial(map = null, options = {}) {
-  return createPrintMaterial({ color: 0xffffff, vertexColors: true, map, shadowSide: THREE.DoubleSide, ...options });
+  return createFlatPrintMaterial({ color: 0xffffff, vertexColors: true, map, shadowSide: THREE.DoubleSide, ...options });
 }

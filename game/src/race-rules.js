@@ -1,9 +1,10 @@
 // Complete deterministic race simulation controller: grid countdown, 3 laps,
 // shelf pickups, items, spins, EXPRESS lane, multiplier gate, shopping list, and standings.
 
+import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER, CART } from './tuning.js';
 import { createSeededRandom } from './seeded-random.js';
-import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem, popTopItem } from './cart-load.js';
+import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem } from './cart-load.js';
 import { createDriftState, applyBoost } from './drift-boost.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
 import { evaluateExpressLane } from './express-lane.js';
@@ -147,15 +148,7 @@ export function createRaceSimulation(circuit, options = {}) {
     droppedGoods,
     shoppingList,
     playerLaunchBoostUsed: false,
-    forkliftStates: (circuit.forkliftCrossings ?? []).map((fl) => ({
-      id: fl.id,
-      active: false,
-      warning: false,
-      x: fl.x,
-      z: fl.z,
-      lateral: -fl.halfWidth - 2.5,
-      heading: fl.heading,
-    })),
+    forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
     fastForwardTicks: 0,
     eventsQueue: [],
@@ -410,93 +403,8 @@ export function createRaceSimulation(circuit, options = {}) {
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
 
-    // 4b. Department hazards: Loading Bay forklifts & Closing Bell descending shutters
-    const maxLap = state.racers.reduce((m, r) => Math.max(m, r.lap), 1);
-    if (circuit.forkliftCrossings && circuit.forkliftCrossings.length > 0) {
-      for (let i = 0; i < circuit.forkliftCrossings.length; i++) {
-        const fl = circuit.forkliftCrossings[i];
-        const fs = state.forkliftStates[i];
-        const enabled = maxLap >= (fl.activeFromLap ?? 1);
-        if (!enabled) {
-          fs.active = false;
-          fs.warning = false;
-          continue;
-        }
-        const period = fl.periodSec ?? 8.0;
-        const warn = fl.warnSec ?? 1.5;
-        const crossDur = 2.6;
-        const t = (state.raceElapsedSec + i * 3.1) % period;
-        fs.warning = t < warn;
-        fs.active = t >= warn && t < warn + crossDur;
-        if (fs.active) {
-          const u = (t - warn) / crossDur;
-          const span = (fl.halfWidth ?? 7.4) + 2.2;
-          const lat = -span + u * span * 2;
-          fs.lateral = lat;
-          fs.x = fl.x + fl.rightX * lat;
-          fs.z = fl.z + fl.rightZ * lat;
-          for (const target of state.racers) {
-            if (target.finished || target.invulnTimer > 0) continue;
-            const dx = target.x - fs.x;
-            const dz = target.z - fs.z;
-            if (dx * dx + dz * dz <= 2.2 * 2.2) {
-              const ev = onSpinHit(target, null, 'forklift');
-              if (ev) state.eventsQueue.push(ev);
-            }
-          }
-        } else {
-          const restLat = -((fl.halfWidth ?? 7.4) + 2.6);
-          fs.lateral = restLat;
-          fs.x = fl.x + fl.rightX * restLat;
-          fs.z = fl.z + fl.rightZ * restLat;
-        }
-      }
-    }
-
-    if (circuit.shutterGates && circuit.shutterGates.length > 0) {
-      for (const [k, cd] of state.shutterCooldowns) {
-        if (cd <= dt) state.shutterCooldowns.delete(k);
-        else state.shutterCooldowns.set(k, cd - dt);
-      }
-      for (const gate of circuit.shutterGates) {
-        for (const r of state.racers) {
-          if (r.finished) continue;
-          const lapIdx = Math.min(2, Math.max(0, r.lap - 1));
-          const maxSafeLoad = gate.loadThresholds?.[lapIdx] ?? 25;
-          if (getBasketLoad(r.basket) <= maxSafeLoad) continue;
-          const cdKey = `${gate.id}:${r.id}`;
-          if (state.shutterCooldowns.has(cdKey)) continue;
-          const distS = Math.abs(circuit.spline.signedDeltaS(r.trackS, gate.s));
-          if (distS < 1.9 && Math.abs(r.lateralOffset) <= (gate.halfWidth ?? 7.4) + 0.5) {
-            state.shutterCooldowns.set(cdKey, 3.5);
-            const scraped = popTopItem(r.basket);
-            if (scraped) {
-              state.droppedGoods.push({
-                uid: scraped.uid,
-                goodId: scraped.goodId,
-                golden: scraped.golden,
-                x: r.x - Math.sin(r.heading) * 1.6,
-                z: r.z - Math.cos(r.heading) * 1.6,
-                vx: -Math.sin(r.heading) * 2.5,
-                vz: -Math.cos(r.heading) * 2.5,
-                pickupDelay: 0.7,
-                rollingHazardTimer: 0,
-                ownerId: r.id,
-                source: 'shutter',
-              });
-              state.eventsQueue.push({
-                type: 'shutter-scrape',
-                racerId: r.id,
-                isPlayer: r.isPlayer,
-                goodId: scraped.goodId,
-                x: r.x,
-                z: r.z,
-              });
-            }
-          }
-        }
-      }
-    }
+    // 4b. Loading Bay forklifts & Closing Bell shutters
+    stepDepartmentHazards(state, circuit, dt, (racer) => onSpinHit(racer, null, 'forklift'));
 
     // 5. Floor-scattered dropped goods
     const dropEvs = stepDroppedGoods(

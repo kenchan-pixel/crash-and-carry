@@ -1,16 +1,19 @@
-// Frozen Vault: slippery ice sheets, open chillers full of glowing stock, plastic strip curtains
+// Frozen Vault: rounded ice patches with a warning painted ahead of them, open chillers full of glowing stock, plastic strip curtains
 // hung over the aisle, and snow drifts along the kerbs.
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
+import { patchHalfWidth } from '../floor-zones.js';
 import { traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
-import { css, paintTexture } from './sign-painter.js';
+import { css, paintTexture, paintWord } from './sign-painter.js';
 
 const FREEZER = { w: 8.6, h: 1.25, d: 2.1, out: 2.6 };
 const CURTAIN = { beam: 8.2, drop: 2.7, strips: 26 };
+const WARNING_AHEAD = 40; // 1.5 s at full speed
+export const STRIP_CURTAIN_AT = [0.07, 0.42, 0.8]; // laps
 const STOCK_INKS = [HEX.tomato, HEX.mustard, HEX.orange, HEX.teal, HEX.paper];
 
 function paintIce() {
@@ -26,17 +29,41 @@ function paintIce() {
       ctx.lineTo(0, y + thick);
       ctx.fill();
     }
-    ctx.fillRect(0, 0, 10, 256);
-    ctx.fillRect(246, 0, 10, 256);
   }, { repeat: true });
 }
 
-function buildIceSheets(spline, iceZones) {
+function paintIceWarning() {
+  return paintTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = css(HEX.mustard);
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = css(HEX.ink);
+    ctx.fillRect(0, 0, w, 26);
+    ctx.fillRect(0, h - 26, w, 26);
+    paintWord(ctx, 'ICE!', w / 2, h / 2, 230, HEX.ink, 440);
+  });
+}
+
+// The navy rim is drawn exactly where the slippery part begins.
+function buildIcePatches(spline, patches) {
   const group = new THREE.Group();
-  const material = createPrintMaterial({ color: 0xffffff, map: paintIce() });
-  for (const zone of iceZones) {
-    group.add(buildZoneRibbon(spline, zone.startS, zone.endS, { y: 0.028, inset: 0.8, repeatLength: 8, material }));
-  }
+  const rim = createFlatPrintMaterial({ color: HEX.rivalNavy });
+  const ice = createFlatPrintMaterial({ color: 0xffffff, map: paintIce() });
+  const warning = createFlatPrintMaterial({ color: 0xffffff, map: paintIceWarning() });
+  patches.forEach((patch, i) => {
+    const shape = (shrink) => (t) => ({
+      lateral: patch.lateral,
+      half: Math.max(0, patchHalfWidth(patch, t) - shrink),
+      fullHalf: patch.halfWidth,
+    });
+    group.add(
+      buildZoneRibbon(spline, patch.startS, patch.endS, { y: 0.026, outline: shape(0), repeatLength: 8, material: rim }),
+      buildZoneRibbon(spline, patch.startS + 0.3, patch.endS - 0.3, { y: 0.04, outline: shape(0.28), repeatLength: 8, material: ice })
+    );
+    const sincePatch = spline.signedDeltaS(patches[(i + patches.length - 1) % patches.length].endS, patch.startS);
+    if (Math.abs(sincePatch) < WARNING_AHEAD) return;
+    const from = patch.startS - WARNING_AHEAD;
+    group.add(buildZoneRibbon(spline, spline.wrapS(from), spline.wrapS(from + 5.4), { y: 0.03, outline: () => ({ lateral: 0, half: 2.6 }), repeatLength: 5.4, material: warning }));
+  });
   return group;
 }
 
@@ -92,13 +119,13 @@ function addSnowDrifts(mesh, circuit) {
 
 export function buildFrozenVaultProps(circuit) {
   const { spline } = circuit;
-  const group = buildIceSheets(spline, circuit.iceZones);
+  const group = buildIcePatches(spline, circuit.iceZones);
   const props = createFlyerMesh({ sunLift: 1.2 });
   const glow = createFlyerMesh();
   circuit.landmarks.chestFreezerS.forEach((s, i) => {
     for (const side of [-1, 1]) addFreezer(props, glow, frameFacingAisle(spline, s, side, FREEZER.out), i + side);
   });
-  for (const sFrac of [0.07, 0.42, 0.8]) addStripCurtain(props, spline, sFrac * circuit.totalLength);
+  for (const lap of STRIP_CURTAIN_AT) addStripCurtain(props, spline, lap * circuit.totalLength);
   addSnowDrifts(props, circuit);
   group.add(
     props.toMesh(createFlyerMaterial(), { castShadow: true }),

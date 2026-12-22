@@ -89,6 +89,12 @@ function buildGoodsPlacements(spline) {
   return placements;
 }
 
+// [from, to (lap fraction), lateral]: patches alternate sides, so there is always a dry line to weave along.
+const ICE_PATCHES = [
+  [0.25, 0.288, -2.8], [0.302, 0.34, 2.8], [0.354, 0.392, -2.8], [0.406, 0.444, 2.8],
+  [0.58, 0.618, 2.8], [0.632, 0.67, -2.8], [0.684, 0.722, 2.8], [0.736, 0.77, -2.8],
+];
+
 export function createFrozenVaultCircuit() {
   const rawSpline = createTrackSpline(RAW_CONTROL_POINTS, 28);
   const scale = FROZEN_VAULT.targetLength / rawSpline.totalLength;
@@ -174,10 +180,7 @@ export function createFrozenVaultCircuit() {
             Math.hypot(eEnd.x - expressMid.x, eEnd.z - expressMid.z))
       ),
     },
-    iceZones: [
-      { startS: 0.25 * L, endS: 0.44 * L },
-      { startS: 0.58 * L, endS: 0.76 * L },
-    ],
+    iceZones: ICE_PATCHES.map(([from, to, lateral]) => ({ startS: from * L, endS: to * L, lateral, halfWidth: 4.2 })),
     valueZone: {
       startS: 0.48 * L,
       endS: 0.64 * L,

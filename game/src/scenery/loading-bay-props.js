@@ -2,10 +2,10 @@
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { outerSideOf, traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
-import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, placeInFrame } from './flyer-mesh.js';
+import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
 import { cellOf, css, paintTexture, paintWord } from './sign-painter.js';
 
 const DOOR = { w: 7.4, h: 8.2 };
@@ -30,13 +30,29 @@ function paintBelt() {
   }, { repeat: true });
 }
 
+// Striped steel lip where the belt rolls out of the floor and back into it.
+function addBeltLip(mesh, frame, half) {
+  const bars = 12;
+  const width = (half * 2) / bars;
+  for (let i = 0; i < bars; i++) {
+    const x = -half + i * width;
+    const at = (px, z) => placeInFrame(frame, px, 0.045, z);
+    mesh.quad(at(x, 0.55), at(x + width, 0.55), at(x + width, -0.55), at(x, -0.55), i % 2 === 0 ? HEX.tomato : HEX.paper);
+  }
+}
+
+// The belt fills the aisle from edge line to edge line, exactly where carts are carried along.
 export function buildConveyorBelts(spline, zones) {
   const conveyorGroup = new THREE.Group();
   const beltTexture = paintBelt();
-  const material = createPrintMaterial({ color: 0xffffff, map: beltTexture });
-  for (const zone of zones) {
-    conveyorGroup.add(buildZoneRibbon(spline, zone.startS, zone.endS, { y: 0.03, inset: 1.2, repeatLength: 7, material }));
+  const belt = createFlatPrintMaterial({ color: 0xffffff, map: beltTexture });
+  const lips = createFlyerMesh();
+  const outline = (t, halfWidth) => ({ lateral: 0, half: halfWidth - 0.8 });
+  for (const { startS, endS } of zones) {
+    conveyorGroup.add(buildZoneRibbon(spline, startS, endS, { y: 0.03, outline, repeatLength: 7, material: belt }));
+    for (const s of [startS, endS]) addBeltLip(lips, frameFacingShoppers(spline, s), spline.sampleAtS(s).halfWidth - 0.5);
   }
+  conveyorGroup.add(lips.toMesh(createFlyerMaterial(), { receiveShadow: true }));
   return { conveyorGroup, beltTexture };
 }
 

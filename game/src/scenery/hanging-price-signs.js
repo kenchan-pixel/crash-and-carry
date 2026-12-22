@@ -1,8 +1,10 @@
 // Signs over the aisle: wide department banners across the road and big starburst price cards at its edges.
 
+import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { bendAt } from './aisle-edges.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
+import { foldAwayOverhead } from './fold-away-overhead.js';
 import { cellOf, css, paintDisc, paintTexture, paintWord } from './sign-painter.js';
 
 const BURST_CARDS = [
@@ -17,10 +19,12 @@ const BURST_CARDS = [
 ];
 const CARD = 512;
 const BURST_POINTS = 14;
-const BURST_SPACING = 19;
-const BURST_HEIGHT = 6.8;
+const BURST_RADIUS = 1.95;
+const BURST_GAP = 15;
+const BURST_TRY_STEP = 3;
+const BURST_HEIGHT = 6.3;
 const ROOF_HOOK = 12.2;
-const BANNER = { w: 11.5, h: 2.9, y: 9.1 };
+const BANNER = { w: 11.5, h: 2.9, y: 8.6 };
 
 function paintBurstCards() {
   return paintTexture(CARD * 4, CARD * 2, (ctx) => {
@@ -43,11 +47,11 @@ function paintBurstCards() {
   });
 }
 
-function addBurst(mesh, frame, y, radius, card) {
+function addBurst(mesh, frame, radius, card) {
   const ring = (scale, z) => Array.from({ length: BURST_POINTS * 2 }, (_, i) => {
     const a = (i / (BURST_POINTS * 2)) * Math.PI * 2;
     const r = radius * scale * (i % 2 === 0 ? 1 : 0.8);
-    return placeInFrame(frame, Math.cos(a) * r, y + Math.sin(a) * r, z);
+    return placeInFrame(frame, Math.cos(a) * r, Math.sin(a) * r, z);
   });
   const uv = (scale) => Array.from({ length: BURST_POINTS * 2 }, (_, i) => {
     const a = (i / (BURST_POINTS * 2)) * Math.PI * 2;
@@ -56,26 +60,38 @@ function addBurst(mesh, frame, y, radius, card) {
   });
   const middle = [((card % 4) + 0.5) / 4, 1 - ((card >> 2) + 0.5) / 2];
   const plain = Array.from({ length: BURST_POINTS * 2 }, () => [0.004, 0.004]);
-  mesh.printedFan(placeInFrame(frame, 0, y, 0), ring(1.1, 0), HEX.ink, [0.004, 0.004], plain);
-  mesh.printedFan(placeInFrame(frame, 0, y, 0.05), ring(1, 0.05), 0xffffff, middle, uv(1));
-  mesh.box(frame, [0, (y + radius + ROOF_HOOK) / 2, -0.05], [0.09, ROOF_HOOK - y - radius, 0.09], HEX.ink);
+  mesh.printedFan(placeInFrame(frame, 0, 0, 0), ring(1.1, 0), HEX.ink, [0.004, 0.004], plain);
+  mesh.printedFan(placeInFrame(frame, 0, 0, 0.05), ring(1, 0.05), 0xffffff, middle, uv(1));
+  mesh.box(frame, [0, (radius + ROOF_HOOK - BURST_HEIGHT) / 2, -0.05], [0.09, ROOF_HOOK - BURST_HEIGHT - radius, 0.09], HEX.ink);
 }
 
-export function buildPriceBursts(circuit, banners, isOpen) {
-  const { spline, totalLength } = circuit;
+// Every sign is its own mesh around its own origin, so each can fold away on its own.
+function hangSign(group, frame, y, material, draw) {
   const mesh = createFlyerMesh({ sunLift: 3.2 });
-  const count = Math.round(totalLength / BURST_SPACING);
-  for (let i = 0; i < count; i++) {
-    const s = ((i + 0.95) / count) * totalLength;
-    const side = i % 2 === 0 ? -1 : 1;
-    const toArch = spline.signedDeltaS(s, 0);
-    const hidesArch = toArch > 0 && toArch < 60;
-    const hidesBanner = banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength) - 8) < 16);
-    if (hidesArch || hidesBanner || !isOpen(s) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
-    const lateral = side * (spline.sampleAtS(s).halfWidth + 0.4);
-    addBurst(mesh, frameFacingShoppers(spline, s, lateral), BURST_HEIGHT, 1.95, (i * 3) % BURST_CARDS.length);
+  draw(mesh, { ...frame, x: 0, z: 0 });
+  const sign = mesh.toMesh(material);
+  sign.position.set(frame.x, y, frame.z);
+  group.add(sign);
+}
+
+export function buildPriceBursts(circuit, sightLines, isOpen) {
+  const { spline, totalLength } = circuit;
+  const group = new THREE.Group();
+  const material = foldAwayOverhead(createFlyerMaterial(paintBurstCards()), BURST_RADIUS * 1.15);
+  const size = BURST_RADIUS * 2.2;
+  let lastS = -BURST_GAP;
+  let count = 0;
+  for (let s = 0; s < totalLength - BURST_GAP; s += BURST_TRY_STEP) {
+    if (s - lastS < BURST_GAP || !isOpen(s) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
+    const side = count % 2 === 0 ? -1 : 1;
+    const frame = frameFacingShoppers(spline, s, side * (spline.sampleAtS(s).halfWidth - 0.2));
+    if (!sightLines.hangIfFree({ s, x: frame.x, z: frame.z, y: BURST_HEIGHT, w: size, h: size })) continue;
+    const card = (count * 3) % BURST_CARDS.length;
+    hangSign(group, frame, BURST_HEIGHT, material, (mesh, local) => addBurst(mesh, local, BURST_RADIUS, card));
+    lastS = s;
+    count += 1;
   }
-  return mesh.toMesh(createFlyerMaterial(paintBurstCards()));
+  return group;
 }
 
 function paintBanners(banners) {
@@ -98,25 +114,33 @@ function paintBanners(banners) {
   });
 }
 
-export function buildDepartmentBanners(circuit, banners) {
-  const mesh = createFlyerMesh({ sunLift: 3.2 });
-  banners.forEach(([, sFrac], i) => {
-    const frame = frameFacingShoppers(circuit.spline, sFrac * circuit.totalLength);
-    const cell = cellOf(1024, 1536, 0, i * 256, 1024, 256);
-    const plain = { u0: 0.5, u1: 0.5, v0: 1 - (i * 256 + 25) / 1536, v1: 1 - (i * 256 + 25) / 1536 };
-    const face = (z, w, h, hex, uv) => {
-      const at = (x, y) => placeInFrame(frame, x * w, BANNER.y + y * h, z);
+function addBanner(mesh, frame, row) {
+  const cell = cellOf(1024, 1536, 0, row * 256, 1024, 256);
+  const plain = { u0: 0.5, u1: 0.5, v0: 1 - (row * 256 + 25) / 1536, v1: 1 - (row * 256 + 25) / 1536 };
+  const face = (z, w, h, hex, uv) => {
+    for (const facing of [1, -1]) {
+      const at = (x, y) => placeInFrame(frame, facing * x * w, y * h, facing * z);
       mesh.quad(at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5), hex, uv);
-      const back = (x, y) => placeInFrame(frame, -x * w, BANNER.y + y * h, -z);
-      mesh.quad(back(-0.5, -0.5), back(0.5, -0.5), back(0.5, 0.5), back(-0.5, 0.5), hex, uv);
-    };
-    face(0.04, BANNER.w + 0.4, BANNER.h + 0.4, HEX.ink, plain);
-    face(0.1, BANNER.w, BANNER.h, 0xffffff, cell);
-    for (const x of [-BANNER.w * 0.4, BANNER.w * 0.4]) {
-      const y0 = BANNER.y + BANNER.h / 2;
-      const at = (dx, y) => placeInFrame(frame, x + dx, y, 0);
-      mesh.quad(at(-0.07, y0), at(0.07, y0), at(0.07, ROOF_HOOK), at(-0.07, ROOF_HOOK), HEX.ink, plain);
     }
+  };
+  face(0.04, BANNER.w + 0.4, BANNER.h + 0.4, HEX.ink, plain);
+  face(0.1, BANNER.w, BANNER.h, 0xffffff, cell);
+  for (const x of [-BANNER.w * 0.4, BANNER.w * 0.4]) {
+    const at = (dx, y) => placeInFrame(frame, x + dx, y, 0);
+    const [low, hook] = [BANNER.h / 2, ROOF_HOOK - BANNER.y];
+    mesh.quad(at(-0.07, low), at(0.07, low), at(0.07, hook), at(-0.07, hook), HEX.ink, plain);
+  }
+}
+
+export function buildDepartmentBanners(circuit, banners, sightLines) {
+  const { spline, totalLength } = circuit;
+  const group = new THREE.Group();
+  const material = foldAwayOverhead(createFlyerMaterial(paintBanners(banners)), BANNER.h / 2 + 0.3);
+  banners.forEach(([, sFrac], row) => {
+    const s = sFrac * totalLength;
+    const frame = frameFacingShoppers(spline, s);
+    if (!sightLines.hangIfFree({ s, x: frame.x, z: frame.z, y: BANNER.y, w: BANNER.w + 0.6, h: BANNER.h + 0.6 })) return;
+    hangSign(group, frame, BANNER.y, material, (mesh, local) => addBanner(mesh, local, row));
   });
-  return mesh.toMesh(createFlyerMaterial(paintBanners(banners)));
+  return group;
 }
