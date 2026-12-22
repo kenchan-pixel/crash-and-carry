@@ -15,6 +15,7 @@ import { createRaceAnnouncer } from './race-announcer.js';
 import { fileRaceResult, stampAlbumCard } from './race-results.js';
 import { createShopperControls } from './shopper-controls.js';
 import { createChaseCamera } from './chase-camera.js';
+import { createFramePace } from './frame-pace.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createStoreMenus } from './store-menus.js';
@@ -163,9 +164,11 @@ const receipt = createCheckoutReceipt(receiptRoot, {
   },
 });
 
+const framePace = createFramePace(() => applyRendererSettings(ui.getSettings()));
+
 function applyRendererSettings(settings) {
   const capDpr = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr) * framePace.scale());
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -404,6 +407,7 @@ if (replayReq) {
 
   function frame(nowMs) {
     requestAnimationFrame(frame);
+    if (sim?.state.phase === 'racing' && !paused) framePace.noteFrame(nowMs - lastFrameMs);
     const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 

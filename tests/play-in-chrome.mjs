@@ -81,7 +81,7 @@ const HANDS = `(async () => {
   const loop = (now) => {
     const sim = window.__CRASH_CARRY_SIM__();
     const gap = now - last; last = now;
-    if (sim.state.phase === 'racing') { stats.frames++; if (gap > 34) stats.slow++; stats.worst = Math.max(stats.worst, gap); stats.playMs = (stats.playMs ?? 0) + gap; }
+    if (sim.state.phase === 'racing') { stats.frames++; if (gap > 34) stats.slow++; stats.worst = Math.max(stats.worst, gap); stats.playMs = (stats.playMs ?? 0) + gap; if (stats.playMs > 20000) { stats.lateFrames = (stats.lateFrames ?? 0) + 1; stats.lateMs = (stats.lateMs ?? 0) + gap; } }
     if (sim.state.phase === 'finished') { for (const c of [...down]) key(c, false); stats.done = true; return; }
     const want = think(sim);
     key('KeyA', want.steer < -0.3); key('KeyD', want.steer > 0.3);
@@ -99,6 +99,19 @@ const clickButton = (text) => run(`(() => {
   const b = [...document.querySelectorAll('button,[role=button],a')].find((el) => el.offsetParent && el.textContent.toUpperCase().includes(${JSON.stringify(text)}));
   if (!b) return false; b.click(); return true; })()`);
 
+// PROFILE=1 stops after 30 s and prints where the main thread spent its time.
+function printHotFunctions({ nodes, samples, timeDeltas }) {
+  const own = new Map();
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  samples.forEach((id, i) => {
+    const { functionName, url, lineNumber } = byId.get(id).callFrame;
+    const name = `${functionName || '(anon)'} ${url.split('/').pop()}:${lineNumber + 1}`;
+    own.set(name, (own.get(name) ?? 0) + timeDeltas[i] / 1000);
+  });
+  const total = [...own.values()].reduce((a, b) => a + b, 0);
+  for (const [name, ms] of [...own].sort((a, b) => b[1] - a[1]).slice(0, 28)) console.log(`${((ms / total) * 100).toFixed(1).padStart(5)}%  ${name}`);
+}
+
 let failed = false;
 for (const [index, department] of departments.entries()) {
   if (index > 0) { await send('Page.reload'); await sleep(4000); }
@@ -109,6 +122,8 @@ for (const [index, department] of departments.entries()) {
   const slug = department.toLowerCase().replace(/\W+/g, '-');
   for (let second = 0; second < 200; second++) {
     await sleep(1000);
+    if (process.env.PROFILE && second === 20) { await send('Profiler.enable'); await send('Profiler.start'); }
+    if (process.env.PROFILE && second === 30) { printHotFunctions((await send('Profiler.stop')).result.profile); break; }
     if (second === 3 || second === 25 || second === 60) await shoot(`${slug}-${second}s`);
     if (await run('Boolean(window.__HANDS__.done)')) break;
   }
@@ -116,7 +131,7 @@ for (const [index, department] of departments.entries()) {
   await shoot(`${slug}-receipt`);
   const report = await run(`(() => { const s = window.__CRASH_CARRY_SIM__().state; const h = window.__HANDS__;
     return { phase: s.phase, circuit: s.circuit.id, place: s.player.finishOrder, raceSec: +(s.player.finishTime ?? 0).toFixed(1),
-      due: s.player.finalTotalDue, fps: Math.round(h.frames / (h.playMs / 1000)), slowFrames: h.slow, worstMs: Math.round(h.worst) }; })()`);
+      due: s.player.finalTotalDue, fps: Math.round(h.frames / (h.playMs / 1000)), slowFrames: h.slow, worstMs: Math.round(h.worst), lateFps: Math.round(1000 / (h.lateMs / h.lateFrames)), canvas: document.getElementById('game-canvas').width }; })()`);
   console.log(department, picked ? '' : '(button not found)', JSON.stringify(report));
   if (report.phase !== 'finished') failed = true;
 }
