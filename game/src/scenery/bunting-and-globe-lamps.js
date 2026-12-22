@@ -68,7 +68,7 @@ export function buildGlobeLamps(circuit, theme) {
   }
   const globes = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.56, 1),
-    new THREE.MeshBasicMaterial({ color: HEX.gold }),
+    new THREE.MeshBasicMaterial({ color: theme.lampGlow }),
     spots.length
   );
   const matrix = new THREE.Matrix4();

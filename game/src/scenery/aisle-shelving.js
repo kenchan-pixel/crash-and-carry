@@ -10,9 +10,10 @@ import { SHELF_GOODS } from './shelf-goods.js';
 
 const FRONT_GAP = 1.15;
 const DEPTH = 1.35;
+const SLIM_DEPTH = 0.5;
 const BAY_LENGTH = 2.7;
 const BAYS_PER_SECTION = 4;
-const BAYS_PER_CHUNK = 12;
+const BAYS_PER_CHUNK = 20;
 const PLINTH = 0.32;
 const BOARD_PITCH = 0.84;
 const HEADER = 0.62;
@@ -117,22 +118,25 @@ function buildSide(circuit, side, sections, isOpen, addBay) {
   const { spline, totalLength } = circuit;
   const count = Math.round(totalLength / BAY_LENGTH);
   const front = traceAisleEdge(circuit, side, FRONT_GAP, count, EXPRESS_GAP);
-  const back = traceAisleEdge(circuit, side, FRONT_GAP + DEPTH, count, EXPRESS_GAP);
+  const deep = traceAisleEdge(circuit, side, FRONT_GAP + DEPTH, count, EXPRESS_GAP);
+  // Inside the tightest bends a full-depth back would fold over itself, so those bays go slim.
+  const slim = traceAisleEdge(circuit, side, FRONT_GAP + SLIM_DEPTH, count, EXPRESS_GAP);
+  const back = deep.map((point, i) => (point.clear ? point : slim[i]));
+  const sectionOf = (i) => sections[Math.floor(i / BAYS_PER_SECTION) % sections.length];
   const stands = (i) => front[i].clear && back[i].clear && isOpen(front[i].s);
   const heightOf = (i) => {
     const j = ((i % count) + count) % count;
-    return stands(j) && stands((j + 1) % count) ? boardsAt(spline, front[j].s, side) : 0;
+    return sectionOf(j) && stands(j) && stands((j + 1) % count) ? boardsAt(spline, front[j].s, side) : 0;
   };
   for (let i = 0; i < count; i++) {
     const boards = heightOf(i);
     if (!boards) continue;
     const j = (i + 1) % count;
-    const section = sections[Math.floor(i / BAYS_PER_SECTION) % sections.length];
     const p = (edge, k) => [edge[k].x, edge[k].z];
     // A shopper facing the right-hand shelf sees the lap run right to left, the left-hand shelf left to right.
     const [l, r] = side > 0 ? [j, i] : [i, j];
-    const roadBay = createBay([p(front, l), p(front, r)], [p(back, l), p(back, r)], boards, section, i);
-    const hallBay = createBay([p(back, r), p(back, l)], [p(front, r), p(front, l)], boards, section, i);
+    const roadBay = createBay([p(front, l), p(front, r)], [p(back, l), p(back, r)], boards, sectionOf(i), i);
+    const hallBay = createBay([p(back, r), p(back, l)], [p(front, r), p(front, l)], boards, sectionOf(i), i);
     addBay(roadBay, hallBay, { before: heightOf(i - 1), after: heightOf(i + 1), startsAtLeft: side < 0 }, i);
   }
 }

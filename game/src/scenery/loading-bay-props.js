@@ -108,11 +108,11 @@ export function buildLoadingBayProps(circuit, theme) {
   const lorry = spline.pointAt(landmarks.truckS, outer * (at.halfWidth + 6));
   addLorry(props, { x: lorry.x, z: lorry.z, rightX: at.rightX, rightZ: at.rightZ, outX: -at.fwdX, outZ: -at.fwdZ });
 
-  traceAisleEdge(circuit, outer, 5.4, 64).forEach((point, i) => {
+  traceAisleEdge(circuit, outer, 5.4, 80).forEach((point, i) => {
     const besideLorry = Math.abs(spline.signedDeltaS(point.s, landmarks.truckS)) < 12;
-    if (point.clear && i % 4 !== 3 && !besideLorry) addPalletStack(props, frameFacingAisle(spline, point.s, outer, 5.4), i);
+    if (point.clear && !besideLorry) addPalletStack(props, frameFacingAisle(spline, point.s, outer, 5.4), i);
   });
-  traceAisleEdge(circuit, outer, theme.wallOffset - 0.35, 36).forEach((point, i) => {
+  traceAisleEdge(circuit, outer, theme.wallOffset - 0.35, 39).forEach((point, i) => {
     if (!point.clear) return;
     const frame = frameFacingAisle(spline, point.s, outer, theme.wallOffset - 0.35);
     const corner = (x, y) => placeInFrame(frame, (x * DOOR.w) / 2, y, 0);

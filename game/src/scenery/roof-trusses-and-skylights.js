@@ -10,10 +10,10 @@ const TRUSS_TOP = 14.1;
 const WEB_PITCH = 4.6;
 const ROOF = 14.4;
 
-function addTruss(mesh, bounds, z) {
+function addTruss(mesh, bounds, z, chordHex) {
   const frame = { x: bounds.x, z, rightX: 1, rightZ: 0, outX: 0, outZ: 1 };
-  mesh.box(frame, [0, TRUSS_BOTTOM, 0], [bounds.width, 0.5, 0.8], HEX.orangeMuted);
-  mesh.box(frame, [0, TRUSS_TOP, 0], [bounds.width, 0.4, 0.8], HEX.orangeMuted);
+  mesh.box(frame, [0, TRUSS_BOTTOM, 0], [bounds.width, 0.5, 0.8], chordHex);
+  mesh.box(frame, [0, TRUSS_TOP, 0], [bounds.width, 0.4, 0.8], chordHex);
   const webs = Math.floor(bounds.width / WEB_PITCH);
   const left = bounds.x - bounds.width / 2;
   for (let i = 0; i < webs; i++) {
@@ -29,7 +29,7 @@ function addTruss(mesh, bounds, z) {
 export function buildRoof(bounds, theme) {
   const group = new THREE.Group();
   const trusses = createFlyerMesh({ sunLift: 0.8 });
-  const panels = createFlyerMesh();
+  const panels = createFlyerMesh({ sunLift: Infinity });
   const left = bounds.x - bounds.width / 2;
   const top = bounds.z - bounds.depth / 2;
   const down = (x0, z0, x1, z1, y, hex) => panels.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], hex);
@@ -39,15 +39,13 @@ export function buildRoof(bounds, theme) {
   const columns = Math.floor(bounds.width / 20);
   for (let row = 0; row < rows; row++) {
     const z = top + (row + 0.5) * TRUSS_SPACING;
-    addTruss(trusses, bounds, z);
+    addTruss(trusses, bounds, z, theme.truss);
     for (let col = 0; col < columns; col++) {
       const x = left + (col + 0.5) * 20;
       down(x - 7.5, z + 4, x + 7.5, z + TRUSS_SPACING - 4, ROOF - 0.1, theme.skylight);
     }
   }
-  group.add(
-    trusses.toMesh(createFlyerMaterial()),
-    panels.toMesh(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  );
+  const material = createFlyerMaterial();
+  group.add(trusses.toMesh(material), panels.toMesh(material));
   return group;
 }

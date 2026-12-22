@@ -16,7 +16,8 @@ function inkOf(hex) {
   return ink;
 }
 
-// `sunLift` leans the shading normal of upright faces toward the skylights so shelf fronts print bright.
+// `sunLift` leans the shading normal of upright faces toward the skylights so shelf fronts print bright;
+// Infinity prints every face in full sun whichever way it points.
 export function createFlyerMesh({ sunLift = 0 } = {}) {
   const positions = [];
   const normals = [];
@@ -32,6 +33,7 @@ export function createFlyerMesh({ sunLift = 0 } = {}) {
 
   // Works out the facing from the corners themselves: counter-clockwise as seen by the viewer.
   function litNormal(a, b, c) {
+    if (sunLift === Infinity) return [0, 1, 0];
     const abx = b[0] - a[0];
     const aby = b[1] - a[1];
     const abz = b[2] - a[2];

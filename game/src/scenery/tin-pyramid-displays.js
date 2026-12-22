@@ -1,11 +1,12 @@
 // Free-standing pyramids of tins that fill the open hall between aisles.
 
+import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { distanceToExpressLane } from './aisle-edges.js';
 import { createFlyerMaterial, createFlyerMesh, placeInFrame } from './flyer-mesh.js';
 import { css, paintBurst, paintTexture, paintWord } from './sign-painter.js';
 
-const GRID = 19;
+const GRID = 21;
 const CLEARANCE = 6.5;
 const TIN = { r: 0.36, h: 0.82 };
 const LAYERS = [4, 3, 2, 1];
@@ -40,13 +41,16 @@ function addTin(mesh, x, y, z, [ink, stripe]) {
   });
 }
 
-function addPyramid(mesh, spot, inks) {
+// `cores` holds the plinth and plain blocks behind the tins: they cast the shadow for the whole stack.
+function addPyramid(mesh, cores, spot, inks) {
   const frame = { ...spot, rightX: 1, rightZ: 0, outX: 0, outZ: 1 };
-  mesh.box(frame, [0, 0.3, 0], [3.5, 0.6, 3.5], HEX.wood);
-  mesh.box(frame, [0, 0.62, 0], [3.7, 0.16, 3.7], HEX.paper);
+  cores.box(frame, [0, 0.3, 0], [3.5, 0.6, 3.5], HEX.wood);
+  cores.box(frame, [0, 0.62, 0], [3.7, 0.16, 3.7], HEX.paper);
   const pitch = TIN.r * 2.2;
   LAYERS.forEach((perSide, layer) => {
     const start = (-(perSide - 1) * pitch) / 2;
+    const core = perSide * pitch - 0.3;
+    cores.box(frame, [0, 0.7 + (layer + 0.48) * TIN.h, 0], [core, TIN.h * 0.94, core], inks[0]);
     for (let i = 0; i < perSide * perSide; i++) {
       const ix = i % perSide;
       const iz = Math.floor(i / perSide);
@@ -68,6 +72,7 @@ function hasRoom(circuit, x, z) {
 
 export function buildTinPyramids(circuit, bounds) {
   const mesh = createFlyerMesh({ sunLift: 2.6 });
+  const cores = createFlyerMesh({ sunLift: 1.5 });
   const columns = Math.floor(bounds.width / GRID);
   const rows = Math.floor(bounds.depth / GRID);
   for (let i = 0; i < columns * rows; i++) {
@@ -75,7 +80,9 @@ export function buildTinPyramids(circuit, bounds) {
     const row = Math.floor(i / columns);
     const x = bounds.x + (col - (columns - 1) / 2) * GRID + (row % 2 ? GRID / 4 : -GRID / 4);
     const z = bounds.z + (row - (rows - 1) / 2) * GRID;
-    if (hasRoom(circuit, x, z)) addPyramid(mesh, { x, z }, TIN_INKS[(col + row * 3) % TIN_INKS.length]);
+    if (hasRoom(circuit, x, z)) addPyramid(mesh, cores, { x, z }, TIN_INKS[(col + row * 3) % TIN_INKS.length]);
   }
-  return mesh.toMesh(createFlyerMaterial(paintPriceCard()), { castShadow: true });
+  const group = new THREE.Group();
+  group.add(mesh.toMesh(createFlyerMaterial(paintPriceCard())), cores.toMesh(createFlyerMaterial(), { castShadow: true }));
+  return group;
 }

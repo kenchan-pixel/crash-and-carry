@@ -68,8 +68,10 @@ export function buildPriceBursts(circuit, banners, isOpen) {
   for (let i = 0; i < count; i++) {
     const s = ((i + 0.5) / count) * totalLength;
     const side = i % 2 === 0 ? -1 : 1;
+    const toArch = spline.signedDeltaS(s, 0);
+    const hidesArch = toArch > 0 && toArch < 60;
     const hidesBanner = banners.some(([, sFrac]) => Math.abs(spline.signedDeltaS(s, sFrac * totalLength) - 8) < 16);
-    if (hidesBanner || !isOpen(s) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
+    if (hidesArch || hidesBanner || !isOpen(s) || Math.abs(bendAt(spline, s)) > 1 / 20) continue;
     const lateral = side * (spline.sampleAtS(s).halfWidth + 0.4);
     addBurst(mesh, frameFacingShoppers(spline, s, lateral), BURST_HEIGHT, 1.95, (i * 3) % BURST_CARDS.length);
   }
