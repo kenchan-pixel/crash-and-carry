@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRASH &amp; CARRY: BUY ONE, GET WRECKED</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./styles/paper-ui.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="CRASH &amp; CARRY 3D RACE VIEWPORT"></canvas>
+  <div id="hud-root" class="ui-layer" hidden></div>
+  <div id="receipt-root" class="ui-layer" hidden></div>
+  <div id="title-root" class="ui-layer"></div>
+  <div id="pause-root" class="ui-layer" hidden></div>
+  <div id="settings-root" class="ui-layer" hidden></div>
+  <script type="module" src="./src/main-loop.js"></script>
+</body>
+</html>

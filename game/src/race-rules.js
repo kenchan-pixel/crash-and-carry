@@ -1,0 +1,519 @@
+// Complete deterministic race simulation controller: grid countdown, 3 laps,
+// shelf pickups, items, spins, EXPRESS lane, multiplier gate, shopping list, and standings.
+
+import { RACERS, SIM, MULTIPLIER, CART } from './tuning.js';
+import { createSeededRandom } from './seeded-random.js';
+import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem } from './cart-load.js';
+import { createDriftState, applyBoost } from './drift-boost.js';
+import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
+import { evaluateExpressLane } from './express-lane.js';
+import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
+import { createItemWorld, useTopGoodAsItem, stepItemWorld } from './goods-as-items.js';
+import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
+import {
+  computeCheckoutMultiplier,
+  computeLiveMultiplierForRacer,
+  computeTotalDue,
+  sortFinalStandings,
+  computeStampsEarned,
+} from './time-multiplier.js';
+import { computeRivalInput } from './rival-shoppers.js';
+
+const SHOPPING_LISTS = [
+  {
+    id: 'two-melons',
+    label: 'FINISH WITH 2 MELONS',
+    check: (racer) => racer.basket.items.filter((i) => i.goodId === 'watermelon').length >= 2,
+  },
+  {
+    id: 'clean-checkout',
+    label: 'CLEAN RUN: ZERO SPINS',
+    check: (racer) => racer.timesSpun === 0 && racer.finished,
+  },
+  {
+    id: 'big-basket',
+    label: 'CARRY $140+ ACROSS LINE',
+    check: (racer) => getBasketValue(racer.basket) >= 140,
+  },
+  {
+    id: 'melon-hit',
+    label: 'TAG A RIVAL WITH MELON',
+    check: (racer) => racer.melonHitsLanded >= 1,
+  },
+];
+
+function createRacerState(spec, slot, gridIndex) {
+  return {
+    id: spec.id,
+    name: spec.name,
+    number: spec.number,
+    isPlayer: spec.isPlayer,
+    spec,
+    gridIndex,
+    x: slot.x,
+    z: slot.z,
+    heading: slot.heading,
+    speed: 0,
+    trackS: slot.s,
+    lateralOffset: slot.lateral,
+    totalProgress: -(6.5 + Math.floor(gridIndex / 2) * 4.1),
+    lap: 1,
+    sector: 0,
+    passedHalfway: false,
+    liveRank: gridIndex + 1,
+    basket: createBasket(CART.loadCap),
+    drift: createDriftState(),
+    shieldActive: false,
+    spinTimer: 0,
+    spinVisualAngle: 0,
+    invulnTimer: 0,
+    slowTimer: 0,
+    slowFactor: 1.0,
+    stuckTimer: 0,
+    pickupBounce: 0,
+    fullAlertCooldown: 0,
+    aiThrowCooldown: 2.5 + gridIndex * 0.4,
+    finished: false,
+    finishTime: null,
+    finishOrder: null,
+    finishMultiplier: MULTIPLIER.firstAcross,
+    finalGoodsValue: 0,
+    finalTotalDue: 0,
+    timesSpun: 0,
+    melonHitsLanded: 0,
+    itemsPickedCount: 0,
+    itemsUsedCount: 0,
+  };
+}
+
+export function createRaceSimulation(circuit, options = {}) {
+  const seed = options.seed ?? 1977;
+  const totalLaps = options.totalLaps ?? SIM.totalLaps;
+  const rng = createSeededRandom(seed);
+
+  // Place Dash (1) in P1.. Kit (player) in P8 (back-left) as specified in design doc
+  const orderedSpecs = [
+    RACERS[7], // Dash P1
+    RACERS[6], // The Twins P2
+    RACERS[5], // Ines P3
+    RACERS[3], // Theo P4
+    RACERS[2], // Olga P5
+    RACERS[4], // Gus P6
+    RACERS[1], // Coupon Nan P7
+    RACERS[0], // Kit (Player) P8
+  ];
+
+  const racers = orderedSpecs.map((spec, idx) =>
+    createRacerState(spec, circuit.gridSlots[idx], idx)
+  );
+  const player = racers.find((r) => r.isPlayer);
+  const stock = createShelfStock(circuit);
+  const itemWorld = createItemWorld();
+  const droppedGoods = [];
+  const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
+
+  const state = {
+    seed,
+    circuit,
+    totalLaps,
+    rng,
+    phase: options.startInTitle ? 'title' : 'grid',
+    tick: 0,
+    gridTimer: SIM.countdownBeeps * SIM.countdownBeepInterval,
+    lastBeepStep: SIM.countdownBeeps + 1,
+    raceElapsedSec: 0,
+    firstFinishTime: null,
+    finishCount: 0,
+    gateClosed: false,
+    racers,
+    player,
+    stock,
+    itemWorld,
+    droppedGoods,
+    shoppingList,
+    playerLaunchBoostUsed: false,
+    eventsQueue: [],
+  };
+
+  function updateRankings() {
+    const sorted = [...state.racers].sort((a, b) => {
+      if (a.finished && b.finished) return a.finishOrder - b.finishOrder;
+      if (a.finished) return -1;
+      if (b.finished) return 1;
+      return b.totalProgress - a.totalProgress;
+    });
+    sorted.forEach((r, idx) => {
+      r.liveRank = idx + 1;
+    });
+  }
+
+  function finishRacer(racer, atTime) {
+    if (racer.finished) return;
+    state.finishCount += 1;
+    const isFirst = state.firstFinishTime === null;
+    if (isFirst) state.firstFinishTime = atTime;
+    const elapsedSinceFirst = atTime - state.firstFinishTime;
+
+    racer.finished = true;
+    racer.finishTime = atTime;
+    racer.finishOrder = state.finishCount;
+    racer.finishMultiplier = computeCheckoutMultiplier(elapsedSinceFirst, isFirst);
+    racer.finalGoodsValue = getBasketValue(racer.basket);
+    racer.finalTotalDue = computeTotalDue(racer.finalGoodsValue, racer.finishMultiplier);
+
+    state.eventsQueue.push({
+      type: 'racer-finish',
+      racerId: racer.id,
+      isPlayer: racer.isPlayer,
+      finishOrder: racer.finishOrder,
+      multiplier: racer.finishMultiplier,
+      goodsValue: racer.finalGoodsValue,
+      totalDue: racer.finalTotalDue,
+    });
+  }
+
+  function step(playerInput, dt = SIM.fixedDt) {
+    state.eventsQueue = [];
+    state.tick += 1;
+
+    if (state.phase === 'title' || state.phase === 'finished') {
+      return state.eventsQueue;
+    }
+
+    // Countdown grid phase (3 chimes then GO!)
+    if (state.phase === 'grid') {
+      state.gridTimer -= dt;
+      const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
+      if (stepNum < state.lastBeepStep && stepNum > 0) {
+        state.lastBeepStep = stepNum;
+        state.eventsQueue.push({ type: 'countdown-beep', step: stepNum, isGo: false });
+      }
+      if (state.gridTimer <= 0) {
+        state.phase = 'racing';
+        state.eventsQueue.push({ type: 'countdown-beep', step: 0, isGo: true });
+        if (playerInput.throttle > 0.3) {
+          applyBoost(state.player.drift, SIM.launchBoostDuration, SIM.launchBoostSpeed);
+          state.playerLaunchBoostUsed = true;
+          state.eventsQueue.push({ type: 'launch-boost', racerId: state.player.id, isPlayer: true });
+        }
+      }
+      return state.eventsQueue;
+    }
+
+    state.raceElapsedSec += dt;
+
+    // 1. Step each racer's controls & physics; defer final finish resolution to sort sub-tick crossings accurately
+    const tickFinishers = [];
+    for (const racer of state.racers) {
+      if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
+      if (racer.fullAlertCooldown > 0) racer.fullAlertCooldown = Math.max(0, racer.fullAlertCooldown - dt);
+
+      const input = racer.isPlayer
+        ? racer.finished
+          ? { throttle: 0.25, brake: 0, steer: 0, drift: false, useItem: false }
+          : playerInput
+        : racer.finished
+          ? { throttle: 0.2, brake: 0, steer: 0, drift: false, useItem: false }
+          : computeRivalInput(racer, state, circuit, dt);
+
+      if (input.useItem && !racer.finished) {
+        const useEv = useTopGoodAsItem(racer, state.itemWorld);
+        if (useEv) state.eventsQueue.push(useEv);
+      }
+
+      const prevS = racer.trackS;
+      const phys = stepCartPhysics(racer, input, circuit, dt, evaluateExpressLane);
+
+      if (phys.releasedTier > 0) {
+        state.eventsQueue.push({
+          type: 'drift-boost',
+          racerId: racer.id,
+          isPlayer: racer.isPlayer,
+          tier: phys.releasedTier,
+        });
+      }
+      if (phys.hitBarrier) {
+        state.eventsQueue.push({
+          type: 'express-blocked',
+          racerId: racer.id,
+          isPlayer: racer.isPlayer,
+        });
+      }
+
+      // Sequential 3-sector forward checkpoint validation (blocks reverse lap cheating!)
+      const L = circuit.totalLength;
+      const ds = circuit.spline.signedDeltaS(prevS, racer.trackS);
+      if (ds > 0) {
+        if (racer.sector === 0 && racer.trackS >= L * 0.22 && racer.trackS < L * 0.45) {
+          racer.sector = 1;
+        } else if (racer.sector === 1 && racer.trackS >= L * 0.45 && racer.trackS < L * 0.72) {
+          racer.sector = 2;
+          racer.passedHalfway = true;
+        } else if (racer.sector === 2 && racer.trackS >= L * 0.72 && racer.trackS < L * 0.96) {
+          racer.sector = 3;
+        }
+      }
+
+      const crossedStartForward =
+        ds > 0 && prevS > L * 0.78 && racer.trackS < L * 0.22;
+      const minValidProgress = racer.lap * L - 80;
+      if (crossedStartForward && racer.sector === 3 && racer.totalProgress >= minValidProgress) {
+        racer.sector = 0;
+        racer.passedHalfway = false;
+        if (!racer.finished) {
+          if (racer.lap >= state.totalLaps) {
+            const distToLine = L - prevS;
+            const frac = Math.max(0, Math.min(1, distToLine / Math.max(1e-4, ds)));
+            const exactFinishTime = Math.max(0, state.raceElapsedSec - dt + frac * dt);
+            tickFinishers.push({ racer, exactFinishTime, distToLine });
+          } else {
+            racer.lap += 1;
+            state.eventsQueue.push({
+              type: 'lap-advance',
+              racerId: racer.id,
+              isPlayer: racer.isPlayer,
+              lap: racer.lap,
+              isFinalLap: racer.lap === state.totalLaps,
+            });
+          }
+        }
+      }
+    }
+
+    if (tickFinishers.length > 0) {
+      tickFinishers.sort((a, b) =>
+        a.exactFinishTime !== b.exactFinishTime
+          ? a.exactFinishTime - b.exactFinishTime
+          : a.distToLine - b.distToLine
+      );
+      for (const f of tickFinishers) {
+        finishRacer(f.racer, f.exactFinishTime);
+      }
+    }
+
+    // 2. Cart-to-cart bumps (push apart only, never spin!)
+    resolveCartToCartBumps(state.racers);
+
+    // 3. Shelf pickups & watermelon pyramid collapse
+    const shelfEvs = resolveShelfPickups(state.stock, state.racers);
+    state.eventsQueue.push(...shelfEvs);
+
+    const pyrEvs = checkWatermelonPyramid(
+      state.stock,
+      circuit,
+      state.racers,
+      state.droppedGoods,
+      state.rng
+    );
+    state.eventsQueue.push(...pyrEvs);
+
+    // 4. Item projectiles, slicks, TP ribbons & single-spin hits
+    const onSpinHit = (target, attackerId, sourceKind) => {
+      const ev = applySingleSpinHit(
+        target,
+        attackerId,
+        sourceKind,
+        state.droppedGoods,
+        circuit,
+        state.rng
+      );
+      if (ev && ev.type === 'spin-hit' && sourceKind === 'watermelon') {
+        const atk = state.racers.find((r) => r.id === attackerId);
+        if (atk) atk.melonHitsLanded += 1;
+      }
+      return ev;
+    };
+
+    const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
+    state.eventsQueue.push(...itemEvs);
+
+    // 5. Floor-scattered dropped goods
+    const dropEvs = stepDroppedGoods(
+      state.droppedGoods,
+      state.racers,
+      circuit,
+      dt,
+      (victim) => onSpinHit(victim, null, 'pyramid-melon')
+    );
+    state.eventsQueue.push(...dropEvs);
+
+    updateRankings();
+
+    // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
+    if (
+      state.firstFinishTime !== null &&
+      state.raceElapsedSec - state.firstFinishTime >= MULTIPLIER.gateCloseSec
+    ) {
+      state.gateClosed = true;
+      for (const r of state.racers) {
+        if (!r.finished) {
+          r.finished = true;
+          r.finishTime = state.raceElapsedSec;
+          r.finishOrder = ++state.finishCount;
+          r.finishMultiplier = MULTIPLIER.floor;
+          r.finalGoodsValue = getBasketValue(r.basket);
+          r.finalTotalDue = computeTotalDue(r.finalGoodsValue, r.finishMultiplier);
+        }
+      }
+    }
+
+    if (state.player.finished) {
+      // Settle any unfinished AI racers at projected finish time so full receipt standings show immediately
+      for (const r of state.racers) {
+        if (!r.finished) {
+          const remainingDist = Math.max(
+            2,
+            state.totalLaps * circuit.totalLength - Math.max(0, r.totalProgress)
+          );
+          const estTime = state.raceElapsedSec + remainingDist / Math.max(14, r.speed || 18);
+          const sinceFirst = Math.max(0, estTime - (state.firstFinishTime ?? state.raceElapsedSec));
+          r.finishTime = estTime;
+          r.finishMultiplier = computeCheckoutMultiplier(sinceFirst, false);
+          r.finalGoodsValue = getBasketValue(r.basket);
+          r.finalTotalDue = computeTotalDue(r.finalGoodsValue, r.finishMultiplier);
+        }
+      }
+      state.phase = 'finished';
+      state.eventsQueue.push({ type: 'race-complete' });
+    }
+
+    return state.eventsQueue;
+  }
+
+  function getHudSnapshot() {
+    const p = state.player;
+    const goodsValue = getBasketValue(p.basket);
+    const mult = computeLiveMultiplierForRacer(p, state.firstFinishTime, state.raceElapsedSec);
+    const totalDue = computeTotalDue(goodsValue, mult);
+    const top = peekTopItem(p.basket);
+
+    // Gap to leader (or ahead racer if leading)
+    const leader = state.racers.find((r) => r.liveRank === 1) ?? p;
+    const second = state.racers.find((r) => r.liveRank === 2) ?? p;
+    let gapText = 'LEADER';
+    if (p.liveRank === 1) {
+      const leadSec = Math.max(0, (p.totalProgress - second.totalProgress) / 21);
+      gapText = `-${leadSec.toFixed(1)}S AHEAD`;
+    } else {
+      const behindSec = Math.max(0, (leader.totalProgress - p.totalProgress) / 21);
+      gapText = `+${behindSec.toFixed(1)}S`;
+    }
+
+    let countdownText = '';
+    if (state.phase === 'grid') {
+      const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
+      countdownText = stepNum > 0 ? `DOORS OPEN IN ${stepNum}` : 'DOORS OPEN!';
+    }
+
+    let displayRank = p.liveRank;
+    if (state.phase === 'finished') {
+      const sorted = sortFinalStandings(
+        state.racers.map((r) => ({
+          id: r.id,
+          totalDue: r.finalTotalDue,
+          finishTime: r.finishTime,
+          goodsValue: r.finalGoodsValue,
+        }))
+      );
+      const idx = sorted.findIndex((r) => r.id === p.id);
+      if (idx >= 0) displayRank = idx + 1;
+    }
+
+    return {
+      lap: p.lap,
+      totalLaps: state.totalLaps,
+      rank: displayRank,
+      racerCount: state.racers.length,
+      trackName: circuit.name,
+      gapText,
+      goodsValue,
+      multiplier: mult,
+      multiplierDropping: state.firstFinishTime !== null && !p.finished,
+      totalDue,
+      load: getBasketLoad(p.basket),
+      loadCap: p.basket.capacity,
+      nextItem: top,
+      shieldActive: p.shieldActive,
+      speed: Math.round(Math.max(0, p.speed)),
+      phase: state.phase,
+      countdownText,
+      broadcastText:
+        p.lap === state.totalLaps
+          ? 'EVERYTHING MUST GO FAST'
+          : `8 SHOPPERS · 5 GOODS · ${circuit.name} · 3 LAPS`,
+      shoppingList: {
+        label: state.shoppingList.label,
+        done: state.shoppingList.check(p),
+      },
+    };
+  }
+
+  function getReceiptData(progressBefore = { totalStamps: 0 }) {
+    const standingsRaw = state.racers.map((r) => ({
+      id: r.id,
+      name: r.name,
+      number: r.number,
+      isPlayer: r.isPlayer,
+      goodsValue: r.finalGoodsValue,
+      multiplier: r.finishMultiplier,
+      totalDue: r.finalTotalDue,
+      finishTime: r.finishTime,
+      finishOrder: r.finishOrder,
+    }));
+    const sorted = sortFinalStandings(standingsRaw);
+    const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
+    const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
+    const shoppingListDone = state.shoppingList.check(state.player);
+    const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
+    const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
+    const rowPos = totalStamps % 6;
+    const rem = 6 - rowPos;
+    const nextUpgradeHint =
+      totalStamps >= 6
+        ? 'CART UPGRADE READY!'
+        : `${rem} ${rem === 1 ? 'STAMP' : 'STAMPS'} TO UPGRADE`;
+
+    return {
+      rank: playerStanding.rank,
+      finishOrder: state.player.finishOrder ?? 1,
+      racerName: state.player.name,
+      items: state.player.basket.items.map((it) => ({
+        goodId: it.goodId,
+        label: it.golden ? `GOLD ${getGoodSpec(it.goodId).label}` : getGoodSpec(it.goodId).label,
+        golden: it.golden,
+        price: getGoodPrice(it),
+      })),
+      goodsValue: playerStanding.goodsValue,
+      multiplier: playerStanding.multiplier,
+      multiplierLabel:
+        state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+      totalDue: playerStanding.totalDue,
+      standings,
+      stampsEarned,
+      totalStamps,
+      nextUpgradeHint,
+      shoppingListLabel: state.shoppingList.label,
+      shoppingListDone,
+    };
+  }
+
+  function checkConservation() {
+    return verifyGoodsConservation(
+      state.stock,
+      state.racers,
+      state.droppedGoods,
+      state.itemWorld.usedCount
+    );
+  }
+
+  return {
+    state,
+    step,
+    startRace: () => {
+      if (state.phase === 'title') state.phase = 'grid';
+    },
+    getHudSnapshot,
+    getReceiptData,
+    checkConservation,
+  };
+}
