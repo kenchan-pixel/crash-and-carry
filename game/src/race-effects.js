@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { HEX, PALETTE } from './tuning.js';
+import { createGoodsCrowd } from './goods-crowd.js';
 
 const MAX_SMOKE = 64;
 const MAX_SPARKS = 72;
@@ -79,7 +80,10 @@ export function createEffectsManager(scene) {
     group.add(sprite);
     return { active: false, age: 0, life: 0.85, x: 0, y: 0, z: 0, sprite };
   });
+  const goods = createGoodsCrowd();
+  group.add(goods.group);
   scene.add(group);
+  scene.onBeforeRender = (_renderer, _scene, camera) => goods.gather(scene, camera);
 
   let smokeCursor = 0, sparkCursor = 0, ribbonCursor = 0, confettiCursor = 0, popCursor = 0;
   let emitClock = 0, randState = 1337, confettiBurstDone = false;
