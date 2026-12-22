@@ -52,10 +52,9 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
         learned.drift = true;
         hud.showToast(`DRIFT BOOST TIER ${ev.tier}!`, '+6 M/S SURGE', PALETTE.mustard);
       } else if (ev.type === 'spin-hit' && ev.isPlayer) {
-        audio.playHitSpin();
         hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
       } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {
-        audio.playHitSpin();
+        audio.playKnock();
         hud.showToast('SHUTTER SCRAPED!', 'TOP ITEM KNOCKED OFF', PALETTE.tomato);
       } else if (ev.type === 'flour-cloud' && ev.isPlayer) {
         audio.playBeep(14);
@@ -64,7 +63,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum 
         audio.playBeep(90);
         hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
       } else if (ev.type === 'express-blocked' && ev.isPlayer) {
-        audio.playHitSpin();
+        audio.playKnock();
         hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
       } else if (ev.type === 'lap-advance' && ev.isPlayer) {
         audio.playLapChime(ev.isFinalLap);
