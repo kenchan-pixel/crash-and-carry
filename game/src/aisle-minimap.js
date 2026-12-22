@@ -82,11 +82,12 @@ export function createAisleMinimap(canvas) {
     printAisles(sheet.getContext('2d'), circuit, place, unit);
   }
 
-  function update(circuit, racers) {
+  function update(circuit, racers, ghostPose = null) {
     if (!canvas.clientWidth) return;
     preparePrint(circuit);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(sheet, 0, 0);
+    if (ghostPose) drawDot(ctx, place(ghostPose), unit * 1.05, PALETTE.teal, unit * 0.4);
     let player = null;
     for (const racer of racers) {
       if (racer.isPlayer) player = racer;

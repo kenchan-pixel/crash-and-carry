@@ -15,7 +15,7 @@
 Every good in your cart is money, weight and ammunition at once.
 
 - **Grab it** and it stacks up behind you. More load means a lower top speed, slower pickup and wider turns.
-- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour blinds.
+- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour leaves a cloud that slows, a vacuum cleaner pulls in goods from half the aisle for three seconds.
 - **Check out** and what is left is multiplied. First across gets x5. Everyone else starts at x3 and loses 0.5 every second.
 
 So the leader is slow and rich, the chaser is light and armed, and the EXPRESS lane only opens for carts carrying 8 or less.
@@ -27,14 +27,17 @@ So the leader is slow and rich, the chaser is light and armed, and the EXPRESS l
 3. Hold Space or Shift in a bend to **drift**. Three charge levels, three boost lengths. A hit spins you exactly once, drops part of your load, and you push yourself back in.
 4. Cross the line and the till prints your receipt, line by line.
 
-Four departments (Fresh Hall, Frozen Vault, Loading Bay, Closing Bell), each also raced in reverse, a five-race Cup, stamps that buy cart parts, shopping lists, and a goods album to fill.
+Four departments (Fresh Hall, Frozen Vault, Loading Bay, Closing Bell), each also raced in reverse, a five-race Cup, stamps that buy cart parts, twelve shopping list goals, and a goods album of 24 stamps with three prizes: chrome paint, an air horn and a gold receipt.
 
 | Key | Does |
 | --- | --- |
 | W A S D or arrows | drive and steer; tap W on the beat to push off |
 | Space or Shift | hop on at the start, then hold to drift |
 | E, F or click | throw the top good |
-| R, Esc | restart, pause |
+| H | horn |
+| R, Esc | restart, pause; a pause ends with a 3-2-1 count |
+
+Every key can be changed in the settings, and the hints on screen follow.
 
 ## Run it
 
@@ -52,15 +55,15 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 - `game/src/race-rules.js` steps the whole race 60 times a second from a seed, with no graphics in it. `cart-handling.js`, `drift-boost.js`, `goods-as-items.js`, `bump-and-spin.js` and `rival-shoppers.js` each own one part. Rivals use the same handling as the player.
 - `game/src/circuits/` holds one file per department, `game/src/scenery/` what each is dressed with, `cart-models.js` and `goods-models.js` the toys. `halftone-print.js` prints every lit surface in two inks.
-- Every number that can be tuned is in `tuning.js`.
+- Speeds, weights, prices, drift tiers and rivals are all tuned in `tuning.js`.
 
 ```sh
-node --test tests/simulation.test.mjs tests/save-slot.test.mjs   # rules, goods conservation, saves
+node --test "tests/*.test.mjs"                                    # rules, goods conservation, goals, saves
 node tests/race-balance.mjs 20                                   # who wins, over 160 seeded races
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```
 
-The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page play the same key presses again and stop on the same frame.
+The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
 
 ## Credits & Third-Party Licenses
 

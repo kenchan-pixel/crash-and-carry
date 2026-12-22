@@ -1,7 +1,8 @@
-// Deterministic replays of real races. A replay is only a seed, a circuit and a shopper's key presses:
+// Deterministic replays of real races. A replay is only a seed, a circuit and a scripted shopper:
 // the same simulation, physics, rivals and HUD as play, stopped on a chosen tick.
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
+//   ...&rules=last-basket    the same under another mode's house rules
 
 import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
@@ -10,7 +11,7 @@ export const SHOT_REPLAYS = Object.freeze({
   cover: Object.freeze({ circuitId: 'fresh-hall', seed: 231, ticks: 2694 }),
   grid: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
-  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 571, ticks: 9000 }),
+  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 551, ticks: 9000 }),
 });
 
 // How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
@@ -144,6 +145,7 @@ export function parseReplayQuery(search = '') {
     mode,
     circuitId: params.get('circuit') || preset.circuitId,
     reverse: params.get('reverse') === '1',
+    rules: params.get('rules') || 'quick',
     seed: numberOr('seed', preset.seed),
     targetTicks: numberOr('ticks', preset.ticks),
   };

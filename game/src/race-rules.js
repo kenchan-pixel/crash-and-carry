@@ -9,12 +9,12 @@ import { createDriftState, applyBoost } from './drift-boost.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
 import { evaluateExpressLane } from './express-lane.js';
 import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
-import { createItemWorld, useTopGoodAsItem, stepItemWorld } from './goods-as-items.js';
+import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
 import { createPushState, beginStartPush, stepPushMechanic } from './push-start.js';
 import { computeCartUpgradeMods } from './cart-upgrades.js';
 import { computeShopperGearMods } from './shopper-gear.js';
-import { getStampCardView } from './stamp-card.js';
+import { getStampCardView, rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import {
   computeCheckoutMultiplier,
   computeLiveMultiplierForRacer,
@@ -23,29 +23,9 @@ import {
   computeStampsEarned,
 } from './time-multiplier.js';
 import { computeRivalInput } from './rival-shoppers.js';
+import { createShoppingList } from './shopping-list.js';
 
-const SHOPPING_LISTS = [
-  {
-    id: 'two-melons',
-    label: 'FINISH WITH 2 MELONS',
-    check: (racer) => racer.basket.items.filter((i) => i.goodId === 'watermelon').length >= 2,
-  },
-  {
-    id: 'clean-checkout',
-    label: 'CLEAN RUN: ZERO SPINS',
-    check: (racer) => racer.timesSpun === 0 && racer.finished,
-  },
-  {
-    id: 'big-basket',
-    label: 'CARRY $140+ ACROSS LINE',
-    check: (racer) => getBasketValue(racer.basket) >= 140,
-  },
-  {
-    id: 'melon-hit',
-    label: 'TAG A RIVAL WITH MELON',
-    check: (racer) => racer.melonHitsLanded >= 1,
-  },
-];
+const SETTLING_TICKS_PER_STEP = 90;
 
 function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
@@ -73,14 +53,17 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     basket: createBasket(cartMods.basketCapacity),
     drift: createDriftState(),
     push: createPushState(),
+    upgrades,
     cartMods,
     gearMods,
+    throwWindup: 0,
     aiPushJitter,
     shieldActive: false,
     spinTimer: 0,
     spinVisualAngle: 0,
     invulnTimer: 0,
     slowTimer: 0,
+    vacuumTimer: 0,
     slowFactor: 1.0,
     stuckTimer: 0,
     pickupBounce: 0,
@@ -99,6 +82,7 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
     itemUseByGood: {},
     unstickCount: 0,
     touchingWall: false,
+    timedOut: false, // still in the aisles when the checkout gate closed
     expressStage: 0,
     expressAbandoned: false,
   };
@@ -106,7 +90,9 @@ function createRacerState(spec, slot, gridIndex, upgrades) {
 
 export function createRaceSimulation(circuit, options = {}) {
   const seed = options.seed ?? 1977;
-  const totalLaps = options.totalLaps ?? SIM.totalLaps;
+  // House rules turn a race into another mode (last-basket.js, time-trial.js). A normal race has none.
+  const houseRules = options.houseRules ?? null;
+  const totalLaps = options.totalLaps ?? houseRules?.totalLaps ?? SIM.totalLaps;
   const rng = createSeededRandom(seed);
 
   // Place Dash (1) (or Mr Stackleby #99 in Closing Bell Cup Finale) in P1.. Kit in P8
@@ -122,13 +108,8 @@ export function createRaceSimulation(circuit, options = {}) {
     RACERS[0], // Kit (Player) P8
   ];
 
-  const playerUpgrades = options.upgrades ?? {};
-  const rivalUpgrades = {
-    wheels: Math.floor((Number(playerUpgrades.wheels) || 0) / 2),
-    basket: Math.floor((Number(playerUpgrades.basket) || 0) / 2),
-    sneakers: Math.floor((Number(playerUpgrades.sneakers) || 0) / 2),
-    gloves: Math.floor((Number(playerUpgrades.gloves) || 0) / 2),
-  };
+  const playerUpgrades = sanitizeUpgrades(options.upgrades);
+  const rivalUpgrades = rivalUpgradesFor(playerUpgrades);
 
   const racers = orderedSpecs.map((spec, idx) =>
     createRacerState(
@@ -142,7 +123,7 @@ export function createRaceSimulation(circuit, options = {}) {
   const stock = createShelfStock(circuit, seed);
   const itemWorld = createItemWorld();
   const droppedGoods = [];
-  const shoppingList = SHOPPING_LISTS[Math.abs(seed) % SHOPPING_LISTS.length];
+  const shoppingList = createShoppingList(seed);
 
   const state = {
     seed,
@@ -169,6 +150,9 @@ export function createRaceSimulation(circuit, options = {}) {
     fastForwardTicks: 0,
     eventsQueue: [],
   };
+  houseRules?.openRace?.(state);
+  // Everyone who started, also those a house rule has taken off the track.
+  const allRacers = () => houseRules?.allRacers?.(state) ?? state.racers;
 
   function updateRankings() {
     const sorted = [...state.racers].sort((a, b) => {
@@ -211,8 +195,7 @@ export function createRaceSimulation(circuit, options = {}) {
   // simulation forward (player parked, finished carts untouchable) until everyone is through
   // or the checkout gate closes. Deterministic, uses the shared seeded rng, conserves goods.
   const PARKED_INPUT = Object.freeze({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false });
-  function fastForwardToCheckout(dt) {
-    const maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt);
+  function fastForwardToCheckout(dt, maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt)) {
     let guard = 0;
     while (!state.gateClosed && state.racers.some((r) => !r.finished) && guard < maxTicks) {
       state.eventsQueue = [];
@@ -231,9 +214,20 @@ export function createRaceSimulation(circuit, options = {}) {
       return state.eventsQueue;
     }
 
+    // A player taken off the track early leaves whole laps to settle: a slice per step, so no frame hangs.
+    if (state.phase === 'settling') {
+      fastForwardToCheckout(dt, SETTLING_TICKS_PER_STEP);
+      const settled = state.gateClosed || state.racers.every((r) => r.finished);
+      state.eventsQueue = settled ? [{ type: 'race-complete' }] : [];
+      if (settled) state.phase = 'finished';
+      return state.eventsQueue;
+    }
+
     if (state.phase === 'racing') {
       simulateRacingTick(playerInput, dt);
-      if (state.player.finished) {
+      if (!state.racers.includes(state.player)) {
+        state.phase = 'settling';
+      } else if (state.player.finished) {
         const visibleEvents = state.eventsQueue;
         fastForwardToCheckout(dt);
         state.eventsQueue = visibleEvents;
@@ -271,6 +265,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
+      if (racer.vacuumTimer > 0) racer.vacuumTimer = Math.max(0, racer.vacuumTimer - dt);
       if (racer.fullAlertCooldown > 0) racer.fullAlertCooldown = Math.max(0, racer.fullAlertCooldown - dt);
 
       const input = racer.isPlayer
@@ -300,7 +295,8 @@ export function createRaceSimulation(circuit, options = {}) {
       }
 
       const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
-      if (input.useItem && !racer.finished && !isPushingNow) {
+      const handsFree = !racer.finished && !isPushingNow;
+      if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld);
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
@@ -398,21 +394,8 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...pyrEvs);
 
     // 4. Item projectiles, slicks, TP ribbons & single-spin hits
-    const onSpinHit = (target, attackerId, sourceKind) => {
-      const ev = applySingleSpinHit(
-        target,
-        attackerId,
-        sourceKind,
-        state.droppedGoods,
-        circuit,
-        state.rng
-      );
-      if (ev && ev.type === 'spin-hit' && sourceKind === 'watermelon') {
-        const atk = state.racers.find((r) => r.id === attackerId);
-        if (atk) atk.melonHitsLanded += 1;
-      }
-      return ev;
-    };
+    const onSpinHit = (target, attackerId, sourceKind) =>
+      applySingleSpinHit(target, attackerId, sourceKind, state.droppedGoods, circuit, state.rng);
 
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
@@ -430,7 +413,10 @@ export function createRaceSimulation(circuit, options = {}) {
     );
     state.eventsQueue.push(...dropEvs);
 
+    houseRules?.afterTick?.(state);
     updateRankings();
+    const listSwap = state.shoppingList.follow(state.eventsQueue, state);
+    if (listSwap) state.eventsQueue.push(listSwap);
 
     // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
     if (
@@ -441,6 +427,7 @@ export function createRaceSimulation(circuit, options = {}) {
       for (const r of state.racers) {
         if (!r.finished) {
           r.finished = true;
+          r.timedOut = true;
           r.finishTime = state.raceElapsedSec;
           r.finishOrder = ++state.finishCount;
           r.finishMultiplier = MULTIPLIER.floor;
@@ -479,14 +466,12 @@ export function createRaceSimulation(circuit, options = {}) {
 
     let displayRank = p.liveRank;
     if (state.phase === 'finished') {
-      const sorted = sortFinalStandings(
-        state.racers.map((r) => ({
-          id: r.id,
-          totalDue: r.finalTotalDue,
-          finishTime: r.finishTime,
-          goodsValue: r.finalGoodsValue,
-        }))
-      );
+      const sorted = rankStandings((r) => ({
+        id: r.id,
+        totalDue: r.finalTotalDue,
+        finishTime: r.finishTime,
+        goodsValue: r.finalGoodsValue,
+      }));
       const idx = sorted.findIndex((r) => r.id === p.id);
       if (idx >= 0) displayRank = idx + 1;
     }
@@ -523,19 +508,20 @@ export function createRaceSimulation(circuit, options = {}) {
       phase: state.phase,
       countdownText,
       pushPrompt,
-      broadcastText:
-        p.lap === state.totalLaps
-          ? 'EVERYTHING MUST GO FAST'
-          : `8 SHOPPERS · 7 GOODS · ${circuit.name} · 3 LAPS`,
       shoppingList: {
         label: state.shoppingList.label,
-        done: state.shoppingList.check(p),
+        done: state.shoppingList.isDone(p),
       },
+      ...houseRules?.hudFields?.(state),
     };
   }
 
+  function rankStandings(toRow) {
+    return houseRules?.standings?.(state, toRow) ?? sortFinalStandings(state.racers.map(toRow));
+  }
+
   function getReceiptData(progressBefore = { totalStamps: 0 }) {
-    const standingsRaw = state.racers.map((r) => ({
+    const sorted = rankStandings((r) => ({
       id: r.id,
       name: r.name,
       number: r.number,
@@ -546,11 +532,12 @@ export function createRaceSimulation(circuit, options = {}) {
       finishTime: r.finishTime,
       finishOrder: r.finishOrder,
     }));
-    const sorted = sortFinalStandings(standingsRaw);
     const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
     const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
-    const shoppingListDone = state.shoppingList.check(state.player);
-    const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
+    // Stamps and the shopping list are for shoppers who reach the checkout.
+    const { timedOut } = state.player;
+    const shoppingListDone = !timedOut && !state.player.outAfterLap && state.shoppingList.isDone(state.player);
+    const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
     const stampView = getStampCardView({
       ...progressBefore,
@@ -576,7 +563,8 @@ export function createRaceSimulation(circuit, options = {}) {
       goodsValue: playerStanding.goodsValue,
       multiplier: playerStanding.multiplier,
       multiplierLabel:
-        state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+        timedOut ? 'CHECKOUT CLOSED' : state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
+      timedOut,
       totalDue: playerStanding.totalDue,
       standings,
       stampsEarned,
@@ -587,13 +575,14 @@ export function createRaceSimulation(circuit, options = {}) {
       nextUpgradeHint,
       shoppingListLabel: state.shoppingList.label,
       shoppingListDone,
+      ...houseRules?.receiptFields?.(state),
     };
   }
 
   function checkConservation() {
     return verifyGoodsConservation(
       state.stock,
-      state.racers,
+      allRacers(),
       state.droppedGoods,
       state.itemWorld.usedCount
     );

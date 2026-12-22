@@ -120,6 +120,8 @@ export const SPIN_AND_DROP = Object.freeze({
   flourSlowDurationSec: 1.5,
   flourSlowFactor: 0.72,
   flourCloudDurationSec: 2.2,
+  vacuumDurationSec: 3.0,
+  vacuumRadius: 5.5,
 });
 
 export const SURFACE = Object.freeze({
@@ -245,6 +247,18 @@ export const GOODS_CATALOG = Object.freeze({
     colorHex: HEX.paper,
     accentHex: HEX.tomato,
     dims: [0.44, 0.52, 0.32],
+  }),
+  vacuum: Object.freeze({
+    id: 'vacuum',
+    label: 'VACUUM',
+    shortLabel: 'VACUUM',
+    weight: 5,
+    price: 60,
+    tier: 'red',
+    role: 'suction',
+    colorHex: HEX.rivalPurple,
+    accentHex: HEX.mustard,
+    dims: [0.7, 0.6, 0.56],
   }),
 });
 

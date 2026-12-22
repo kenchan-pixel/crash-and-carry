@@ -3,6 +3,16 @@
 
 const browserStorage = () => window.localStorage;
 
+// Storage that forgets everything when the page closes, for replays: they must not touch real progress.
+export function createForgetfulStorage() {
+  const records = new Map();
+  const storage = {
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, text) => void records.set(key, text),
+  };
+  return () => storage;
+}
+
 export function createSaveSlot(key, clean, openStorage = browserStorage) {
   let current = clean(null);
   let hasReadStorage = false;

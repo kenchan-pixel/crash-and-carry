@@ -58,7 +58,7 @@ function buildGoodsPlacements(spline) {
     });
   };
 
-  // Total load = 120 across track (tv:6, turkey:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
+  // Total load = 120 across track (tv:6, turkey:5, vacuum:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
   // Early straight (reachable within 6 seconds)
   addCluster(0.04, -2.6, ['soda', 'flour', 'tp'], -1, 'aisle');          // 6
   addCluster(0.075, 2.8, ['watermelon', 'oil'], -1, 'aisle');            // 6
@@ -75,7 +75,7 @@ function buildGoodsPlacements(spline) {
 
   // Corner 4: Clock Turn (Golden TV on inner apex!)
   addCluster(0.495, 3.6, ['tv', 'oil', 'tp'], 0, 'golden-apex');         // 9
-  addCluster(0.55, -3.2, ['watermelon', 'soda'], -1, 'value');           // 7
+  addCluster(0.55, -3.2, ['vacuum', 'oil'], -1, 'value');                // 7
 
   // Corner 5: Lights Out backstretch
   addCluster(0.61, 3.4, ['turkey', 'flour', 'tp'], -1, 'value');         // 8
@@ -83,7 +83,7 @@ function buildGoodsPlacements(spline) {
 
   // Corner 6: Shutter Two outer loop (high-value reward for taking shutter route)
   addCluster(0.735, -3.8, ['tv', 'watermelon'], -1, 'value');            // 10
-  addCluster(0.79, -3.4, ['turkey', 'oil'], -1, 'value');                // 7
+  addCluster(0.79, -3.4, ['vacuum', 'oil'], -1, 'value');                // 7
 
   // Corner 7: Home Straight sprint
   addCluster(0.86, 2.8, ['soda', 'flour', 'tp'], -1, 'aisle');           // 6

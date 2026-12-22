@@ -1,5 +1,6 @@
 // Files a finished race: stamps, personal bests and, in the Cup, the points table. Returns the receipt to print.
 
+import { listPrizes, prizesInUse } from './album-prizes.js';
 import { CUP_SCHEDULE, createCupState, recordCupRaceResult } from './cup-progress.js';
 import { recordAlbumEvent } from './goods-album.js';
 
@@ -9,7 +10,7 @@ export function fileRaceResult(sim, menus, isCupRace) {
   const savePatch = {
     totalStamps: rec.totalStamps,
     racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
-    wins: (prevProg.wins ?? 0) + (rec.rank === 1 ? 1 : 0),
+    wins: (prevProg.wins ?? 0) + (rec.rank === 1 && !rec.timedOut ? 1 : 0),
     bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
   };
   let cupSummary = null;
@@ -30,11 +31,15 @@ export function fileRaceResult(sim, menus, isCupRace) {
     };
   }
   menus.saveProgress(savePatch);
-  return { ...rec, cupSummary };
+  return { ...rec, cupSummary, goldPaper: prizesInUse(prevProg).goldReceipt };
 }
 
+// Returns the prize this card won, if any.
 export function stampAlbumCard(menus, goodId, variant) {
-  if (!goodId) return;
-  const { album, newlyUnlocked } = recordAlbumEvent(menus.loadProgress().album, goodId, variant);
-  if (newlyUnlocked) menus.saveProgress({ album });
+  const before = menus.loadProgress();
+  const { album, newlyUnlocked } = recordAlbumEvent(before.album, goodId, variant);
+  if (!newlyUnlocked) return null;
+  const after = menus.saveProgress({ album });
+  const alreadyWon = new Set(listPrizes(before).filter(({ isWon }) => isWon).map(({ id }) => id));
+  return listPrizes(after).find(({ id, isWon }) => isWon && !alreadyWon.has(id)) ?? null;
 }

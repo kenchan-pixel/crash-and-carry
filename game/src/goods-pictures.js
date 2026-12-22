@@ -1,8 +1,8 @@
-// Flat ink drawings of the seven goods, used on the next-good card, title flyer and album.
+// Flat ink drawings of the eight goods, used on the next-good card, title flyer and album.
 
 import { PALETTE } from './tuning.js';
 
-const { ink, paper, paperLight, orange, mustard, tomato, teal, avocado, wood, gold, frostGlow, frostFloorA } = PALETTE;
+const { ink, paper, paperLight, orange, mustard, tomato, teal, avocado, wood, gold, frostGlow, frostFloorA, rivalPurple } = PALETTE;
 
 const DRAWINGS = {
   tv: `
@@ -46,6 +46,16 @@ const DRAWINGS = {
     <path d="M18 7H82L78 22H22Z" fill="${paperLight}"/>
     <circle cx="50" cy="57" r="21" fill="${tomato}"/>
     <path d="M50 71V44M50 53L41 46M50 53L59 46M50 63L41 56M50 63L59 56" stroke="${paper}" stroke-width="4"/>`,
+  vacuum: `
+    <path d="M50 52Q62 44 62 24Q62 7 74 7Q87 7 87 24V80" fill="none" stroke-width="17"/>
+    <path d="M50 52Q62 44 62 24Q62 7 74 7Q87 7 87 24V80" fill="none" stroke="${paper}" stroke-width="8"/>
+    <path d="M58 36L68 40M59 20L68 23M82 30H92M82 44H92M82 58H92" stroke-width="4"/>
+    <path d="M73 78H98V92H73Z" fill="${tomato}"/>
+    <path d="M22 34Q22 22 34 22Q46 22 46 34" fill="none"/>
+    <ellipse cx="34" cy="59" rx="31" ry="27" fill="${rivalPurple}"/>
+    <path d="M4 55Q34 65 64 55V65Q34 75 4 65Z" fill="${mustard}"/>
+    <circle cx="16" cy="86" r="8" fill="${ink}"/><circle cx="50" cy="86" r="8" fill="${ink}"/>
+    <path d="M15 46Q19 38 28 37" fill="none" stroke="${paper}"/>`,
 };
 
 export function goodsPicture(goodId, golden = false) {
