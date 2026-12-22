@@ -1,7 +1,20 @@
 // Fixed-timestep shopping-cart kart physics: load-scaled speed/turn, wall bounce,
 // EXPRESS lane gating, cart-to-cart bump, and 2-second stuck auto-recovery.
 
-import { CART, DRIFT, EXPRESS_LANE } from './tuning.js';
+import { CART, DRIFT, EXPRESS_LANE, SURFACE } from './tuning.js';
+
+function isInZoneList(s, zones) {
+  if (!zones || !zones.length) return false;
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (z.startS <= z.endS) {
+      if (s >= z.startS && s <= z.endS) return true;
+    } else if (s >= z.startS || s <= z.endS) {
+      return true;
+    }
+  }
+  return false;
+}
 import { computeLoadPerformance, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
 import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
@@ -16,8 +29,11 @@ function normalizeAngle(rad) {
 export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
+  const onIce = isInZoneList(racer.trackS, circuit.iceZones);
+  const onConveyor = isInZoneList(racer.trackS, circuit.conveyorZones);
+  const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
   const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1);
-  const effectiveTurnRate = perf.turnRate * (cartMods.cornerTurnMult ?? 1);
+  const effectiveTurnRate = perf.turnRate * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
   const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
   const pushing = racer.push && (racer.push.mode === 'pushing' || racer.push.mode === 'vaulting');
@@ -46,6 +62,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     steerInput: input.steer,
     driftHeld: allowDrift,
     spinning,
+    chargeRateMult: onIce ? SURFACE.iceDriftChargeBonus : 1.0,
   });
 
   if (spinning) {
@@ -72,7 +89,9 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     const activeSlow = racer.slowTimer > 0 ? racer.slowFactor : 1.0;
     const stumbleMult = racer.push && racer.push.stumbleTimer > 0 ? 0.78 : 1.0;
     const driftHold = racer.drift.active ? DRIFT.speedHoldFactor : 1.0;
-    const maxForward = (effectiveTopSpeed * driftHold + racer.drift.boostBonus) * activeSlow * stumbleMult;
+    const conveyorBonus = onConveyor ? SURFACE.conveyorBoostSpeed : 0;
+    const maxForward =
+      (effectiveTopSpeed * driftHold + racer.drift.boostBonus + conveyorBonus) * activeSlow * stumbleMult;
 
     if (input.throttle > 0) {
       const boostAccel = racer.drift.boostTimer > 0 ? 1.55 : 1.0;
@@ -178,6 +197,8 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     releasedTier: driftRes.releasedTier,
     inExpress: expressResult.inExpress,
     hitBarrier: expressResult.hitBarrier,
+    onIce,
+    onConveyor,
     perf,
   };
 }

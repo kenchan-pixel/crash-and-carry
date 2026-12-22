@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 
 import { CART, SIM, EXPRESS_LANE } from '../game/src/tuning.js';
 import { createFreshHallCircuit } from '../game/src/circuits/01-fresh-hall.js';
+import { createCircuit } from '../game/src/circuits/index.js';
+import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from '../game/src/cup-progress.js';
+import { createEmptyAlbum, recordAlbumEvent, getAlbumSummary } from '../game/src/goods-album.js';
+import { createItemWorld, useTopGoodAsItem, stepItemWorld } from '../game/src/goods-as-items.js';
 import {
   createBasket,
   pushBasketItem,
@@ -322,4 +326,110 @@ test('stamp card spends 6 stamps per upgrade and cart upgrades never boost top s
   const maxMods = computeCartUpgradeMods({ wheels: 3, basket: 3 });
   assert.ok(maxMods.straightSpeedMult <= 1.0, 'Upgrades must NEVER increase straight top speed');
   assert.equal(maxMods.basketCapacity, 23);
+});
+
+test('all 4 departments + reversed Fresh Hall run cleanly with goods conservation and zero NaNs', () => {
+  const configs = [
+    ['fresh-hall', false],
+    ['frozen-vault', false],
+    ['loading-bay', false],
+    ['fresh-hall', true],
+    ['closing-bell', false],
+  ];
+  for (const [id, reverse] of configs) {
+    const circuit = createCircuit(id, { reverse });
+    assert.ok(circuit.totalLength >= 550 && circuit.totalLength <= 920, `${id} length=${circuit.totalLength}`);
+    assert.equal(circuit.gridSlots.length, 8);
+    const sim = createRaceSimulation(circuit, {
+      seed: 1977,
+      totalLaps: 1,
+      managerBoss: id === 'closing-bell',
+    });
+    sim.startRace();
+    const provider = createScriptedInputProvider('finish');
+    let ticks = 0;
+    while (sim.state.phase !== 'finished' && ticks < 5200) {
+      sim.step(provider(sim), SIM.fixedDt);
+      ticks += 1;
+    }
+    assert.equal(sim.state.phase, 'finished', `${id} rev=${reverse} must finish 1 lap`);
+    const cons = sim.checkConservation();
+    assert.equal(cons.balanced, true, `${id} rev=${reverse} goods must be conserved`);
+    for (const r of sim.state.racers) {
+      assert.ok(Number.isFinite(r.x) && Number.isFinite(r.z), `${id} finite coords`);
+    }
+    if (id === 'closing-bell') {
+      assert.ok(sim.state.racers.some((r) => r.id === 'stackleby'), 'Closing Bell boss must spawn Mr Stackleby');
+    }
+  }
+});
+
+test('5-race Cup progresses through all 5 schedules & Goods Album tracks 21 cards', () => {
+  let cup = { ...createCupState(), active: true };
+  for (let i = 0; i < CUP_SCHEDULE.length; i++) {
+    const ev = getCurrentCupEvent(cup);
+    assert.equal(ev.index, i);
+    const fakeStandings = [
+      { id: 'kit', name: 'KIT', number: 7, isPlayer: true, totalDue: 600 + i * 10 },
+      { id: i === 4 ? 'stackleby' : 'dash', name: i === 4 ? 'MR STACKLEBY' : 'DASH', number: i === 4 ? 99 : 1, isPlayer: false, totalDue: 450 },
+    ];
+    const res = recordCupRaceResult(cup, fakeStandings);
+    cup = res.cupState;
+  }
+  assert.equal(cup.completedRaces, 5);
+  assert.equal(cup.finished, true);
+  assert.equal(cup.points.kit, 50);
+  assert.equal(cup.points.stackleby, 7);
+
+  let album = createEmptyAlbum();
+  let r1 = recordAlbumEvent(album, 'turkey', 'golden');
+  assert.equal(r1.newlyUnlocked, true);
+  let r2 = recordAlbumEvent(r1.album, 'turkey', 'golden');
+  assert.equal(r2.newlyUnlocked, false);
+  let r3 = recordAlbumEvent(r2.album, 'flour', 'hit');
+  const sum = getAlbumSummary(r3.album);
+  assert.equal(sum.totalCount, 21);
+  assert.equal(sum.unlockedCount, 2);
+});
+
+test('2nd-edition goods: Frozen Turkey pierces 2 racers and Flour Sack slows rival', () => {
+  const circuit = createCircuit('frozen-vault');
+  const world = createItemWorld();
+  const shooter = {
+    id: 'kit',
+    isPlayer: true,
+    x: 0,
+    z: 0,
+    heading: 0,
+    speed: 15,
+    finished: false,
+    spinTimer: 0,
+    itemsUsedCount: 0,
+    basket: createBasket(),
+  };
+  pushBasketItem(shooter.basket, { uid: 'fl1', goodId: 'flour', golden: false });
+  pushBasketItem(shooter.basket, { uid: 'tk1', goodId: 'turkey', golden: false });
+
+  // Throw Turkey first (top of stack) -> pierces TWO racers in a line!
+  const useTk = useTopGoodAsItem(shooter, world);
+  assert.equal(useTk.goodId, 'turkey');
+  const hits = [];
+  const t1 = { id: 'a', isPlayer: false, x: 0, z: 3.0, finished: false, invulnTimer: 0 };
+  const t2 = { id: 'b', isPlayer: false, x: 0, z: 6.0, finished: false, invulnTimer: 0 };
+  for (let i = 0; i < 30; i++) {
+    stepItemWorld(world, [shooter, t1, t2], circuit, SIM.fixedDt, (victim, attacker, kind) => {
+      hits.push({ victim: victim.id, attacker, kind });
+      return { type: 'spin-hit', racerId: victim.id };
+    });
+  }
+  assert.equal(hits.length, 2, 'Frozen turkey must pierce and spin two racers');
+  assert.equal(hits[0].kind, 'turkey');
+
+  // Drop Flour Sack -> slows rival entering cloud
+  const useFl = useTopGoodAsItem(shooter, world);
+  assert.equal(useFl.goodId, 'flour');
+  const rival = { id: 'c', isPlayer: false, x: 0, z: -2.6, finished: false, invulnTimer: 0, shieldActive: false, slowTimer: 0, slowFactor: 1 };
+  const flEvs = stepItemWorld(world, [shooter, rival], circuit, SIM.fixedDt, () => null);
+  assert.ok(flEvs.some((e) => e.type === 'flour-cloud' && e.racerId === 'c'));
+  assert.ok(rival.slowTimer > 0 && rival.slowFactor < 1);
 });

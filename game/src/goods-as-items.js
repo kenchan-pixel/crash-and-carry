@@ -59,51 +59,55 @@ export function useTopGoodAsItem(racer, itemWorld) {
     };
   }
 
-  if (item.goodId === 'watermelon') {
-    const launchSpeed = Math.max(24, racer.speed + 18);
+  if (item.goodId === 'watermelon' || item.goodId === 'turkey') {
+    const isTurkey = item.goodId === 'turkey';
+    const launchSpeed = Math.max(isTurkey ? 27 : 24, racer.speed + (isTurkey ? 21 : 18));
     itemWorld.projectiles.push({
       uid: `proj-${itemWorld.nextHazardSeq++}`,
-      kind: 'watermelon',
+      kind: isTurkey ? 'turkey' : 'watermelon',
       golden: item.golden,
       ownerId: racer.id,
       x: racer.x + fwdX * 2.1,
       z: racer.z + fwdZ * 2.1,
       vx: fwdX * launchSpeed,
       vz: fwdZ * launchSpeed,
-      ttl: 4.2,
+      ttl: isTurkey ? 4.8 : 4.2,
       spinAngle: 0,
+      pierceLeft: isTurkey ? 2 : 1,
+      hitIds: new Set(),
     });
     return {
       type: 'item-used',
-      goodId: 'watermelon',
+      goodId: item.goodId,
       racerId: racer.id,
       isPlayer: racer.isPlayer,
       lostPrice,
-      label: 'MELON BOWLED!',
+      label: isTurkey ? 'FROZEN TURKEY SLIDE!' : 'MELON BOWLED!',
       x: racer.x,
       z: racer.z,
     };
   }
 
-  if (item.goodId === 'oil') {
+  if (item.goodId === 'oil' || item.goodId === 'flour') {
+    const isFlour = item.goodId === 'flour';
     itemWorld.slicks.push({
-      uid: `slick-${itemWorld.nextHazardSeq++}`,
-      kind: 'oil',
+      uid: `${isFlour ? 'flour' : 'slick'}-${itemWorld.nextHazardSeq++}`,
+      kind: isFlour ? 'flour' : 'oil',
       ownerId: racer.id,
-      x: racer.x - fwdX * 2.4,
-      z: racer.z - fwdZ * 2.4,
-      radius: 1.9,
-      ttl: 24.0,
+      x: racer.x - fwdX * 2.5,
+      z: racer.z - fwdZ * 2.5,
+      radius: isFlour ? 3.2 : 1.9,
+      ttl: isFlour ? SPIN_AND_DROP.flourCloudDurationSec : 24.0,
       graceTimer: 0.4,
       hitIds: new Set(),
     });
     return {
       type: 'item-used',
-      goodId: 'oil',
+      goodId: item.goodId,
       racerId: racer.id,
       isPlayer: racer.isPlayer,
       lostPrice,
-      label: 'OIL SLICK DROPPED!',
+      label: isFlour ? 'FLOUR CLOUD POOF!' : 'OIL SLICK DROPPED!',
       x: racer.x,
       z: racer.z,
     };
@@ -152,22 +156,26 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
       p.vz -= 2 * vn * proj.frame.rightZ * 0.85;
     }
 
-    let hit = false;
+    let spent = false;
     const hitRadSq = (CART.radius + 0.55) * (CART.radius + 0.55);
     for (const target of racers) {
       if (target.id === p.ownerId && p.ttl > 3.7) continue;
-      if (target.finished) continue;
+      if (target.finished || (p.hitIds && p.hitIds.has(target.id))) continue;
       const dx = target.x - p.x;
       const dz = target.z - p.z;
       if (dx * dx + dz * dz <= hitRadSq) {
-        const res = onSpinHit(target, p.ownerId, 'watermelon');
+        if (p.hitIds) p.hitIds.add(target.id);
+        const res = onSpinHit(target, p.ownerId, p.kind);
         if (res) events.push(res);
-        hit = true;
-        break;
+        p.pierceLeft = (p.pierceLeft ?? 1) - 1;
+        if (p.pierceLeft <= 0) {
+          spent = true;
+          break;
+        }
       }
     }
 
-    if (hit || p.ttl <= 0) {
+    if (spent || p.ttl <= 0) {
       itemWorld.projectiles.splice(i, 1);
     }
   }
@@ -189,6 +197,17 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
         if (target.shieldActive) {
           target.shieldActive = false;
           events.push({ type: 'shield-block', racerId: target.id, isPlayer: target.isPlayer, x: target.x, z: target.z });
+        } else if (s.kind === 'flour') {
+          target.slowTimer = Math.max(target.slowTimer, SPIN_AND_DROP.flourSlowDurationSec);
+          target.slowFactor = Math.min(target.slowFactor, SPIN_AND_DROP.flourSlowFactor);
+          events.push({
+            type: 'flour-cloud',
+            racerId: target.id,
+            attackerId: s.ownerId,
+            isPlayer: target.isPlayer,
+            x: target.x,
+            z: target.z,
+          });
         } else {
           target.slowTimer = Math.max(target.slowTimer, SPIN_AND_DROP.oilSlowDurationSec);
           target.slowFactor = Math.min(target.slowFactor, SPIN_AND_DROP.oilSlowFactor);

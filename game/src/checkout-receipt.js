@@ -91,6 +91,8 @@ export function createCheckoutReceipt(container, callbacks = {}) {
               <tbody data-ref="standingsBody"></tbody>
             </table>
 
+            <div class="cup-strip" data-ref="cupStrip" hidden></div>
+
             <div class="stamp-card">
               <div class="stamp-card-head">
                 <span>LOYALTY STAMP CARD</span>
@@ -122,7 +124,7 @@ export function createCheckoutReceipt(container, callbacks = {}) {
 
     refs.btnAgain.addEventListener('click', (e) => {
       e.stopPropagation();
-      callbacks.onRaceAgain?.();
+      triggerPrimaryAction();
     });
     refs.btnMenu.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -273,6 +275,68 @@ export function createCheckoutReceipt(container, callbacks = {}) {
     refs.body.scrollTop = refs.body.scrollHeight;
   }
 
+  function triggerPrimaryAction() {
+    const cup = data?.cupSummary;
+    if (cup && typeof cup === 'object') {
+      if (cup.finished && typeof callbacks.onNewCup === 'function') {
+        callbacks.onNewCup(cup);
+        return;
+      }
+      if (typeof callbacks.onNextCupRace === 'function') {
+        callbacks.onNextCupRace(cup);
+        return;
+      }
+    }
+    callbacks.onRaceAgain?.();
+  }
+
+  function renderCupStrip(cup) {
+    if (!cup || typeof cup !== 'object') {
+      refs.cupStrip.hidden = true;
+      refs.cupStrip.innerHTML = '';
+      refs.btnAgain.textContent = 'RACE AGAIN';
+      return;
+    }
+
+    const raceNumber = Math.max(1, Math.round(Number(cup.raceNumber) || 1));
+    const totalRaces = Math.max(raceNumber, Math.round(Number(cup.totalRaces) || 5));
+    const playerRank = Math.max(1, Math.round(Number(cup.playerCupRank) || 1));
+    const playerPts = Math.max(0, Math.round(Number(cup.playerCupPoints) || 0));
+    const topStandings = Array.isArray(cup.topStandings) ? cup.topStandings.slice(0, 4) : [];
+
+    refs.cupStrip.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'cup-strip-head';
+    const title = document.createElement('span');
+    title.className = 'cup-strip-title';
+    title.textContent = cup.finished ? 'FINAL CUP STANDINGS' : '5-RACE CUP STANDINGS';
+    const summary = document.createElement('span');
+    summary.className = 'cup-strip-summary';
+    summary.textContent = `CUP RACE ${raceNumber}/${totalRaces} · RANK #${playerRank} · ${playerPts} PTS`;
+    head.append(title, summary);
+    refs.cupStrip.appendChild(head);
+
+    if (topStandings.length > 0) {
+      const leaders = document.createElement('div');
+      leaders.className = 'cup-leaders';
+      topStandings.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = entry.isPlayer ? 'cup-leader-row is-player' : 'cup-leader-row';
+        const nameEl = document.createElement('span');
+        nameEl.textContent = `#${idx + 1} ${entry.name || 'RACER'}`;
+        const ptsEl = document.createElement('span');
+        ptsEl.textContent = `${Math.max(0, Math.round(Number(entry.cupPoints) || 0))} PTS`;
+        row.append(nameEl, ptsEl);
+        leaders.appendChild(row);
+      });
+      refs.cupStrip.appendChild(leaders);
+    }
+
+    refs.cupStrip.hidden = false;
+    refs.btnAgain.textContent = cup.finished ? 'CUP COMPLETE · NEW CUP' : 'NEXT CUP RACE';
+  }
+
   function revealResults() {
     const standings = Array.isArray(data.standings) ? data.standings.slice(0, 5) : [];
     refs.standingsBody.innerHTML = '';
@@ -293,6 +357,8 @@ export function createCheckoutReceipt(container, callbacks = {}) {
       }
       refs.standingsBody.appendChild(tr);
     }
+
+    renderCupStrip(data.cupSummary);
 
     const totalStamps = Math.max(0, Math.round(Number(data.totalStamps) || 0));
     const spentStamps = Math.max(0, Math.round(Number(data.spentStamps) || 0));
@@ -351,7 +417,7 @@ export function createCheckoutReceipt(container, callbacks = {}) {
       }
       if (active !== refs.btnMenu) {
         e.preventDefault();
-        callbacks.onRaceAgain?.();
+        triggerPrimaryAction();
       }
     } else if (e.code === 'Escape') {
       e.preventDefault();
@@ -372,11 +438,15 @@ export function createCheckoutReceipt(container, callbacks = {}) {
     summaryDelay = 0.75;
     finishDelay = 0.85;
 
-    refs.headerSub.textContent = `${data.racerName || 'KIT'} · FINISHED ${formatRank(data.rank)}`;
+    const circuitPart = data.circuitName ? ` · ${String(data.circuitName).toUpperCase()}` : '';
+    refs.headerSub.textContent = `CHECKOUT LANE #1${circuitPart} · ${data.racerName || 'KIT'} ${formatRank(data.rank)}`;
     refs.itemList.innerHTML = '';
     refs.shopBonus.hidden = true;
     refs.summaryBlock.hidden = true;
     refs.resultsBlock.hidden = true;
+    refs.cupStrip.hidden = true;
+    refs.cupStrip.innerHTML = '';
+    refs.btnAgain.textContent = 'RACE AGAIN';
     refs.upgradeBox.hidden = true;
     refs.actions.hidden = true;
     refs.skipHint.hidden = false;

@@ -142,9 +142,13 @@ export function parseReplayQuery(search = '') {
   const replay = params.get('replay');
   const seed = Number(params.get('seed') ?? 1977);
   const ticks = Number(params.get('ticks') ?? 0);
+  const circuitId = params.get('circuit') || 'fresh-hall';
+  const reverse = params.get('reverse') === '1' || params.get('reverse') === 'true';
   if (!replay) return null;
   return {
     mode: replay,
+    circuitId,
+    reverse,
     seed: Number.isFinite(seed) ? seed : 1977,
     targetTicks: Number.isFinite(ticks) && ticks > 0 ? ticks : null,
   };

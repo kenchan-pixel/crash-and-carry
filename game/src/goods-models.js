@@ -16,6 +16,7 @@ const HAZARD_GEO_CACHE = new Map();
 const MELON_TEX_CACHE = new Map();
 const PRICE_TAG_MAT_CACHE = new Map();
 let oilHazardMats = null;
+let flourHazardMat = null;
 
 function buildTvGeometry() {
   const parts = [
@@ -99,6 +100,35 @@ function buildTpGeometry() {
   return mergeColoredParts(parts);
 }
 
+function buildTurkeyGeometry() {
+  const parts = [
+    // Foam supermarket tray in pale frost blue
+    { geo: new THREE.BoxGeometry(0.66, 0.07, 0.52), colorHex: HEX.frostGlow, pos: [0, 0.035, 0] },
+    // Plump frosted bird body
+    { geo: new THREE.BoxGeometry(0.48, 0.3, 0.36), colorHex: HEX.paper, pos: [-0.03, 0.21, 0] },
+    { geo: new THREE.BoxGeometry(0.4, 0.1, 0.3), colorHex: HEX.frostFloorA, pos: [-0.03, 0.38, 0] },
+    // Two chunky drumsticks poking out rear
+    { geo: new THREE.CylinderGeometry(0.065, 0.08, 0.26, 7), colorHex: HEX.paperLight, pos: [0.24, 0.24, -0.11], rot: [0, 0, -1.1] },
+    { geo: new THREE.CylinderGeometry(0.065, 0.08, 0.26, 7), colorHex: HEX.paperLight, pos: [0.24, 0.24, 0.11], rot: [0, 0, -1.1] },
+    // Red butcher twine tie around middle
+    { geo: new THREE.BoxGeometry(0.1, 0.32, 0.38), colorHex: HEX.tomato, pos: [-0.03, 0.21, 0] },
+  ];
+  return mergeColoredParts(parts);
+}
+
+function buildFlourGeometry() {
+  const parts = [
+    // Plump cream paper flour sack
+    { geo: new THREE.BoxGeometry(0.44, 0.44, 0.3), colorHex: HEX.paper, pos: [0, 0.22, 0] },
+    // Folded top paper crest
+    { geo: new THREE.BoxGeometry(0.42, 0.09, 0.14), colorHex: HEX.paperLight, pos: [0, 0.47, 0] },
+    // Bold tomato-red & mustard 70s label band
+    { geo: new THREE.BoxGeometry(0.46, 0.16, 0.32), colorHex: HEX.tomato, pos: [0, 0.24, 0] },
+    { geo: new THREE.BoxGeometry(0.47, 0.06, 0.33), colorHex: HEX.mustard, pos: [0, 0.24, 0] },
+  ];
+  return mergeColoredParts(parts);
+}
+
 function getMelonTexture(golden) {
   const key = golden ? 'gold' : 'green';
   if (MELON_TEX_CACHE.has(key)) return MELON_TEX_CACHE.get(key);
@@ -144,6 +174,8 @@ function getCachedGoodGeometry(goodId) {
   else if (goodId === 'soda') geo = buildSodaGeometry();
   else if (goodId === 'oil') geo = buildOilGeometry();
   else if (goodId === 'tp') geo = buildTpGeometry();
+  else if (goodId === 'turkey') geo = buildTurkeyGeometry();
+  else if (goodId === 'flour') geo = buildFlourGeometry();
   else if (goodId === 'watermelon') {
     geo = new THREE.SphereGeometry(0.28, 12, 8);
     geo.scale(1.18, 0.88, 0.98);
@@ -238,11 +270,39 @@ export function createHazardMesh(kind) {
   const group = new THREE.Group();
   group.name = `hazard_${kind}`;
 
-  if (kind === 'watermelon') {
-    const melon = createGoodMesh('watermelon', { scale: 1.2 });
-    melon.position.y = 0.04;
-    group.add(melon);
-    group.add(createGroundShadow(0.85, 0.85));
+  if (kind === 'watermelon' || kind === 'turkey') {
+    const item = createGoodMesh(kind, { scale: 1.2 });
+    item.position.y = 0.04;
+    group.add(item);
+    group.add(createGroundShadow(0.9, 0.9));
+    return group;
+  }
+
+  if (kind === 'flour') {
+    if (!flourHazardMat) {
+      flourHazardMat = createMatteMaterial(HEX.paper, {
+        unlit: true,
+        transparent: true,
+        opacity: 0.78,
+      });
+    }
+    if (!HAZARD_GEO_CACHE.has('flour-puff')) {
+      HAZARD_GEO_CACHE.set('flour-puff', new THREE.IcosahedronGeometry(0.95, 1));
+    }
+    const puffGeo = HAZARD_GEO_CACHE.get('flour-puff');
+    const offsets = [
+      [0, 0.75, 0, 1.35],
+      [-1.0, 0.58, 0.55, 0.95],
+      [1.05, 0.62, -0.45, 1.0],
+      [0.25, 0.55, 0.95, 0.85],
+    ];
+    for (const [ox, oy, oz, sc] of offsets) {
+      const m = new THREE.Mesh(puffGeo, flourHazardMat);
+      m.position.set(ox, oy, oz);
+      m.scale.set(sc, sc * 0.75, sc);
+      m.userData.noOutline = true;
+      group.add(m);
+    }
     return group;
   }
 

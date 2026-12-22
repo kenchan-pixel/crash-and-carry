@@ -4,10 +4,10 @@
 
 import * as THREE from 'three';
 import { HEX, PALETTE, SIM } from './tuning.js';
-import { createFreshHallCircuit } from './circuits/01-fresh-hall.js';
+import { createCircuit } from './circuits/index.js';
 import { getBasketLoad, getGoodPrice, getGoodSpec } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
-import { buildFreshHallScene } from './store-scenery.js';
+import { buildStoreScenery } from './store-scenery.js';
 import { createCartRig } from './cart-models.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
 import { createEffectsManager } from './race-effects.js';
@@ -17,6 +17,8 @@ import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createTitleAndSettings } from './title-and-settings.js';
 import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
+import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from './cup-progress.js';
+import { recordAlbumEvent } from './goods-album.js';
 import { parseReplayQuery, advanceSimulationToReplayTarget } from './shot-replays.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -41,8 +43,54 @@ scene.fog = new THREE.Fog(HEX.paper, 95, 240);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
 const chaseCamera = createChaseCamera(camera);
-const circuit = createFreshHallCircuit();
-const scenery = buildFreshHallScene(scene, circuit);
+
+let activeCircuitKey = '';
+let circuit = null;
+let scenery = null;
+let currentRaceMode = 'quick'; // 'quick' | 'cup'
+let activeCircuitId = 'fresh-hall';
+let activeReverse = false;
+let activeManagerBoss = false;
+
+function disposeObject3D(root) {
+  if (!root) return;
+  const disposedGeos = new Set();
+  const disposedMats = new Set();
+  const disposedTexs = new Set();
+  root.traverse((obj) => {
+    if (obj.geometry && !obj.userData?.shared && !disposedGeos.has(obj.geometry)) {
+      obj.geometry.dispose();
+      disposedGeos.add(obj.geometry);
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const m of mats) {
+      if (!m || m.userData?.shared || disposedMats.has(m)) continue;
+      if (m.map && !m.map.userData?.shared && !disposedTexs.has(m.map)) {
+        m.map.dispose();
+        disposedTexs.add(m.map);
+      }
+      m.dispose();
+      disposedMats.add(m);
+    }
+  });
+}
+
+function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
+  const key = `${circuitId}:${reverse ? 'rev' : 'fwd'}`;
+  if (key === activeCircuitKey && circuit && scenery) return;
+  if (scenery?.root) {
+    scene.remove(scenery.root);
+    disposeObject3D(scenery.root);
+  }
+  scene.fog = new THREE.Fog(HEX.paper, 95, 240);
+  circuit = createCircuit(circuitId, { reverse });
+  scenery = buildStoreScenery(scene, circuit);
+  activeCircuitKey = key;
+  activeCircuitId = circuitId;
+  activeReverse = Boolean(reverse);
+}
+
+loadCircuitScenery('fresh-hall', false);
 const effects = createEffectsManager(scene);
 
 // Dynamic world groups cleared cleanly on race restart
@@ -75,16 +123,21 @@ const ui = createTitleAndSettings({
   pauseRoot,
   settingsRoot,
   callbacks: {
-    onPlayRace: () => startFreshRace(),
+    onPlayRace: (opts) => startQuickRace(opts),
+    onPlayCup: (opts) => startCupRace(Boolean(opts?.reset)),
     onResume: () => resumeRace(),
-    onRestart: () => startFreshRace(),
+    onRestart: () => startFreshRace(currentSeed),
     onMainMenu: () => returnToTitle(),
     onSettingsChange: (s) => applyRendererSettings(s),
   },
 });
 const audio = createStoreAudio(() => ui.getSettings());
 const receipt = createCheckoutReceipt(receiptRoot, {
-  onRaceAgain: () => startFreshRace(),
+  onRaceAgain: () => {
+    if (currentRaceMode === 'cup') startCupRace(false);
+    else startFreshRace();
+  },
+  onNextCupRace: () => startCupRace(false),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
   onSelectUpgrade: (slotKey) => {
@@ -184,19 +237,19 @@ function syncDynamicVisuals(dt, events) {
     }
   }
 
-  // Sync rolling watermelon projectiles
+  // Sync rolling watermelon & piercing turkey projectiles
   const activeProjIds = new Set();
   for (const p of state.itemWorld.projectiles) {
     activeProjIds.add(p.uid);
     let mesh = projectileMeshes.get(p.uid);
     if (!mesh) {
-      mesh = createHazardMesh('watermelon');
+      mesh = createHazardMesh(p.kind || 'watermelon');
       worldRoot.add(mesh);
       projectileMeshes.set(p.uid, mesh);
     }
     mesh.position.set(p.x, 0, p.z);
     mesh.rotation.y = Math.atan2(p.vx, p.vz);
-    mesh.rotation.x = p.spinAngle;
+    mesh.rotation.x = p.kind === 'turkey' ? 0 : p.spinAngle;
   }
   for (const [uid, mesh] of projectileMeshes) {
     if (!activeProjIds.has(uid)) {
@@ -205,13 +258,13 @@ function syncDynamicVisuals(dt, events) {
     }
   }
 
-  // Sync oil slicks
+  // Sync oil slicks & flour clouds
   const activeSlickIds = new Set();
   for (const s of state.itemWorld.slicks) {
     activeSlickIds.add(s.uid);
     let mesh = slickMeshes.get(s.uid);
     if (!mesh) {
-      mesh = createHazardMesh('oil');
+      mesh = createHazardMesh(s.kind || 'oil');
       mesh.position.set(s.x, 0, s.z);
       worldRoot.add(mesh);
       slickMeshes.set(s.uid, mesh);
@@ -262,6 +315,15 @@ function syncDynamicVisuals(dt, events) {
   effects.update(state.racers, events, dt, settings.reducedMotion);
 }
 
+function recordPlayerAlbum(goodId, variant) {
+  if (!goodId) return;
+  const prog = ui.loadProgress();
+  const res = recordAlbumEvent(prog.album, goodId, variant);
+  if (res.newlyUnlocked) {
+    ui.saveProgress({ album: res.album });
+  }
+}
+
 function handleRaceEvents(events) {
   for (const ev of events) {
     if (ev.type === 'countdown-beep') {
@@ -285,18 +347,24 @@ function handleRaceEvents(events) {
     } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
       audio.playBeep(ev.price);
       firstTipsDone.pickup = true;
+      recordPlayerAlbum(ev.goodId, ev.golden ? 'golden' : 'normal');
       const spec = getGoodSpec(ev.goodId);
       hud.showToast(
         `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
-        `LOAD ${getBasketLoad(sim.state.player.basket)}/20`,
+        `LOAD ${getBasketLoad(sim.state.player.basket)}/${sim.state.player.basket.capacity}`,
         ev.golden ? PALETTE.gold : PALETTE.mustard
       );
     } else if (ev.type === 'basket-full' && ev.isPlayer) {
       audio.playBeep(6);
-      hud.showToast('BASKET FULL 20/20!', 'PRESS E TO THROW TOP ITEM', PALETTE.tomato);
+      hud.showToast(
+        `BASKET FULL ${sim.state.player.basket.capacity}/${sim.state.player.basket.capacity}!`,
+        'PRESS E TO THROW TOP ITEM',
+        PALETTE.tomato
+      );
     } else if (ev.type === 'item-used' && ev.isPlayer) {
       audio.playThrow(ev.goodId);
       firstTipsDone.throwItem = true;
+      recordPlayerAlbum(ev.goodId, 'hit');
       hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
     } else if (ev.type === 'drift-boost' && ev.isPlayer) {
       audio.playBoost(ev.tier);
@@ -305,6 +373,12 @@ function handleRaceEvents(events) {
     } else if (ev.type === 'spin-hit' && ev.isPlayer) {
       audio.playHitSpin();
       hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
+    } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {
+      audio.playHitSpin();
+      hud.showToast('SHUTTER SCRAPED!', 'TOP ITEM KNOCKED OFF', PALETTE.tomato);
+    } else if (ev.type === 'flour-cloud' && ev.isPlayer) {
+      audio.playBeep(14);
+      hud.showToast('FLOUR CLOUD!', 'VISIBILITY LOW', PALETTE.paper);
     } else if (ev.type === 'shield-block' && ev.isPlayer) {
       audio.playBeep(90);
       hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
@@ -314,9 +388,17 @@ function handleRaceEvents(events) {
     } else if (ev.type === 'lap-advance' && ev.isPlayer) {
       audio.playLapChime(ev.isFinalLap);
       audio.startMusic(ev.lap);
+      const lap2Note =
+        circuit.id === 'frozen-vault'
+          ? 'FREEZER MIST ROLLING IN!'
+          : circuit.id === 'loading-bay'
+            ? 'DOUBLE FORKLIFTS ACTIVE!'
+            : circuit.id === 'closing-bell'
+              ? 'SHUTTERS DROPPING · LIGHTS DIM!'
+              : 'PRODUCE PYRAMID LIVE!';
       hud.showToast(
         ev.isFinalLap ? 'FINAL LAP 3/3!' : `LAP ${ev.lap}/3`,
-        ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : 'PRODUCE PYRAMID LIVE!',
+        ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note,
         ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
       );
     } else if (ev.type === 'pyramid-collapse') {
@@ -326,13 +408,31 @@ function handleRaceEvents(events) {
       audio.playFinishFanfare();
       const prevProg = ui.loadProgress();
       const rec = sim.getReceiptData(prevProg);
-      ui.saveProgress({
+      const savePatch = {
         totalStamps: rec.totalStamps,
         racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
         wins: (prevProg.wins ?? 0) + (rec.rank === 1 ? 1 : 0),
         bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
-      });
-      receipt.show({ ...rec, instant: false });
+      };
+      let cupSummary = null;
+      if (currentRaceMode === 'cup') {
+        const prevCup = prevProg.cup && prevProg.cup.active && !prevProg.cup.finished
+          ? prevProg.cup
+          : { ...createCupState(), active: true };
+        const cupRes = recordCupRaceResult(prevCup, rec.standings);
+        savePatch.cup = cupRes.cupState;
+        const playerIdx = cupRes.standings.findIndex((s) => s.isPlayer);
+        cupSummary = {
+          raceNumber: cupRes.cupState.completedRaces,
+          totalRaces: CUP_SCHEDULE.length,
+          finished: cupRes.cupState.finished,
+          playerCupRank: playerIdx >= 0 ? playerIdx + 1 : 1,
+          playerCupPoints: playerIdx >= 0 ? cupRes.standings[playerIdx].cupPoints : 0,
+          topStandings: cupRes.standings.slice(0, 4),
+        };
+      }
+      ui.saveProgress(savePatch);
+      receipt.show({ ...rec, cupSummary, instant: false });
     }
   }
 }
@@ -395,6 +495,29 @@ function readPlayerInput() {
   };
 }
 
+function startQuickRace(opts = {}) {
+  currentRaceMode = 'quick';
+  activeManagerBoss = false;
+  const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
+  const targetRev = Boolean(opts?.reverse);
+  loadCircuitScenery(targetId, targetRev);
+  startFreshRace();
+}
+
+function startCupRace(resetCup = false) {
+  currentRaceMode = 'cup';
+  const prog = ui.loadProgress();
+  let cup = prog.cup;
+  if (resetCup || !cup || !cup.active || cup.finished) {
+    cup = { ...createCupState(), active: true };
+    ui.saveProgress({ cup });
+  }
+  const ev = getCurrentCupEvent(cup);
+  activeManagerBoss = Boolean(ev.managerBoss);
+  loadCircuitScenery(ev.circuitId, Boolean(ev.reverse));
+  startFreshRace();
+}
+
 function startFreshRace(seedOverride = null) {
   raceSessionCount += 1;
   currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
@@ -408,6 +531,7 @@ function startFreshRace(seedOverride = null) {
     seed: currentSeed,
     startInTitle: false,
     upgrades: prog.upgrades,
+    managerBoss: activeManagerBoss,
   });
   buildWorldForSim(sim);
   ui.hideTitle();
@@ -517,6 +641,7 @@ applyRendererSettings(ui.getSettings());
 const replayReq = parseReplayQuery(window.location.search);
 
 if (replayReq) {
+  loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
   advanceSimulationToReplayTarget(sim, replayReq.mode, replayReq.targetTicks);
   buildWorldForSim(sim);
