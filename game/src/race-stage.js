@@ -1,0 +1,180 @@
+// Puts the race on stage: one mesh for every cart, shelf good, dropped good, rolling melon, slick and
+// paper trail in the simulation, moved to match it each frame and struck when the simulation drops it.
+
+import * as THREE from 'three';
+import { SIM } from './tuning.js';
+import { getBasketLoad } from './cart-load.js';
+import { createCartRig } from './cart-models.js';
+import { createGoodMesh, createHazardMesh } from './goods-models.js';
+
+export function createRaceStage(scene, camera, effects) {
+  const worldRoot = new THREE.Group();
+  scene.add(worldRoot);
+  const cartRigs = new Map();
+  const stockMeshes = new Map();
+  const droppedMeshes = new Map();
+  const projectileMeshes = new Map();
+  const slickMeshes = new Map();
+  const trailMeshes = new Map();
+
+  function clearDynamicWorld() {
+    while (worldRoot.children.length > 0) {
+      worldRoot.remove(worldRoot.children[0]);
+    }
+    cartRigs.clear();
+    stockMeshes.clear();
+    droppedMeshes.clear();
+    projectileMeshes.clear();
+    slickMeshes.clear();
+    trailMeshes.clear();
+    effects.reset();
+  }
+
+  function setTheField(activeSim) {
+    clearDynamicWorld();
+    for (const r of activeSim.state.racers) {
+      const rigUpgrades = {
+        wheels: r.cartMods?.wheelsLevel ?? 0,
+        basket: r.cartMods?.basketLevel ?? 0,
+        sneakers: r.gearMods?.sneakersLevel ?? 0,
+        gloves: r.gearMods?.glovesLevel ?? 0,
+      };
+      const rig = createCartRig(r.spec, rigUpgrades);
+      rig.updateVisuals(r, SIM.fixedDt);
+      rig.group.traverse((o) => { if (o.isMesh && !o.userData.isInkOutline && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
+      worldRoot.add(rig.group);
+      cartRigs.set(r.id, rig);
+    }
+    for (const item of activeSim.state.stock.items) {
+      const mesh = createGoodMesh(item.goodId, {
+        golden: item.golden,
+        withPriceTag: true,
+        scale: 1.15,
+      });
+      mesh.position.set(item.x, 0, item.z);
+      mesh.visible = !item.taken;
+      worldRoot.add(mesh);
+      stockMeshes.set(item.uid, mesh);
+    }
+  }
+
+  function follow(state, dt, events, { scenery, reducedMotion }) {
+
+    for (const r of state.racers) {
+      const rig = cartRigs.get(r.id);
+      if (rig) rig.updateVisuals(r, dt);
+      // A rival squeezing between the camera and Kit would fill the screen, so step around them.
+      if (rig && !r.isPlayer) {
+        const blocksView = state.phase === 'racing' && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 3.9;
+        rig.group.visible = !blocksView;
+      }
+    }
+
+    for (const item of state.stock.items) {
+      const mesh = stockMeshes.get(item.uid);
+      if (mesh) {
+        mesh.visible = !item.taken;
+        if (mesh.visible) mesh.rotation.y += dt * 1.1;
+      }
+    }
+
+    // Sync dropped goods on floor
+    const activeDropIds = new Set();
+    for (const g of state.droppedGoods) {
+      activeDropIds.add(g.uid);
+      let mesh = droppedMeshes.get(g.uid);
+      if (!mesh) {
+        mesh = createGoodMesh(g.goodId, { golden: g.golden, withPriceTag: true, scale: 1.05 });
+        worldRoot.add(mesh);
+        droppedMeshes.set(g.uid, mesh);
+      }
+      mesh.position.set(g.x, 0.08 + Math.abs(Math.sin(state.raceElapsedSec * 5)) * 0.08, g.z);
+      mesh.rotation.y += dt * 2.4;
+    }
+    for (const [uid, mesh] of droppedMeshes) {
+      if (!activeDropIds.has(uid)) {
+        worldRoot.remove(mesh);
+        droppedMeshes.delete(uid);
+      }
+    }
+
+    // Sync rolling watermelon & piercing turkey projectiles
+    const activeProjIds = new Set();
+    for (const p of state.itemWorld.projectiles) {
+      activeProjIds.add(p.uid);
+      let mesh = projectileMeshes.get(p.uid);
+      if (!mesh) {
+        mesh = createHazardMesh(p.kind || 'watermelon');
+        worldRoot.add(mesh);
+        projectileMeshes.set(p.uid, mesh);
+      }
+      mesh.position.set(p.x, 0, p.z);
+      mesh.rotation.y = Math.atan2(p.vx, p.vz);
+      mesh.rotation.x = p.kind === 'turkey' ? 0 : p.spinAngle;
+    }
+    for (const [uid, mesh] of projectileMeshes) {
+      if (!activeProjIds.has(uid)) {
+        worldRoot.remove(mesh);
+        projectileMeshes.delete(uid);
+      }
+    }
+
+    // Sync oil slicks & flour clouds
+    const activeSlickIds = new Set();
+    for (const s of state.itemWorld.slicks) {
+      activeSlickIds.add(s.uid);
+      let mesh = slickMeshes.get(s.uid);
+      if (!mesh) {
+        mesh = createHazardMesh(s.kind || 'oil');
+        mesh.position.set(s.x, 0, s.z);
+        worldRoot.add(mesh);
+        slickMeshes.set(s.uid, mesh);
+      }
+    }
+    for (const [uid, mesh] of slickMeshes) {
+      if (!activeSlickIds.has(uid)) {
+        worldRoot.remove(mesh);
+        slickMeshes.delete(uid);
+      }
+    }
+
+    // Sync TP trailing ribbons behind owners
+    const activeTrailIds = new Set();
+    const racerById = new Map(state.racers.map((r) => [r.id, r]));
+    for (const tr of state.itemWorld.trails) {
+      activeTrailIds.add(tr.uid);
+      const owner = racerById.get(tr.ownerId);
+      let mesh = trailMeshes.get(tr.uid);
+      if (!mesh) {
+        mesh = createHazardMesh('tp');
+        worldRoot.add(mesh);
+        trailMeshes.set(tr.uid, mesh);
+      }
+      if (owner) {
+        const fx = Math.sin(owner.heading);
+        const fz = Math.cos(owner.heading);
+        mesh.position.set(owner.x - fx * 3.1, 0.12, owner.z - fz * 3.1);
+        mesh.rotation.y = owner.heading;
+      }
+    }
+    for (const [uid, mesh] of trailMeshes) {
+      if (!activeTrailIds.has(uid)) {
+        worldRoot.remove(mesh);
+        trailMeshes.delete(uid);
+      }
+    }
+
+    scenery.updateScenery(
+      {
+        ...state,
+        firstFinished: state.firstFinishTime !== null,
+        pyramidCollapsed: state.stock.pyramidCollapsed,
+        playerLoad: getBasketLoad(state.player.basket),
+      },
+      dt
+    );
+    effects.update(state.racers, events, dt, reducedMotion);
+  }
+
+  return { setTheField, follow };
+}
