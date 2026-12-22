@@ -15,6 +15,26 @@ function formatRank(rank) {
   return `${n}TH`;
 }
 
+const UPGRADE_SLOTS = Object.freeze([
+  Object.freeze({ key: 'wheels', label: 'WHEELS' }),
+  Object.freeze({ key: 'basket', label: 'BASKET' }),
+  Object.freeze({ key: 'sneakers', label: 'KICKS' }),
+  Object.freeze({ key: 'gloves', label: 'GLOVES' }),
+]);
+
+const MAX_UPGRADE_LEVEL = 3;
+
+function sanitizeUpgradeLevels(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const clamp = (v) => Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(Number(v) || 0)));
+  return {
+    wheels: clamp(src.wheels),
+    basket: clamp(src.basket),
+    sneakers: clamp(src.sneakers),
+    gloves: clamp(src.gloves),
+  };
+}
+
 export function createCheckoutReceipt(container, callbacks = {}) {
   if (!container) throw new Error('createCheckoutReceipt requires a container element');
 
@@ -27,6 +47,7 @@ export function createCheckoutReceipt(container, callbacks = {}) {
   let summaryDelay = 0.45;
   let finishDelay = 0.55;
   let refs = null;
+  let stampState = null;
 
   function buildShell() {
     container.innerHTML = `
@@ -76,6 +97,10 @@ export function createCheckoutReceipt(container, callbacks = {}) {
                 <span data-ref="stampHint">COLLECT 6 STAMPS</span>
               </div>
               <div class="stamp-slots" data-ref="stampSlots"></div>
+              <div class="stamp-upgrade-box" data-ref="upgradeBox" hidden>
+                <div class="stamp-upgrade-head">REDEEM 6 STAMPS — PICK AN UPGRADE</div>
+                <div class="stamp-upgrade-row" data-ref="upgradeRow"></div>
+              </div>
             </div>
           </div>
 
@@ -118,7 +143,124 @@ export function createCheckoutReceipt(container, callbacks = {}) {
     price.textContent = `$${numericPrice}`;
     row.append(label, price);
     refs.itemList.appendChild(row);
+    refs.itemList.scrollTop = refs.itemList.scrollHeight;
     refs.body.scrollTop = refs.body.scrollHeight;
+  }
+
+  function renderStampCard() {
+    if (!stampState) return;
+    const { totalStamps, spentStamps, stampsEarned, upgrades, upgradeReady, redeemedNote } = stampState;
+    const unspent = Math.max(0, totalStamps - spentStamps);
+    const hasAnyAvailable = UPGRADE_SLOTS.some((s) => upgrades[s.key] < MAX_UPGRADE_LEVEL);
+    const showPicker = Boolean(upgradeReady) && hasAnyAvailable;
+    const filledSlots = showPicker
+      ? 6
+      : unspent >= 6
+        ? 6
+        : unspent % 6;
+    const newStart = Math.max(0, filledSlots - Math.min(stampsEarned, filledSlots));
+
+    if (redeemedNote) {
+      refs.stampHint.textContent = redeemedNote;
+    } else if (showPicker) {
+      refs.stampHint.textContent = data?.nextUpgradeHint || 'UPGRADE READY! (6 STAMPS)';
+    } else if (!hasAnyAvailable) {
+      refs.stampHint.textContent = 'ALL UPGRADES MAXED!';
+    } else {
+      const rem = 6 - (unspent % 6);
+      refs.stampHint.textContent =
+        spentStamps === (Math.max(0, Math.round(Number(data?.spentStamps) || 0))) && data?.nextUpgradeHint
+          ? data.nextUpgradeHint
+          : `${rem} ${rem === 1 ? 'STAMP' : 'STAMPS'} TO UPGRADE`;
+    }
+
+    refs.stampSlots.innerHTML = '';
+    for (let i = 0; i < 6; i += 1) {
+      const slot = document.createElement('div');
+      const isFilled = i < filledSlots;
+      const isNew = isFilled && i >= newStart && stampsEarned > 0 && !redeemedNote;
+      slot.className = `stamp-slot${isFilled ? ' is-stamped' : ''}${isNew ? ' is-new' : ''}`;
+      slot.textContent = isFilled ? '★' : String(i + 1);
+      refs.stampSlots.appendChild(slot);
+    }
+
+    refs.upgradeBox.hidden = !showPicker;
+    refs.upgradeRow.innerHTML = '';
+    if (showPicker) {
+      for (const spec of UPGRADE_SLOTS) {
+        const level = upgrades[spec.key];
+        const isMax = level >= MAX_UPGRADE_LEVEL;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `stamp-upgrade-btn${isMax ? ' is-max' : ''}`;
+        btn.dataset.slot = spec.key;
+        btn.disabled = isMax;
+        btn.innerHTML = `<span class="stamp-upgrade-name">${spec.label}</span> <span class="stamp-upgrade-lv">${isMax ? 'MAX' : `LV ${level}`}</span>`;
+        if (!isMax) {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            handleSelectUpgrade(spec.key, spec.label);
+          });
+        }
+        refs.upgradeRow.appendChild(btn);
+      }
+    }
+  }
+
+  function handleSelectUpgrade(slotKey, slotLabel) {
+    if (!stampState || !stampState.upgradeReady) return;
+    if (stampState.upgrades[slotKey] >= MAX_UPGRADE_LEVEL) return;
+
+    const result = callbacks.onSelectUpgrade?.(slotKey);
+    if (result && typeof result === 'object' && result.ok === false) {
+      return;
+    }
+
+    const returnedProgress =
+      result && typeof result === 'object'
+        ? (result.progress && typeof result.progress === 'object' ? result.progress : result)
+        : null;
+
+    const nextUpgrades =
+      returnedProgress && returnedProgress.upgrades && typeof returnedProgress.upgrades === 'object'
+        ? sanitizeUpgradeLevels(returnedProgress.upgrades)
+        : {
+            ...stampState.upgrades,
+            [slotKey]: Math.min(MAX_UPGRADE_LEVEL, stampState.upgrades[slotKey] + 1),
+          };
+
+    const nextTotalStamps =
+      returnedProgress && Number.isFinite(Number(returnedProgress.totalStamps))
+        ? Math.max(0, Math.round(Number(returnedProgress.totalStamps)))
+        : stampState.totalStamps;
+
+    const nextSpentStamps =
+      returnedProgress && Number.isFinite(Number(returnedProgress.spentStamps))
+        ? Math.max(0, Math.round(Number(returnedProgress.spentStamps)))
+        : stampState.spentStamps + 6;
+
+    const remainingUnspent = Math.max(0, nextTotalStamps - nextSpentStamps);
+    const hasOpenSlot = UPGRADE_SLOTS.some((s) => nextUpgrades[s.key] < MAX_UPGRADE_LEVEL);
+    const nextReady =
+      returnedProgress && typeof returnedProgress.upgradeReady === 'boolean'
+        ? returnedProgress.upgradeReady && hasOpenSlot
+        : remainingUnspent >= 6 && hasOpenSlot;
+
+    const newLv = nextUpgrades[slotKey];
+    stampState = {
+      ...stampState,
+      totalStamps: nextTotalStamps,
+      spentStamps: nextSpentStamps,
+      stampsEarned: 0,
+      upgrades: nextUpgrades,
+      upgradeReady: nextReady,
+      redeemedNote: `${slotLabel} ${newLv >= MAX_UPGRADE_LEVEL ? 'MAX!' : `LV ${newLv}!`}`,
+    };
+
+    renderStampCard();
+    if (!nextReady) {
+      refs.btnAgain.focus();
+    }
   }
 
   function revealSummary() {
@@ -153,20 +295,20 @@ export function createCheckoutReceipt(container, callbacks = {}) {
     }
 
     const totalStamps = Math.max(0, Math.round(Number(data.totalStamps) || 0));
+    const spentStamps = Math.max(0, Math.round(Number(data.spentStamps) || 0));
     const stampsEarned = Math.max(0, Math.round(Number(data.stampsEarned) || 0));
-    const filledSlots = totalStamps === 0 ? 0 : totalStamps % 6 === 0 ? 6 : totalStamps % 6;
-    const newStart = Math.max(0, filledSlots - Math.min(stampsEarned, filledSlots));
+    const upgrades = sanitizeUpgradeLevels(data.upgrades);
+    const upgradeReady = Boolean(data.upgradeReady);
 
-    refs.stampHint.textContent = data.nextUpgradeHint || `${filledSlots}/6 STAMPS`;
-    refs.stampSlots.innerHTML = '';
-    for (let i = 0; i < 6; i += 1) {
-      const slot = document.createElement('div');
-      const isFilled = i < filledSlots;
-      const isNew = isFilled && i >= newStart && stampsEarned > 0;
-      slot.className = `stamp-slot${isFilled ? ' is-stamped' : ''}${isNew ? ' is-new' : ''}`;
-      slot.textContent = isFilled ? '★' : String(i + 1);
-      refs.stampSlots.appendChild(slot);
-    }
+    stampState = {
+      totalStamps,
+      spentStamps,
+      stampsEarned,
+      upgrades,
+      upgradeReady,
+      redeemedNote: '',
+    };
+    renderStampCard();
 
     refs.resultsBlock.hidden = false;
     refs.skipHint.hidden = true;
@@ -203,7 +345,11 @@ export function createCheckoutReceipt(container, callbacks = {}) {
         skipAnimation();
         return;
       }
-      if (document.activeElement !== refs.btnMenu) {
+      const active = document.activeElement;
+      if (active && active.classList?.contains('stamp-upgrade-btn')) {
+        return;
+      }
+      if (active !== refs.btnMenu) {
         e.preventDefault();
         callbacks.onRaceAgain?.();
       }
@@ -231,8 +377,10 @@ export function createCheckoutReceipt(container, callbacks = {}) {
     refs.shopBonus.hidden = true;
     refs.summaryBlock.hidden = true;
     refs.resultsBlock.hidden = true;
+    refs.upgradeBox.hidden = true;
     refs.actions.hidden = true;
     refs.skipHint.hidden = false;
+    stampState = null;
 
     container.hidden = false;
     if (!visible) {

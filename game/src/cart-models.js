@@ -11,37 +11,47 @@ import {
   mergeColoredParts,
 } from './ink-outline.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
+import { createAnimatedShopperRig } from './shopper-animation.js';
 
 const NUMBER_PLATE_CACHE = new Map();
 let sharedSpinStarMat = null;
 
 const box = (w, h, d, colorHex, pos, rot) => ({ geo: new THREE.BoxGeometry(w, h, d), colorHex, pos, rot });
 const cyl = (rt, rb, h, seg, colorHex, pos, rot) => ({ geo: new THREE.CylinderGeometry(rt, rb, h, seg), colorHex, pos, rot });
-const sph = (r, ws, hs, colorHex, pos, phiLen, thetaLen) => ({
-  geo: new THREE.SphereGeometry(r, ws, hs, 0, phiLen ?? Math.PI * 2, 0, thetaLen ?? Math.PI), colorHex, pos,
-});
 
-// 20 deterministic stack slots rising inside and towering ABOVE the rear wire basket
-const STACK_SLOTS = (() => {
-  const slots = [];
-  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-  for (let layer = 0; layer < 3; layer++) {
-    const spread = 0.25 - layer * 0.025;
-    for (let c = 0; c < 4; c++) {
-      slots.push({
-        x: corners[c][0] * spread, y: layer * 0.42, z: corners[c][1] * (spread - layer * 0.03),
-        ry: ((layer * 4 + c) % 2 === 0 ? 1 : -1) * (0.14 + (c % 3) * 0.06), rz: 0,
-      });
-    }
-  }
-  const peak = [
-    [-0.15, 1.24, -0.06, 0.32, 0.06], [0.16, 1.24, 0.06, -0.28, -0.05], [0, 1.62, -0.04, 0.18, 0.07],
-    [-0.12, 1.98, 0.04, -0.24, -0.08], [0.12, 2.02, -0.04, 0.22, 0.08], [0, 2.38, 0, 0.1, -0.06],
-    [0, 2.74, 0, -0.2, 0.06], [0, 3.08, 0, 0.26, -0.05],
-  ];
-  for (const [x, y, z, ry, rz] of peak) slots.push({ x, y, z, ry, rz });
-  return slots;
-})();
+function mergeAndDispose(parts) {
+  const merged = mergeColoredParts(parts);
+  for (const part of parts) part.geo.dispose();
+  return merged;
+}
+
+// 23 deterministic stack slots: first 4 goods visibly pile ABOVE the basket rim
+// (y = 0.25, 0.62, 1.02, 1.38) so LOAD 10..20 reads unmistakably even at 250px width.
+const STACK_SLOTS = Object.freeze([
+  { x: -0.14, y: 0.25, z: -0.1, ry: 0.16, rz: 0.03 },
+  { x: 0.14, y: 0.62, z: 0.08, ry: -0.22, rz: -0.04 },
+  { x: -0.06, y: 1.02, z: -0.04, ry: 0.26, rz: 0.05 },
+  { x: 0.1, y: 1.38, z: 0.04, ry: -0.28, rz: -0.06 },
+  { x: -0.26, y: 0.28, z: 0.2, ry: -0.18, rz: 0.03 },
+  { x: 0.26, y: 0.28, z: -0.22, ry: 0.2, rz: -0.03 },
+  { x: -0.24, y: 0.66, z: 0.16, ry: 0.24, rz: 0.05 },
+  { x: 0.24, y: 0.66, z: -0.18, ry: -0.2, rz: -0.05 },
+  { x: -0.2, y: 1.06, z: 0.14, ry: -0.25, rz: 0.06 },
+  { x: 0.2, y: 1.06, z: -0.14, ry: 0.22, rz: -0.06 },
+  { x: -0.16, y: 1.42, z: -0.1, ry: 0.18, rz: 0.07 },
+  { x: 0.16, y: 1.46, z: 0.1, ry: -0.24, rz: -0.07 },
+  { x: 0, y: 1.76, z: -0.02, ry: 0.14, rz: 0.06 },
+  { x: -0.14, y: 2.08, z: 0.06, ry: -0.22, rz: -0.07 },
+  { x: 0.14, y: 2.12, z: -0.06, ry: 0.24, rz: 0.07 },
+  { x: 0, y: 2.42, z: 0, ry: -0.16, rz: -0.06 },
+  { x: -0.1, y: 2.74, z: -0.04, ry: 0.2, rz: 0.06 },
+  { x: 0.1, y: 2.78, z: 0.04, ry: -0.2, rz: -0.06 },
+  { x: 0, y: 3.08, z: 0, ry: 0.18, rz: 0.05 },
+  { x: 0, y: 3.4, z: 0, ry: -0.22, rz: -0.05 },
+  { x: 0, y: 3.72, z: 0, ry: 0.16, rz: 0.05 },
+  { x: 0, y: 4.04, z: 0, ry: -0.18, rz: -0.05 },
+  { x: 0, y: 4.36, z: 0, ry: 0.22, rz: 0.04 },
+]);
 
 function buildCartChassisGeometry(colorHex) {
   const parts = [
@@ -76,7 +86,45 @@ function buildCartChassisGeometry(colorHex) {
     const x = -0.38 + i * 0.38;
     parts.push(box(0.04, 0.62, 0.04, HEX.ink, [x, 0.9, -1.25], [0.07, 0, 0]), box(0.04, 0.64, 0.04, HEX.ink, [x, 0.92, 0.21], [-0.07, 0, 0]));
   }
-  return mergeColoredParts(parts);
+  return mergeAndDispose(parts);
+}
+
+function buildBasketExtensionGeometry(colorHex, basketLevel) {
+  const extH = 0.24 + (basketLevel - 1) * 0.09;
+  const topY = 1.26 + extH;
+  const midY = 1.26 + extH * 0.5;
+  const capHex = basketLevel >= 2 ? HEX.mustard : colorHex;
+  const parts = [
+    // Upper extended perimeter rails
+    box(1.52, 0.085, 0.085, colorHex, [0, topY, -1.28]),
+    box(1.52, 0.085, 0.085, colorHex, [0, topY, 0.24]),
+    box(0.085, 0.085, 1.58, colorHex, [-0.73, topY, -0.52]),
+    box(0.085, 0.085, 1.58, colorHex, [0.73, topY, -0.52]),
+    // Corner upright posts & chunky corner caps
+    cyl(0.045, 0.045, extH, 6, colorHex, [-0.72, midY, -1.28]),
+    cyl(0.045, 0.045, extH, 6, colorHex, [0.72, midY, -1.28]),
+    cyl(0.045, 0.045, extH, 6, colorHex, [-0.72, midY, 0.24]),
+    cyl(0.045, 0.045, extH, 6, colorHex, [0.72, midY, 0.24]),
+    box(0.13, 0.11, 0.13, capHex, [-0.73, topY, -1.28]),
+    box(0.13, 0.11, 0.13, capHex, [0.73, topY, -1.28]),
+    box(0.13, 0.11, 0.13, capHex, [-0.73, topY, 0.24]),
+    box(0.13, 0.11, 0.13, capHex, [0.73, topY, 0.24]),
+  ];
+  for (let i = 0; i < 4; i++) {
+    const z = -1.04 + i * 0.36;
+    parts.push(
+      box(0.038, extH, 0.038, HEX.ink, [-0.73, midY, z]),
+      box(0.038, extH, 0.038, HEX.ink, [0.73, midY, z])
+    );
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = -0.38 + i * 0.38;
+    parts.push(
+      box(0.038, extH, 0.038, HEX.ink, [x, midY, -1.28]),
+      box(0.038, extH, 0.038, HEX.ink, [x, midY, 0.24])
+    );
+  }
+  return mergeAndDispose(parts);
 }
 
 function buildAxleGeometry() {
@@ -88,43 +136,7 @@ function buildAxleGeometry() {
       box(0.275, 0.22, 0.055, HEX.ink, [x, 0, 0])
     );
   }
-  return mergeColoredParts(parts);
-}
-
-function buildHatParts(hatStyle, hatHex, colorHex) {
-  if (hatStyle === 'cap') return [sph(0.28, 10, 7, hatHex, [0, 1.04, 0], Math.PI * 2, Math.PI * 0.55), box(0.38, 0.06, 0.32, hatHex, [0, 1.05, 0.24], [0.12, 0, 0]), sph(0.06, 6, 5, HEX.paper, [0, 1.32, 0])];
-  if (hatStyle === 'sunhat') return [cyl(0.54, 0.56, 0.06, 12, hatHex, [0, 1.06, 0]), cyl(0.24, 0.29, 0.24, 10, hatHex, [0, 1.18, 0]), cyl(0.295, 0.295, 0.08, 10, HEX.tomato, [0, 1.12, 0])];
-  if (hatStyle === 'ushanka') return [box(0.56, 0.32, 0.54, hatHex, [0, 1.16, -0.02]), box(0.14, 0.36, 0.26, hatHex, [-0.31, 0.92, -0.02], [0, 0, -0.14]), box(0.14, 0.36, 0.26, hatHex, [0.31, 0.92, -0.02], [0, 0, 0.14]), box(0.24, 0.14, 0.08, HEX.mustard, [0, 1.18, 0.25])];
-  if (hatStyle === 'visor') return [cyl(0.28, 0.28, 0.12, 10, hatHex, [0, 1.06, 0]), box(0.46, 0.055, 0.34, hatHex, [0, 1.04, 0.26], [0.16, 0, 0]), sph(0.22, 8, 6, HEX.wood, [0, 1.18, -0.03])];
-  if (hatStyle === 'beanie') return [sph(0.29, 10, 7, hatHex, [0, 1.02, 0], Math.PI * 2, Math.PI * 0.62), cyl(0.3, 0.3, 0.11, 10, HEX.paper, [0, 1.02, 0]), sph(0.12, 8, 6, HEX.mustard, [0, 1.34, 0])];
-  if (hatStyle === 'beret') return [cyl(0.4, 0.34, 0.15, 10, hatHex, [-0.05, 1.15, 0], [0.06, 0, 0.28]), cyl(0.035, 0.035, 0.12, 6, HEX.ink, [-0.08, 1.26, 0], [0, 0, 0.28])];
-  return [sph(0.32, 10, 8, hatHex, [0, 1.0, 0]), box(0.12, 0.38, 0.64, colorHex === hatHex ? HEX.tomato : colorHex, [0, 1.15, 0]), box(0.52, 0.15, 0.22, HEX.ink, [0, 1.0, 0.24])];
-}
-
-function buildShopperGeometry({ colorHex, hatStyle, hatHex }) {
-  const parts = [
-    box(0.62, 0.64, 0.42, colorHex, [0, 0.36, 0]),
-    box(0.66, 0.13, 0.46, HEX.paper, [0, 0.64, 0]),
-    box(0.16, 0.18, 0.56, colorHex, [-0.36, 0.5, 0.26], [0.22, -0.14, 0]),
-    box(0.16, 0.18, 0.56, colorHex, [0.36, 0.5, 0.26], [0.22, 0.14, 0]),
-  ];
-  if (hatStyle === 'twin-caps') {
-    for (const sx of [-0.23, 0.23]) {
-      parts.push(
-        sph(0.19, 9, 7, HEX.paperLight, [sx, 0.92, 0.02]),
-        sph(0.21, 9, 6, hatHex, [sx, 0.97, 0.02], Math.PI * 2, Math.PI * 0.56),
-        box(0.26, 0.05, 0.22, hatHex, [sx, 0.98, 0.19], [0.12, 0, 0]),
-        box(0.05, 0.05, 0.05, HEX.ink, [sx - 0.06, 0.93, 0.19]), box(0.05, 0.05, 0.05, HEX.ink, [sx + 0.06, 0.93, 0.19])
-      );
-    }
-  } else {
-    parts.push(
-      sph(0.26, 10, 8, HEX.paperLight, [0, 0.96, 0.02]),
-      box(0.065, 0.07, 0.06, HEX.ink, [-0.09, 0.97, 0.25]), box(0.065, 0.07, 0.06, HEX.ink, [0.09, 0.97, 0.25]),
-      ...buildHatParts(hatStyle, hatHex, colorHex)
-    );
-  }
-  return mergeColoredParts(parts);
+  return mergeAndDispose(parts);
 }
 
 function getNumberPlateMaterial(number, colorHex) {
@@ -173,7 +185,7 @@ function getSpinStarMaterial() {
 }
 
 const chassisGeoCache = new Map();
-const shopperGeoCache = new Map();
+const basketExtGeoCache = new Map();
 let sharedAxleGeo = null;
 let sharedPlateGeo = null;
 
@@ -182,6 +194,14 @@ function getCachedChassisGeo(colorHex) {
     chassisGeoCache.set(colorHex, buildCartChassisGeometry(colorHex));
   }
   return chassisGeoCache.get(colorHex);
+}
+
+function getCachedBasketExtGeo(colorHex, basketLevel) {
+  const key = `${colorHex}_${basketLevel}`;
+  if (!basketExtGeoCache.has(key)) {
+    basketExtGeoCache.set(key, buildBasketExtensionGeometry(colorHex, basketLevel));
+  }
+  return basketExtGeoCache.get(key);
 }
 
 function getCachedAxleGeo() {
@@ -194,15 +214,14 @@ function getCachedPlateGeo() {
   return sharedPlateGeo;
 }
 
-function getCachedShopperGeo(racerSpec) {
-  const key = `${racerSpec.id}_${racerSpec.hatStyle}_${racerSpec.hatHex}`;
-  if (!shopperGeoCache.has(key)) {
-    shopperGeoCache.set(key, buildShopperGeometry(racerSpec));
-  }
-  return shopperGeoCache.get(key);
+function clampLevel(raw) {
+  return Math.max(0, Math.min(3, Math.floor(Number(raw) || 0)));
 }
 
-export function createCartRig(racerSpec) {
+export function createCartRig(racerSpec, upgrades = {}) {
+  const wheelsLevel = clampLevel(upgrades?.wheels ?? upgrades?.wheelsLevel);
+  const basketLevel = clampLevel(upgrades?.basket ?? upgrades?.basketLevel);
+
   const group = new THREE.Group();
   group.name = `cart_${racerSpec.id}`;
   const bodyPivot = new THREE.Group();
@@ -212,6 +231,13 @@ export function createCartRig(racerSpec) {
   addInkOutline(chassisMesh, 0.028);
   bodyPivot.add(chassisMesh);
 
+  if (basketLevel >= 1) {
+    const extMesh = new THREE.Mesh(getCachedBasketExtGeo(racerSpec.colorHex, basketLevel), getVertexColorMatteMaterial());
+    extMesh.name = 'basket_extension';
+    addInkOutline(extMesh, 0.026);
+    bodyPivot.add(extMesh);
+  }
+
   const axleGeo = getCachedAxleGeo();
   const frontAxle = new THREE.Mesh(axleGeo, getVertexColorMatteMaterial());
   frontAxle.position.set(0, 0.3, 0.86);
@@ -219,6 +245,10 @@ export function createCartRig(racerSpec) {
   const rearAxle = new THREE.Mesh(axleGeo, getVertexColorMatteMaterial());
   rearAxle.position.set(0, 0.3, -0.86);
   addInkOutline(rearAxle, 0.028);
+  if (wheelsLevel >= 2) {
+    frontAxle.scale.x = 1.25;
+    rearAxle.scale.x = 1.25;
+  }
   group.add(frontAxle, rearAxle);
   const wheelMeshes = [frontAxle, rearAxle];
 
@@ -231,11 +261,8 @@ export function createCartRig(racerSpec) {
   numberPlate.userData.noOutline = true;
   bodyPivot.add(numberPlate);
 
-  const shopperGroup = new THREE.Group();
-  shopperGroup.position.set(0, 0.9, 0.56);
-  const shopperMesh = new THREE.Mesh(getCachedShopperGeo(racerSpec), getVertexColorMatteMaterial());
-  addInkOutline(shopperMesh, 0.028);
-  shopperGroup.add(shopperMesh);
+  const shopperRig = createAnimatedShopperRig(racerSpec, upgrades);
+  const shopperGroup = shopperRig.group;
   bodyPivot.add(shopperGroup);
 
   const basketGroup = new THREE.Group();
@@ -282,7 +309,7 @@ export function createCartRig(racerSpec) {
       const pool = meshPoolByKey.get(key);
       let mesh;
       if (pool && pool.length > 0) { mesh = pool.pop(); mesh.visible = true; }
-      else { mesh = createGoodMesh(item.goodId, { golden: Boolean(item.golden), withPriceTag: false, scale: 0.92 }); basketGroup.add(mesh); }
+      else { mesh = createGoodMesh(item.goodId, { golden: Boolean(item.golden), withPriceTag: false, scale: 0.96 }); basketGroup.add(mesh); }
       const slot = STACK_SLOTS[i];
       mesh.position.set(slot.x, slot.y, slot.z);
       mesh.rotation.set(0, slot.ry, slot.rz);
@@ -309,8 +336,8 @@ export function createCartRig(racerSpec) {
     const driftLean = racerState.drift?.active ? -racerState.drift.direction * 0.2 : 0;
     const targetLean = Math.max(-0.28, Math.min(0.28, (safeDt > 1e-4 ? dHeading / safeDt : 0) * 0.08 + driftLean));
     smoothLean += (targetLean - smoothLean) * Math.min(1, safeDt * 12);
-    shopperGroup.rotation.z = smoothLean;
     bodyPivot.rotation.z = smoothLean * 0.28;
+    shopperRig.updatePose(racerState, safeDt);
 
     syncBasketStack(racerState.basket?.items ?? []);
     if (bounceTimer > 0) {
@@ -333,5 +360,5 @@ export function createCartRig(racerSpec) {
     }
   }
 
-  return { group, basketGroup, shieldGroup, wheelMeshes, shopperGroup, numberPlate, spinStar, updateVisuals };
+  return { group, basketGroup, shieldGroup, wheelMeshes, shopperGroup, shopperRig, numberPlate, spinStar, updateVisuals };
 }

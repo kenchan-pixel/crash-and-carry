@@ -10,6 +10,10 @@ import { evaluateExpressLane } from './express-lane.js';
 import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { createItemWorld, useTopGoodAsItem, stepItemWorld } from './goods-as-items.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
+import { createPushState, beginStartPush, stepPushMechanic } from './push-start.js';
+import { computeCartUpgradeMods } from './cart-upgrades.js';
+import { computeShopperGearMods } from './shopper-gear.js';
+import { getStampCardView } from './stamp-card.js';
 import {
   computeCheckoutMultiplier,
   computeLiveMultiplierForRacer,
@@ -42,7 +46,11 @@ const SHOPPING_LISTS = [
   },
 ];
 
-function createRacerState(spec, slot, gridIndex) {
+function createRacerState(spec, slot, gridIndex, upgrades) {
+  const cartMods = computeCartUpgradeMods(upgrades);
+  const gearMods = computeShopperGearMods(upgrades);
+  const aiPushJitter =
+    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.skill >= 0.96 ? 0.07 : 0.10;
   return {
     id: spec.id,
     name: spec.name,
@@ -61,8 +69,12 @@ function createRacerState(spec, slot, gridIndex) {
     sector: 0,
     passedHalfway: false,
     liveRank: gridIndex + 1,
-    basket: createBasket(CART.loadCap),
+    basket: createBasket(cartMods.basketCapacity),
     drift: createDriftState(),
+    push: createPushState(),
+    cartMods,
+    gearMods,
+    aiPushJitter,
     shieldActive: false,
     spinTimer: 0,
     spinVisualAngle: 0,
@@ -103,8 +115,21 @@ export function createRaceSimulation(circuit, options = {}) {
     RACERS[0], // Kit (Player) P8
   ];
 
+  const playerUpgrades = options.upgrades ?? {};
+  const rivalUpgrades = {
+    wheels: Math.floor((Number(playerUpgrades.wheels) || 0) / 2),
+    basket: Math.floor((Number(playerUpgrades.basket) || 0) / 2),
+    sneakers: Math.floor((Number(playerUpgrades.sneakers) || 0) / 2),
+    gloves: Math.floor((Number(playerUpgrades.gloves) || 0) / 2),
+  };
+
   const racers = orderedSpecs.map((spec, idx) =>
-    createRacerState(spec, circuit.gridSlots[idx], idx)
+    createRacerState(
+      spec,
+      circuit.gridSlots[idx],
+      idx,
+      spec.isPlayer ? playerUpgrades : rivalUpgrades
+    )
   );
   const player = racers.find((r) => r.isPlayer);
   const stock = createShelfStock(circuit);
@@ -191,10 +216,8 @@ export function createRaceSimulation(circuit, options = {}) {
       if (state.gridTimer <= 0) {
         state.phase = 'racing';
         state.eventsQueue.push({ type: 'countdown-beep', step: 0, isGo: true });
-        if (playerInput.throttle > 0.3) {
-          applyBoost(state.player.drift, SIM.launchBoostDuration, SIM.launchBoostSpeed);
-          state.playerLaunchBoostUsed = true;
-          state.eventsQueue.push({ type: 'launch-boost', racerId: state.player.id, isPlayer: true });
+        for (const r of state.racers) {
+          beginStartPush(r.push, r.gearMods);
         }
       }
       return state.eventsQueue;
@@ -202,7 +225,7 @@ export function createRaceSimulation(circuit, options = {}) {
 
     state.raceElapsedSec += dt;
 
-    // 1. Step each racer's controls & physics; defer final finish resolution to sort sub-tick crossings accurately
+    // 1. Step each racer's push-start rhythm, controls & physics; defer finish resolution for exact sub-tick order
     const tickFinishers = [];
     for (const racer of state.racers) {
       if (racer.pickupBounce > 0) racer.pickupBounce = Math.max(0, racer.pickupBounce - dt);
@@ -216,7 +239,26 @@ export function createRaceSimulation(circuit, options = {}) {
           ? { throttle: 0.2, brake: 0, steer: 0, drift: false, useItem: false }
           : computeRivalInput(racer, state, circuit, dt);
 
-      if (input.useItem && !racer.finished) {
+      // Step push-start / post-spin push-back-on for both player and AI rivals identically
+      const pushRes = stepPushMechanic(racer, {
+        dt,
+        wPressed: racer.isPlayer ? Boolean(input.pushTap) : false,
+        wHeld: racer.isPlayer ? input.throttle > 0.2 : true,
+        spacePressed: racer.isPlayer ? Boolean(input.hopTap) : false,
+        autoPush: racer.isPlayer ? Boolean(input.autoPush) : false,
+        aiTimingError: racer.isPlayer ? null : state.rng.range(-racer.aiPushJitter, racer.aiPushJitter),
+        load: getBasketLoad(racer.basket),
+        gearMods: racer.gearMods,
+      });
+      if (pushRes.event) {
+        state.eventsQueue.push(pushRes.event);
+        if (pushRes.event.type === 'push-hop' && pushRes.event.boostDuration > 0) {
+          applyBoost(racer.drift, pushRes.event.boostDuration, pushRes.event.boostSpeed);
+        }
+      }
+
+      const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
+      if (input.useItem && !racer.finished && !isPushingNow) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld);
         if (useEv) state.eventsQueue.push(useEv);
       }
@@ -419,6 +461,19 @@ export function createRaceSimulation(circuit, options = {}) {
       if (idx >= 0) displayRank = idx + 1;
     }
 
+    let pushPrompt = null;
+    if (state.phase === 'racing' && (p.push.mode === 'pushing' || p.push.mode === 'vaulting')) {
+      const clampedStep = Math.min(p.push.totalSteps, p.push.stepIndex + 1);
+      const progress = Math.max(0, Math.min(1, 1 - p.push.beatTimer / Math.max(0.1, p.push.stepInterval)));
+      pushPrompt = {
+        step: clampedStep,
+        totalSteps: p.push.totalSteps,
+        isHopStep: clampedStep === p.push.totalSteps,
+        progress,
+        feedback: p.push.lastFeedbackTimer > 0 ? p.push.lastFeedback : '',
+      };
+    }
+
     return {
       lap: p.lap,
       totalLaps: state.totalLaps,
@@ -437,6 +492,7 @@ export function createRaceSimulation(circuit, options = {}) {
       speed: Math.round(Math.max(0, p.speed)),
       phase: state.phase,
       countdownText,
+      pushPrompt,
       broadcastText:
         p.lap === state.totalLaps
           ? 'EVERYTHING MUST GO FAST'
@@ -466,11 +522,14 @@ export function createRaceSimulation(circuit, options = {}) {
     const shoppingListDone = state.shoppingList.check(state.player);
     const stampsEarned = computeStampsEarned(playerStanding.totalDue, shoppingListDone);
     const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
-    const rowPos = totalStamps % 6;
-    const rem = 6 - rowPos;
+    const stampView = getStampCardView({
+      ...progressBefore,
+      totalStamps,
+    });
+    const rem = 6 - (stampView.unspent % 6 || 6);
     const nextUpgradeHint =
-      totalStamps >= 6
-        ? 'CART UPGRADE READY!'
+      stampView.readyCount > 0
+        ? 'UPGRADE READY — PICK BELOW!'
         : `${rem} ${rem === 1 ? 'STAMP' : 'STAMPS'} TO UPGRADE`;
 
     return {
@@ -491,6 +550,9 @@ export function createRaceSimulation(circuit, options = {}) {
       standings,
       stampsEarned,
       totalStamps,
+      spentStamps: stampView.spentStamps,
+      upgradeReady: stampView.readyCount > 0,
+      upgrades: stampView.upgrades,
       nextUpgradeHint,
       shoppingListLabel: state.shoppingList.label,
       shoppingListDone,

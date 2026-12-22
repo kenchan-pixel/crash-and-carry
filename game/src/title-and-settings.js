@@ -10,16 +10,40 @@ const DEFAULT_SETTINGS = Object.freeze({
   autoPush: false,
 });
 
+const DEFAULT_UPGRADES = Object.freeze({
+  wheels: 0,
+  basket: 0,
+  sneakers: 0,
+  gloves: 0,
+});
+
 const DEFAULT_PROGRESS = Object.freeze({
   bestTotalDue: 0,
   racesCompleted: 0,
   wins: 0,
   totalStamps: 0,
+  spentStamps: 0,
+  upgrades: DEFAULT_UPGRADES,
 });
 
 function clamp01(val, fallback) {
   const n = Number(val);
   return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+}
+
+function clampUpgradeLevel(val) {
+  const n = Math.floor(Number(val) || 0);
+  return Math.max(0, Math.min(3, n));
+}
+
+function sanitizeUpgrades(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    wheels: clampUpgradeLevel(src.wheels),
+    basket: clampUpgradeLevel(src.basket),
+    sneakers: clampUpgradeLevel(src.sneakers),
+    gloves: clampUpgradeLevel(src.gloves),
+  };
 }
 
 function sanitizeSettings(raw) {
@@ -42,6 +66,8 @@ function sanitizeProgress(raw) {
     racesCompleted: Math.max(0, Math.round(Number(src.racesCompleted) || 0)),
     wins: Math.max(0, Math.round(Number(src.wins) || 0)),
     totalStamps: Math.max(0, Math.round(Number(src.totalStamps) || 0)),
+    spentStamps: Math.max(0, Math.round(Number(src.spentStamps) || 0)),
+    upgrades: sanitizeUpgrades(src.upgrades),
   };
 }
 
@@ -94,19 +120,24 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
 
   function loadProgress() {
     progress = sanitizeProgress(safeRead(PROGRESS_KEY) || progress);
-    return { ...progress };
+    return { ...progress, upgrades: { ...progress.upgrades } };
   }
 
   function saveProgress(patch = {}) {
     const cur = loadProgress();
+    const mergedUpgrades =
+      patch.upgrades && typeof patch.upgrades === 'object'
+        ? { ...cur.upgrades, ...patch.upgrades }
+        : cur.upgrades;
     const next = sanitizeProgress({
       ...cur,
       ...patch,
+      upgrades: mergedUpgrades,
       bestTotalDue: Math.max(cur.bestTotalDue, Number(patch.bestTotalDue) || 0),
     });
     progress = next;
     safeWrite(PROGRESS_KEY, next);
-    return { ...next };
+    return { ...next, upgrades: { ...next.upgrades } };
   }
 
   function renderTitle(saveNote) {
@@ -207,8 +238,9 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
           <div class="modal-banner">CONTROLS &amp; SETTINGS</div>
           <div class="controls-grid">
             <div>W / UP : GAS</div><div>S / DOWN : BRAKE / REV</div>
-            <div>A / D / ARROWS : STEER</div><div>SPACE / SHIFT : DRIFT BOOST</div>
-            <div>E / F / CLICK : THROW ITEM</div><div>R : RESTART · ESC : PAUSE</div>
+            <div>A / D / ARROWS : STEER</div><div>W (BEAT) + SPACE : PUSH START</div>
+            <div>SPACE / SHIFT : DRIFT BOOST</div><div>E / F / CLICK : THROW ITEM</div>
+            <div>R : RESTART</div><div>ESC : PAUSE / BACK</div>
           </div>
           <div class="setting-row"><label for="opt-music">MUSIC VOLUME</label><input id="opt-music" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume}"><span class="setting-val" data-val="music">${pct(settings.musicVolume)}</span></div>
           <div class="setting-row"><label for="opt-sfx">SFX VOLUME</label><input id="opt-sfx" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume}"><span class="setting-val" data-val="sfx">${pct(settings.sfxVolume)}</span></div>
@@ -253,20 +285,31 @@ export function createTitleAndSettings({ titleRoot, pauseRoot, settingsRoot, cal
 
   window.addEventListener('keydown', (e) => {
     if (settingsVisible) {
+      if (e.repeat) return;
       if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hideSettings(); }
       return;
     }
     if (pauseVisible) {
-      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hidePause(); callbacks.onResume?.(); }
-      else if (e.code === 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); hidePause(); callbacks.onRestart?.(); }
-      else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveFocus(pauseRoot, 1); }
+      if (e.code === 'Escape') {
+        if (e.repeat) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        hidePause();
+        callbacks.onResume?.();
+      } else if (e.code === 'KeyR') {
+        if (e.repeat) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        hidePause();
+        callbacks.onRestart?.();
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveFocus(pauseRoot, 1); }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveFocus(pauseRoot, -1); }
       return;
     }
     if (titleVisible) {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveFocus(titleRoot, 1); }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveFocus(titleRoot, -1); }
-      else if ((e.code === 'Enter' || e.code === 'Space') && !titleRoot.contains(document.activeElement)) {
+      else if (!e.repeat && (e.code === 'Enter' || e.code === 'Space') && !titleRoot.contains(document.activeElement)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         hideTitle();

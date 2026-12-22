@@ -4,6 +4,7 @@
 import { CART, DRIFT, EXPRESS_LANE } from './tuning.js';
 import { computeLoadPerformance, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
+import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
 
 function normalizeAngle(rad) {
   let a = rad;
@@ -14,9 +15,19 @@ function normalizeAngle(rad) {
 
 export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
+  const cartMods = racer.cartMods ?? {};
+  const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1);
+  const effectiveTurnRate = perf.turnRate * (cartMods.cornerTurnMult ?? 1);
+  const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
+  const pushing = racer.push && (racer.push.mode === 'pushing' || racer.push.mode === 'vaulting');
 
-  if (racer.invulnTimer > 0) {
+  if (pushing) {
+    // Stay invulnerable throughout post-spin push-back-on + 1.0s grace after seating
+    if (racer.invulnTimer > 0) {
+      racer.invulnTimer = Math.max(racer.invulnTimer, 1.0);
+    }
+  } else if (racer.invulnTimer > 0) {
     racer.invulnTimer = Math.max(0, racer.invulnTimer - dt);
   }
   if (racer.slowTimer > 0) {
@@ -24,25 +35,44 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     if (racer.slowTimer === 0) racer.slowFactor = 1.0;
   }
 
+  const allowDrift =
+    input.drift &&
+    !pushing &&
+    !(racer.push && racer.push.requireSpaceRelease);
+
   const driftRes = stepDrift(racer.drift, {
     dt,
     speed: racer.speed,
     steerInput: input.steer,
-    driftHeld: input.drift,
+    driftHeld: allowDrift,
     spinning,
   });
 
   if (spinning) {
     racer.spinTimer = Math.max(0, racer.spinTimer - dt);
     racer.speed = Math.max(0, racer.speed - CART.brakeDecel * 0.55 * dt);
-    racer.spinVisualAngle = (1 - racer.spinTimer / 0.9) * Math.PI * 2;
+    const totalSpinDur = 0.9 + (cartMods.extraSpinSec ?? 0);
+    racer.spinVisualAngle = (1 - racer.spinTimer / Math.max(0.2, totalSpinDur)) * Math.PI * 2;
+    if (prevSpinTimer > 0 && racer.spinTimer === 0 && racer.push) {
+      beginPostSpinPush(racer.push, racer.gearMods);
+      racer.invulnTimer = Math.max(racer.invulnTimer, 1.4);
+    }
+  } else if (pushing) {
+    racer.spinVisualAngle = 0;
+    // During push-start/vaulting, speed comes from rhythmic push impulses with gentle roll decay
+    racer.speed = Math.max(0, racer.speed - CART.coastDecel * 0.25 * dt);
+    const speedFactor = Math.min(1, Math.abs(racer.speed) / 5.0);
+    racer.heading = normalizeAngle(
+      racer.heading - input.steer * effectiveTurnRate * 0.65 * speedFactor * dt
+    );
   } else {
     racer.spinVisualAngle = 0;
 
-    // Target speed caps with load, boost, and oil/TP/barrier slowdowns
+    // Target speed caps with load, boost, stumble, and oil/TP/barrier slowdowns
     const activeSlow = racer.slowTimer > 0 ? racer.slowFactor : 1.0;
+    const stumbleMult = racer.push && racer.push.stumbleTimer > 0 ? 0.78 : 1.0;
     const driftHold = racer.drift.active ? DRIFT.speedHoldFactor : 1.0;
-    const maxForward = (perf.topSpeed * driftHold + racer.drift.boostBonus) * activeSlow;
+    const maxForward = (effectiveTopSpeed * driftHold + racer.drift.boostBonus) * activeSlow * stumbleMult;
 
     if (input.throttle > 0) {
       const boostAccel = racer.drift.boostTimer > 0 ? 1.55 : 1.0;
@@ -70,13 +100,11 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     const reverseSign = racer.speed < -0.1 ? -1 : 1;
     let effectiveSteer = input.steer;
     if (racer.drift.active) {
-      // Drift locks baseline turn into drift direction while letting player widen or tighten
       effectiveSteer = racer.drift.direction * 0.62 + input.steer * 0.68;
     }
     const turnMult = racer.drift.active ? DRIFT.turnMultiplier : 1.0;
-    // Left steer (+1 in standard right-handed Y-up increases heading CCW; keep steer -1=left, +1=right -> subtract)
     racer.heading = normalizeAngle(
-      racer.heading - effectiveSteer * perf.turnRate * turnMult * speedFactor * reverseSign * dt
+      racer.heading - effectiveSteer * effectiveTurnRate * turnMult * speedFactor * reverseSign * dt
     );
   }
 
@@ -138,6 +166,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
       racer.z = safe.z;
       racer.heading = safe.heading;
       racer.speed = 6.0;
+      if (racer.push) forceSeatImmediately(racer.push);
       cancelDriftCharge(racer.drift);
     }
   } else {

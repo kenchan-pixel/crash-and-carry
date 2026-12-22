@@ -69,6 +69,25 @@ export function createRaceHud(container) {
     <div class="hud-countdown" data-ref="countdown" hidden></div>
     <div class="hud-first-tip" data-ref="firstTip" hidden></div>
 
+    <div class="hud-push-prompt" data-ref="pushPrompt" hidden role="status" aria-live="polite">
+      <div class="push-torn push-torn--top" aria-hidden="true"></div>
+      <div class="push-inner">
+        <div class="push-head">
+          <span class="push-headline" data-ref="pushHeadline">PUSH 1 OF 4 · TAP W!</span>
+          <span class="push-feedback" data-ref="pushFeedback" hidden></span>
+        </div>
+        <div class="push-row">
+          <div class="push-steps" data-ref="pushSteps"></div>
+          <div class="push-beat-track" aria-hidden="true">
+            <div class="push-beat-zone"></div>
+            <div class="push-beat-fill" data-ref="pushBeatFill"></div>
+            <div class="push-beat-marker" data-ref="pushBeatMarker"></div>
+          </div>
+        </div>
+      </div>
+      <div class="push-torn push-torn--bottom" aria-hidden="true"></div>
+    </div>
+
     <footer class="hud-bottom" aria-label="CART TELEMETRY">
       <div class="hud-bottom-main">
         <div class="hud-panel">
@@ -114,8 +133,27 @@ export function createRaceHud(container) {
 
   let builtLoadCap = 0;
   let loadCells = [];
+  let builtPushSteps = 0;
+  let pushStepCells = [];
   let toastTimer = null;
   const cache = Object.create(null);
+
+  function ensurePushSteps(totalSteps) {
+    const safeSteps = Math.max(1, Math.min(6, Math.round(totalSteps || 4)));
+    if (safeSteps === builtPushSteps) return;
+    builtPushSteps = safeSteps;
+    refs.pushSteps.innerHTML = '';
+    pushStepCells = [];
+    for (let i = 0; i < safeSteps; i += 1) {
+      const box = document.createElement('span');
+      box.className = 'push-step-box';
+      box.textContent = i === safeSteps - 1 ? 'HOP' : String(i + 1);
+      refs.pushSteps.appendChild(box);
+      pushStepCells.push(box);
+    }
+  }
+
+  ensurePushSteps(4);
 
   function setText(key, el, value) {
     const next = String(value);
@@ -244,7 +282,55 @@ export function createRaceHud(container) {
       refs.countdown.classList.toggle('is-go', /GO|SHOP/i.test(countdown));
     }
 
-    const tip = hudState.firstTip ? String(hudState.firstTip) : '';
+    const pushPrompt = hudState.pushPrompt && typeof hudState.pushPrompt === 'object' ? hudState.pushPrompt : null;
+    refs.pushPrompt.hidden = !pushPrompt;
+    if (pushPrompt) {
+      const totalSteps = Math.max(1, Math.min(6, Math.round(Number(pushPrompt.totalSteps) || 4)));
+      const step = Math.max(1, Math.min(totalSteps, Math.round(Number(pushPrompt.step) || 1)));
+      const isHopStep = Boolean(pushPrompt.isHopStep);
+      const progress = Math.max(0, Math.min(1, Number(pushPrompt.progress) || 0));
+      const feedback = pushPrompt.feedback ? String(pushPrompt.feedback) : '';
+      const autoPush = Boolean(pushPrompt.autoPush);
+
+      ensurePushSteps(totalSteps);
+      refs.pushPrompt.classList.toggle('is-hop', isHopStep);
+
+      const headline = isHopStep
+        ? `STEP ${step} OF ${totalSteps} · PRESS SPACE TO JUMP ON!`
+        : `PUSH ${step} OF ${totalSteps} · TAP W!`;
+      setText('pushHeadline', refs.pushHeadline, headline);
+
+      const badgeText = autoPush ? (feedback ? `AUTO · ${feedback}` : 'AUTO PUSH') : feedback;
+      refs.pushFeedback.hidden = !badgeText;
+      if (badgeText) {
+        setText('pushFeedback', refs.pushFeedback, badgeText);
+        refs.pushFeedback.classList.toggle('is-good', /GOOD|PERFECT/i.test(badgeText));
+        refs.pushFeedback.classList.toggle('is-warn', /EARLY|OFF|CLUMSY|MISS/i.test(badgeText));
+      }
+
+      const stepKey = `${step}/${totalSteps}/${isHopStep ? 1 : 0}`;
+      if (cache.pushStepKey !== stepKey) {
+        cache.pushStepKey = stepKey;
+        for (let i = 0; i < pushStepCells.length; i += 1) {
+          const box = pushStepCells[i];
+          const isDone = i < step - 1;
+          const isCurrent = i === step - 1;
+          box.classList.toggle('is-done', isDone);
+          box.classList.toggle('is-current', isCurrent);
+          box.classList.toggle('is-hop-cell', isCurrent && isHopStep);
+        }
+      }
+
+      const pct = Math.round(progress * 100);
+      if (cache.pushProgress !== pct) {
+        cache.pushProgress = pct;
+        refs.pushBeatFill.style.width = `${pct}%`;
+        refs.pushBeatMarker.style.left = `${pct}%`;
+        refs.pushBeatFill.classList.toggle('is-sweet', pct >= 70);
+      }
+    }
+
+    const tip = !pushPrompt && hudState.firstTip ? String(hudState.firstTip) : '';
     refs.firstTip.hidden = !tip;
     if (tip) setText('firstTip', refs.firstTip, tip);
   }

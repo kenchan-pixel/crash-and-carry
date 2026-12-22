@@ -16,6 +16,7 @@ import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createTitleAndSettings } from './title-and-settings.js';
 import { createStoreAudio } from './store-audio.js';
+import { applyStampUpgrade } from './stamp-card.js';
 import { parseReplayQuery, advanceSimulationToReplayTarget } from './shot-replays.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -65,6 +66,8 @@ const trailMeshes = new Map();
 
 const keys = new Set();
 let pendingUseItem = false;
+let pendingPushTap = false;
+let pendingHopTap = false;
 
 const hud = createRaceHud(hudRoot);
 const ui = createTitleAndSettings({
@@ -84,6 +87,15 @@ const receipt = createCheckoutReceipt(receiptRoot, {
   onRaceAgain: () => startFreshRace(),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
+  onSelectUpgrade: (slotKey) => {
+    const res = applyStampUpgrade(ui.loadProgress(), slotKey);
+    if (res.ok) {
+      ui.saveProgress(res.progress);
+      audio.playBeep(90);
+      return res.progress;
+    }
+    return null;
+  },
 });
 
 function applyRendererSettings(settings) {
@@ -111,7 +123,13 @@ function clearDynamicWorld() {
 function buildWorldForSim(activeSim) {
   clearDynamicWorld();
   for (const r of activeSim.state.racers) {
-    const rig = createCartRig(r.spec);
+    const rigUpgrades = {
+      wheels: r.cartMods?.wheelsLevel ?? 0,
+      basket: r.cartMods?.basketLevel ?? 0,
+      sneakers: r.gearMods?.sneakersLevel ?? 0,
+      gloves: r.gearMods?.glovesLevel ?? 0,
+    };
+    const rig = createCartRig(r.spec, rigUpgrades);
     rig.updateVisuals(r, SIM.fixedDt);
     worldRoot.add(rig.group);
     cartRigs.set(r.id, rig);
@@ -252,6 +270,15 @@ function handleRaceEvents(events) {
         audio.startMusic(1);
         hud.showToast('DOORS OPEN!', 'GRAB GOODS & DRIFT!', PALETTE.orange);
       }
+    } else if (ev.type === 'push-step' && ev.isPlayer) {
+      audio.playBeep(ev.accurate ? 45 : 12);
+    } else if (ev.type === 'push-hop' && ev.isPlayer) {
+      if (ev.accurate) {
+        audio.playBoost(2);
+        hud.showToast('PERFECT VAULT!', 'LAUNCH BOOST!', PALETTE.mustard);
+      } else {
+        audio.playBeep(18);
+      }
     } else if (ev.type === 'launch-boost' && ev.isPlayer) {
       audio.playBoost(2);
       hud.showToast('CLEAN LAUNCH!', 'AISLE BOOST +5.5 M/S', PALETTE.mustard);
@@ -332,6 +359,9 @@ function buildHudPayload() {
 
   return {
     ...snap,
+    pushPrompt: snap.pushPrompt
+      ? { ...snap.pushPrompt, autoPush: Boolean(ui.getSettings().autoPush) }
+      : null,
     nextItem: enrichedItem,
     shoppingList: snap.shoppingList.done
       ? `✓ ${snap.shoppingList.label}`
@@ -348,8 +378,21 @@ function readPlayerInput() {
   const steer = right - left;
   const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
   const useItem = pendingUseItem;
+  const pushTap = pendingPushTap;
+  const hopTap = pendingHopTap;
   pendingUseItem = false;
-  return { throttle, brake, steer, drift, useItem };
+  pendingPushTap = false;
+  pendingHopTap = false;
+  return {
+    throttle,
+    brake,
+    steer,
+    drift,
+    useItem,
+    pushTap,
+    hopTap,
+    autoPush: Boolean(ui.getSettings().autoPush),
+  };
 }
 
 function startFreshRace(seedOverride = null) {
@@ -358,7 +401,14 @@ function startFreshRace(seedOverride = null) {
   paused = false;
   accumulator = 0;
   pendingUseItem = false;
-  sim = createRaceSimulation(circuit, { seed: currentSeed, startInTitle: false });
+  pendingPushTap = false;
+  pendingHopTap = false;
+  const prog = ui.loadProgress();
+  sim = createRaceSimulation(circuit, {
+    seed: currentSeed,
+    startInTitle: false,
+    upgrades: prog.upgrades,
+  });
   buildWorldForSim(sim);
   ui.hideTitle();
   ui.hidePause();
@@ -409,6 +459,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (!paused && !ui.isModalOpen()) {
     keys.add(e.code);
+    if (!e.repeat && sim?.state.phase === 'racing') {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') pendingPushTap = true;
+      if (e.code === 'Space') pendingHopTap = true;
+    }
   }
   if (
     (e.code === 'KeyE' || e.code === 'KeyF') &&
@@ -480,7 +534,7 @@ if (replayReq) {
   chaseCamera.snapTo(camMode, sim.state.player, circuit);
 
   if (camMode === 'finish') {
-    const rec = sim.getReceiptData({ totalStamps: 4 });
+    const rec = sim.getReceiptData({ totalStamps: 5, spentStamps: 0, upgrades: { wheels: 0, basket: 0, sneakers: 0, gloves: 0 } });
     receipt.show({ ...rec, instant: true });
   }
   renderer.render(scene, camera);
@@ -525,10 +579,16 @@ if (replayReq) {
     audio.update(rawDt);
 
     syncDynamicVisuals(rawDt, frameEvents);
+    const inStartPush =
+      sim.state.phase === 'racing' &&
+      sim.state.raceElapsedSec < 2.2 &&
+      sim.state.player.push &&
+      sim.state.player.push.mode !== 'seated' &&
+      !settings.reducedMotion;
     const camMode =
       sim.state.phase === 'title'
         ? 'title'
-        : sim.state.phase === 'grid'
+        : sim.state.phase === 'grid' || inStartPush
           ? 'grid'
           : sim.state.phase === 'finished'
             ? 'finish'

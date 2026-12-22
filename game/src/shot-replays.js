@@ -153,10 +153,25 @@ export function parseReplayQuery(search = '') {
 export function advanceSimulationToReplayTarget(sim, mode, explicitTicks = null) {
   const provider = createScriptedInputProvider(mode);
   if (mode === 'grid') {
+    // Advance past countdown into active Push-Start Step 3 of 4 so all 8 shoppers are visibly pushing carts!
     sim.startRace();
-    const steps = explicitTicks ?? 95;
+    const steps = explicitTicks ?? 192;
     for (let i = 0; i < steps; i++) {
-      sim.step(provider(sim), SIM.fixedDt);
+      const p = sim.state.player;
+      const isHop = p.push.stepIndex === p.push.totalSteps - 1;
+      const onBeat = p.push.mode === 'pushing' && Math.abs(p.push.beatTimer) < 0.035;
+      sim.step(
+        {
+          throttle: 1,
+          brake: 0,
+          steer: 0,
+          drift: false,
+          useItem: false,
+          pushTap: !isHop && onBeat,
+          hopTap: isHop && onBeat,
+        },
+        SIM.fixedDt
+      );
     }
     return;
   }
@@ -165,24 +180,36 @@ export function advanceSimulationToReplayTarget(sim, mode, explicitTicks = null)
   const maxTicks = explicitTicks ?? (mode === 'finish' ? 9200 : mode === 'express' ? 2400 : 2800);
 
   for (let t = 0; t < maxTicks; t++) {
-    const input = provider(sim);
-    sim.step(input, SIM.fixedDt);
+    const baseInput = provider(sim);
     const p = sim.state.player;
+    const isHop = p.push.stepIndex === p.push.totalSteps - 1;
+    const onBeat = p.push.mode === 'pushing' && Math.abs(p.push.beatTimer) < 0.035;
+    const input = {
+      ...baseInput,
+      pushTap: !isHop && onBeat,
+      hopTap: isHop && onBeat,
+    };
+    sim.step(input, SIM.fixedDt);
     const sFrac = p.trackS / sim.state.circuit.totalLength;
 
     if (mode === 'finish' && sim.state.phase === 'finished') {
       break;
     }
     if (!explicitTicks && mode === 'cover') {
-      // Capture an overflowing basket actively drifting through a bend with rivals nearby!
+      // Capture an overflowing basket actively drifting through a bend with rivals cleanly ahead (no bumper overlap!)
       const load = getBasketLoad(p.basket);
-      const nearbyRivals = sim.state.racers.filter(
-        (r) => !r.isPlayer && Math.hypot(r.x - p.x, r.z - p.z) < 28
-      ).length;
-      if (load >= 11 && p.drift.active && p.drift.tier >= 1 && nearbyRivals >= 1 && t > 500) {
+      let nearbyRivals = 0;
+      let tooClose = false;
+      for (const r of sim.state.racers) {
+        if (r.isPlayer) continue;
+        const d = Math.hypot(r.x - p.x, r.z - p.z);
+        if (d < 4.4) tooClose = true;
+        if (d >= 4.4 && d < 28) nearbyRivals += 1;
+      }
+      if (!tooClose && load >= 12 && p.drift.active && nearbyRivals >= 1 && t > 520) {
         break;
       }
-      if (t > 1400 && load >= 10 && p.drift.active) {
+      if (!tooClose && t > 1420 && load >= 12 && nearbyRivals >= 1) {
         break;
       }
     }
