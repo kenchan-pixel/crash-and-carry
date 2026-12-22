@@ -7,10 +7,10 @@ import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 2600 }),
+  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 231, ticks: 2694 }),
   grid: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 192 }),
-  express: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 1500 }),
-  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 9000 }),
+  melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
+  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 571, ticks: 9000 }),
 });
 
 // How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
@@ -151,13 +151,13 @@ export function parseReplayQuery(search = '') {
 
 // Plays a replay up to its tick. The last stretch is handed to onVisibleTick one tick at a time,
 // so smoke, flying goods and the camera are exactly where a player would have seen them.
-export function playReplay(sim, { mode, targetTicks }, onVisibleTick, visibleTicks = 200) {
+export function playReplay(sim, { mode, targetTicks }, { onHiddenTick, onVisibleTick, visibleTicks = 200 } = {}) {
   const pressKeys = createScriptedInputProvider(mode);
   sim.startRace();
   for (let tick = 0; tick < targetTicks && sim.state.phase !== 'finished'; tick++) {
     const events = sim.step(pressKeys(sim), SIM.fixedDt);
-    if (onVisibleTick && (targetTicks - tick <= visibleTicks || sim.state.phase === 'finished')) {
-      onVisibleTick(events, SIM.fixedDt);
-    }
+    const visible = targetTicks - tick <= visibleTicks || sim.state.phase === 'finished';
+    if (visible) onVisibleTick?.(events, SIM.fixedDt);
+    else onHiddenTick?.(events);
   }
 }

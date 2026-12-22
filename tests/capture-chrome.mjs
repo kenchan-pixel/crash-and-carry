@@ -24,7 +24,7 @@ await send('Emulation.setDeviceMetricsOverride',{width:W,height:H,deviceScaleFac
 for(const j of jobs){const k=j.indexOf('=');const name=j.slice(0,k),q=j.slice(k+1);logs.length=0;
  await send('Page.navigate',{url:`http://127.0.0.1:${port}/?${q}`});await new Promise(r=>setTimeout(r,WAIT));
  const d=await send('Runtime.evaluate',{expression:'JSON.stringify(window.__CRASH_CARRY_DEBUG__?.()||{})',returnByValue:true});
- const s=await send('Page.captureScreenshot',{format:'jpeg',quality:88});
+ const s=await send('Page.captureScreenshot',{format:'jpeg',quality:+(process.env.QUALITY||88)});
  writeFileSync(join(out,name+'.jpg'),Buffer.from(s.result.data,'base64'));
  console.log(name,d.result.result.value,logs.slice(0,4).join('\n'));}
 ws.close();ch.kill();srv.close();process.exit(0);

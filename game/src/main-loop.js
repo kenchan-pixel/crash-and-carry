@@ -381,9 +381,14 @@ if (replayReq) {
     showRace(dt, events);
     chaseCamera.update(getCameraMode(false), sim.state.player, circuit, dt);
   };
-  playReplay(sim, replayReq, showReplayTick);
+  playReplay(sim, replayReq, {
+    onVisibleTick: showReplayTick,
+    onHiddenTick: (events) => {
+      if (events.some((ev) => ev.type === 'lap-advance' && ev.isPlayer)) lapClock.crossLine(sim.state.raceElapsedSec);
+    },
+  });
   if (sim.state.phase === 'finished') {
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 330; i++) {
       receipt.update(SIM.fixedDt);
       showReplayTick([], SIM.fixedDt);
     }

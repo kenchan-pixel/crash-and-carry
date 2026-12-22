@@ -8,7 +8,7 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard or phone in landscape)
 
-![Kit drifts a full cart through a bend on lap 2](screenshots/01-overflowing-cart.png)
+![Kit drifts a full cart through a bend on lap 2](screenshots/01-overflowing-cart.jpg)
 
 ## One rule runs the race
 
