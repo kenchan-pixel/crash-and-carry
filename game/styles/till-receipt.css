@@ -41,6 +41,7 @@
 .receipt-footer svg { flex: 1; min-height: 0; width: 100%; max-height: 14rem; fill: var(--ink); }
 .receipt-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.2rem; padding: 0.6rem 1.6rem 1.2rem; }
 .receipt-actions .print-btn { padding: 1.1rem 0.4rem; font-size: 1.9rem; letter-spacing: 0; white-space: nowrap; }
+.receipt-actions .print-btn:has(+ [hidden]) { grid-column: 1 / -1; }
 .receipt-hurry { padding: 0 0 0.6rem; text-align: center; color: var(--teal); font-size: 1.4rem; }
 
 /* Final place, stuck over the left edge of the roll. */

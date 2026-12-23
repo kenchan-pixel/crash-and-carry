@@ -4,7 +4,7 @@
 import { pop } from './card-motion.js';
 import { findParts, print } from './price-lettering.js';
 
-const RING_REACH = 1.5; // how much wider than its lamp the ring is one whole beat ahead
+const RING_REACH = 0.85; // how much wider than its lamp the ring is one whole beat ahead
 
 export function ringSize({ toNextBeatSec, beatGapSec }) {
   const share = Math.max(0, Math.min(1, toNextBeatSec / Math.max(0.1, beatGapSec)));
@@ -53,6 +53,7 @@ export function createPushStartPrompt(card, { touch, keyFor }) {
       lamp.classList.toggle('is-now', isNow);
       print(key, i === push.beats ? hopKey : pushKey);
       showMark(i, push.done[i] ?? null);
+      ring.hidden = !isNow || push.toNextBeatSec > push.beatGapSec;
       if (isNow) ring.style.transform = `scale(${ringSize(push).toFixed(3)})`;
     });
   }

@@ -160,12 +160,12 @@
 .drift-meter[data-tier='3'] i { background: var(--tomato); }
 
 /* The push-start strip takes the sum's place: there is nothing to add up yet. */
-.push-start { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 56rem; padding: 0.5rem 1.8rem 0.6rem; border-bottom: 0; }
-.push-words { display: flex; align-items: center; justify-content: space-between; height: 3rem; }
-.push-order { font-family: var(--font-display); font-size: 2.3rem; line-height: 1; white-space: nowrap; }
+.push-start { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 0.8rem 1.6rem; border-bottom: 0; }
+.push-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.7rem; width: 17rem; height: 9.4rem; }
+.push-order { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.05; }
 .push-start.is-hop .push-order { color: var(--orange); }
 .push-verdict { padding: 0.4rem 0.9rem; border: 0.2rem solid var(--ink); background: var(--mustard); font-size: 2rem; line-height: 1; white-space: nowrap; }
-.push-lamps { display: flex; justify-content: space-between; padding: 0.7rem 2.4rem 0; }
+.push-lamps { display: flex; gap: 1.8rem; padding-top: 0.6rem; }
 .push-lamp { position: relative; display: flex; align-items: center; justify-content: center; width: 6.6rem; height: 6.6rem; margin-bottom: 2.2rem; border: 0.4rem solid var(--ink); border-radius: 50%; background: var(--paper-light); }
 .push-lamp--hop { width: 8rem; height: 8rem; margin: -0.7rem 0 1.5rem; }
 .push-lamp.is-now { z-index: 1; background: var(--mustard); }
@@ -173,11 +173,11 @@
 .push-lamp.is-good { background: var(--avocado); }
 .push-lamp.is-missed { background: var(--floor-dark, #F3CE98); }
 .push-lamp .key-cap { min-width: 3.4rem; padding: 0.5rem 0.6rem; font-size: 2rem; font-weight: 400; }
-.push-lamp--hop .key-cap { font-size: 1.7rem; }
+.push-lamp--hop .key-cap { min-width: 0; font-size: 1.5rem; }
 .push-lamp.is-good .key-cap, .push-lamp.is-missed .key-cap { display: none; }
 .push-lamp.is-now .key-cap { box-shadow: 0 0.4rem 0 var(--paper), 0 0.4rem 0 0.2rem var(--ink); }
 .push-mark { font-family: var(--font-display); font-size: 4.2rem; line-height: 1; color: var(--paper); -webkit-text-stroke: 0.9rem var(--ink); paint-order: stroke fill; }
-.push-ring { position: absolute; inset: -0.8rem; border: 0.6rem solid var(--tomato); border-radius: 50%; visibility: hidden; }
+.push-ring { position: absolute; inset: -0.8rem; border: 0.6rem solid var(--teal); border-radius: 50%; visibility: hidden; }
 .push-lamp.is-now .push-ring { visibility: visible; }
 .push-lamp small { position: absolute; top: calc(100% + 0.6rem); font-size: 1.6rem; line-height: 1; white-space: nowrap; }
 

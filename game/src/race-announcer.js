@@ -35,19 +35,16 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
           audio.startMusic(1);
           hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
-      } else if (ev.type === 'push-step' && ev.isPlayer) {
+      } else if (ev.type === 'push-tap' && ev.isPlayer) {
         audio.playBeep(ev.accurate ? 45 : 12);
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
         if (ev.accurate) {
           audio.playBoost(2);
           honk();
-          hud.showToast('PERFECT VAULT!', 'LAUNCH BOOST!', PALETTE.mustard);
+          hud.showToast('PERFECT START!', '4 OUT OF 4: LAUNCH BOOST', PALETTE.mustard);
         } else {
           audio.playBeep(18);
         }
-      } else if (ev.type === 'launch-boost' && ev.isPlayer) {
-        audio.playBoost(2);
-        hud.showToast('CLEAN LAUNCH!', 'AISLE BOOST +5.5 M/S', PALETTE.mustard);
       } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
         audio.playBeep(ev.price);
         learned.pickup = true;
@@ -72,6 +69,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         if (ev.behind) learned.throwBack = true;
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
       } else if (ev.type === 'fizz-boost' && ev.isPlayer) {
+        audio.playBoost(2);
         learned.boost = true;
       } else if (ev.type === 'fizz-empty' && ev.isPlayer) {
         audio.playBeep(6);
@@ -83,6 +81,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         if (!learned.slipstream) hud.showToast('SLIPSTREAM!', 'PULLED ALONG: NOW SWING OUT', PALETTE.teal);
         learned.slipstream = true;
       } else if (ev.type === 'boost-pad' && ev.isPlayer) {
+        audio.playBoost(1);
         learned.pad = true;
       } else if (ev.type === 'ram' && ev.byPlayer) {
         hud.showToast('RAMMED!', ev.goodId ? `KNOCKED OUT A ${getGoodSpec(ev.goodId).label}` : 'THEY FELT THAT', PALETTE.mustard);
@@ -91,7 +90,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
         learned.drift = true;
-        hud.showToast(`DRIFT BOOST TIER ${ev.tier}!`, '+6 M/S SURGE', PALETTE.mustard);
+        hud.showToast(['MINI BOOST!', 'SUPER BOOST!', 'MEGA BOOST!'][ev.tier - 1], 'THE DRIFT FILLED YOUR BOTTLE', PALETTE.mustard);
       } else if (ev.type === 'spin-hit' && ev.isPlayer) {
         hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
       } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {

@@ -156,11 +156,16 @@ test('a normal race knows nothing about counts', () => {
 });
 
 test('a shopper sent home with goods earns no stamps', () => {
-  const sim = openRace(500);
-  const pressKeys = createScriptedInputProvider('finish');
-  while (sim.state.phase !== 'finished') sim.step(pressKeys(sim), SIM.fixedDt);
-  const receipt = sim.getReceiptData();
-  assert.ok(receipt.outAfterLap && receipt.totalDue >= 100, 'this seed goes home with a basket worth a stamp');
+  const raceWith = (seed) => {
+    const sim = openRace(seed);
+    const pressKeys = createScriptedInputProvider('finish');
+    while (sim.state.phase !== 'finished') sim.step(pressKeys(sim), SIM.fixedDt);
+    return sim.getReceiptData();
+  };
+  const isRichLoser = ({ outAfterLap, totalDue }) => outAfterLap && totalDue >= 100;
+  let receipt = null;
+  for (let seed = 500; seed < 530 && !(receipt && isRichLoser(receipt)); seed++) receipt = raceWith(seed);
+  assert.ok(isRichLoser(receipt), 'one of these seeds goes home with a basket worth a stamp');
   assert.equal(receipt.stampsEarned, 0);
 });
 

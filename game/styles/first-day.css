@@ -33,11 +33,12 @@
 .flyer .flyer-links .print-btn { padding: 0.9rem 0.3rem; font-size: 1.35rem; }
 
 /* The diploma is printed by the same till as every other receipt. */
-.diploma-title { padding: 0.5rem 0 0.7rem; color: var(--teal); font-family: var(--font-display); font-size: 5.2rem; line-height: 1; text-align: center; }
+.diploma-title { padding: 0 0 0.4rem; color: var(--teal); font-family: var(--font-display); font-size: 4.6rem; line-height: 0.95; text-align: center; }
+.diploma-order { margin-bottom: -0.3rem; }
 .diploma-order b { font-weight: 600; color: var(--teal); }
 .diploma-order .is-missed { color: var(--orange-muted, #c85218); }
-.diploma-seal { display: flex; align-items: center; gap: 1.6rem; padding: 1.2rem 0.6rem 0; }
-.diploma-seal .stackleby { flex: none; width: 11rem; }
+.diploma-seal { display: flex; align-items: center; gap: 1.6rem; padding: 0.3rem 0.6rem 0; }
+.diploma-seal .stackleby { flex: none; width: 8.8rem; }
 .diploma-seal .stackleby-mouth { animation: none; }
 .diploma-seal p { margin: 0; font-size: 1.7rem; line-height: 1.25; }
 .diploma-seal b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 2.6rem; line-height: 1.2; color: var(--tomato); }
