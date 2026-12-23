@@ -89,8 +89,8 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     drift.update(race.drift);
     pushStart.update(race.pushPrompt);
     parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial);
-    nextItem.update(race);
-    notices.update(race);
+    nextItem.update(race, dt);
+    notices.update(race, dt);
     parts.list.classList.toggle('is-done', race.shoppingList.done);
     print(parts.listHead, race.shoppingList.done ? '✓ SHOPPING LIST' : 'SHOPPING LIST');
     print(parts.listGoal, race.shoppingList.label);

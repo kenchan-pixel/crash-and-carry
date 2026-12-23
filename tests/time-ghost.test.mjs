@@ -47,12 +47,12 @@ test('the ghost drives the recorded run again: same place, same nose, no time ga
     const sim = driveTrial(circuit, {
       style,
       onTick: ({ state: { raceElapsedSec, player: p } }) => path.push({
-        sec: raceElapsedSec, x: p.x, z: p.z, progress: p.totalProgress, heading: p.heading - p.drift.visualSlipRad + p.spinVisualAngle, spinning: p.spinTimer > 0,
+        sec: raceElapsedSec, x: p.x, z: p.z, progress: p.totalProgress, heading: p.heading - p.drift.visualSlipRad + p.spinVisualAngle, speed: p.speed, spinning: p.spinTimer > 0,
       }),
     });
     const run = createGhostRun(sim.getReceiptData().trial.ghost, circuit.spline);
-    // A hard wall hit can throw a cart metres in one tick. The ghost glides over that moment.
-    const thrownAt = path.filter(({ x, z }, i) => i > 0 && Math.hypot(x - path[i - 1].x, z - path[i - 1].z) > 1).map(({ sec }) => sec);
+    // A hard wall hit throws a cart metres in one tick or stops it dead. The ghost glides over that moment.
+    const thrownAt = path.filter(({ x, z, speed }, i) => i > 0 && (Math.hypot(x - path[i - 1].x, z - path[i - 1].z) > 1 || path[i - 1].speed - speed > 12)).map(({ sec }) => sec);
     assert.ok(thrownAt.length < 10, `${id}: thrown ${thrownAt.length} times`);
     let worstGap = 0;
     let noseOff = 0;

@@ -78,7 +78,7 @@ export function createChaseCamera(camera) {
       const ahead = gone + (frontSlot ? 6 : 14);
       const lookX = (frontSlot ? (refX + frontSlot.x) * 0.5 : refX) + fwdX * ahead;
       const lookZ = (frontSlot ? (refZ + frontSlot.z) * 0.5 : refZ) + fwdZ * ahead;
-      targetLook.set(lookX, 1.5, lookZ);
+      targetLook.set(lookX, 0.4, lookZ);
       targetFov = CAMERA.baseFov;
       return;
     }

@@ -1,4 +1,4 @@
-// Supermarket goods definitions: weight, price, throw role, tint, and basket stack dimensions.
+// Supermarket goods definitions: weight, price, what throwing one does, tint, and basket stack dimensions.
 
 import { HEX } from './store-palette.js';
 
@@ -11,6 +11,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 90,
     tier: 'red',
     role: 'shield',
+    does: 'A SHIELD AT YOUR BACK: BLOCKS 1 HIT',
     colorHex: HEX.ink,
     accentHex: HEX.teal,
     dims: [0.72, 0.62, 0.58],
@@ -23,6 +24,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 45,
     tier: 'red',
     role: 'roll',
+    does: 'ROLLS AHEAD AND SPINS A RIVAL OUT',
     colorHex: HEX.avocado,
     accentHex: HEX.ink,
     dims: [0.58, 0.48, 0.58],
@@ -35,6 +37,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 30,
     tier: 'yellow',
     role: 'boost',
+    does: 'DRINK IT: A SHOT OF SPEED',
     boostDuration: 1.4,
     boostSpeed: 9,
     colorHex: HEX.tomato,
@@ -49,6 +52,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 18,
     tier: 'yellow',
     role: 'slick',
+    does: 'LEAVES A SLICK: WHOEVER FOLLOWS SLIPS',
     colorHex: HEX.mustard,
     accentHex: HEX.tomato,
     dims: [0.38, 0.54, 0.34],
@@ -61,6 +65,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 8,
     tier: 'paper',
     role: 'trail',
+    does: 'STREAMS OUT BEHIND: TANGLES WHO FOLLOWS',
     colorHex: HEX.paper,
     accentHex: HEX.teal,
     dims: [0.42, 0.36, 0.42],
@@ -73,6 +78,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 70,
     tier: 'red',
     role: 'pierce',
+    does: 'SLIDES THROUGH 2 RIVALS',
     colorHex: HEX.frostGlow,
     accentHex: HEX.paper,
     dims: [0.64, 0.44, 0.52],
@@ -85,6 +91,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 16,
     tier: 'paper',
     role: 'cloud',
+    does: 'LEAVES A CLOUD: BLINDS AND SLOWS',
     colorHex: HEX.paper,
     accentHex: HEX.tomato,
     dims: [0.44, 0.52, 0.32],
@@ -97,6 +104,7 @@ export const GOODS_CATALOG = Object.freeze({
     price: 60,
     tier: 'red',
     role: 'suction',
+    does: 'PULLS IN GOODS AROUND YOU FOR 3 SEC',
     colorHex: HEX.rivalPurple,
     accentHex: HEX.mustard,
     dims: [0.7, 0.6, 0.56],

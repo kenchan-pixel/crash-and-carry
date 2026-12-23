@@ -2,6 +2,7 @@
 
 import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
+import { reportHit } from './hit-reports.js';
 import { ordinal, shortName, stopwatch } from './price-lettering.js';
 
 // learned: what the shopper has done already and needs no tip for, see first-tips.js. stampAlbum(goodId, variant)
@@ -29,6 +30,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       if (won) prizes.push(won);
     };
     for (const ev of events) {
+      const hit = reportHit(ev, sim.state);
+      if (hit) hud.showToast(hit.title, hit.sub, hit.color);
       if (ev.type === 'countdown-beep') {
         audio.playCountdown(ev.step, ev.isGo);
         if (ev.isGo) {
@@ -52,7 +55,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         hud.showToast(
           `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
           `LOAD ${getBasketLoad(sim.state.player.basket)}/${sim.state.player.basket.capacity}`,
-          ev.golden ? PALETTE.gold : PALETTE.mustard
+          ev.golden ? PALETTE.gold : PALETTE.mustard,
+          { minor: true }
         );
       } else if (ev.type === 'basket-full' && ev.isPlayer) {
         audio.playBeep(6);
@@ -88,14 +92,11 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         audio.playBoost(ev.tier);
         learned.drift = true;
         hud.showToast(['MINI BOOST!', 'SUPER BOOST!', 'MEGA BOOST!'][ev.tier - 1], 'THE DRIFT FILLED YOUR BOTTLE', PALETTE.mustard);
-      } else if (ev.type === 'spin-hit' && ev.isPlayer) {
-        hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
       } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {
         audio.playKnock();
         hud.showToast('SHUTTER SCRAPED!', 'TOP ITEM KNOCKED OFF', PALETTE.tomato);
       } else if (ev.type === 'flour-cloud' && ev.isPlayer) {
         audio.playBeep(14);
-        hud.showToast('FLOUR CLOUD!', 'VISIBILITY LOW', PALETTE.paper);
       } else if (ev.type === 'shield-block' && ev.isPlayer) {
         audio.playBeep(90);
         hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);

@@ -1,19 +1,19 @@
 // The rules of one race, stepped 60 times a second from a seed with no graphics in it: countdown, laps, the order
 // things happen in within a tick, the checkout gate, and settling the field once the player is through.
 
+import { stepGridCountdown } from './countdown-grid.js';
 import { stepPushRun, tapAlong } from './push-start.js';
 import { stepSlipstream } from './slipstream.js';
 import { creditFizz, stepFizz } from './fizz-boost.js';
+import { computeRivalInput } from './rival-shoppers.js';
 import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings } from './checkout-gate.js';
 import { evaluateExpressLane } from './express-lane.js';
 import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
 import { ramCarts } from './ram.js';
-import { stepGridCountdown } from './countdown-grid.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { createShoppingList } from './shopping-list.js';
 import { writeBill } from './checkout-bill.js';
-import { computeRivalInput } from './rival-shoppers.js';
 import { layBoostPads, stepBoostPads } from './boost-pads.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';

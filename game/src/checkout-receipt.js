@@ -6,7 +6,7 @@ import { priceBurst } from './price-burst.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
 import {
   barcodeFooter, cupTable, goodsLines, headLine, multiplierLine,
-  shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar,
+  shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar, winningMargin,
 } from './receipt-lines.js';
 import { timeTrialPrintout } from './time-trial-receipt.js';
 import { isTouchDevice } from './touch-controls.js';
@@ -59,7 +59,7 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
         <button type="button" class="print-btn print-btn--teal" data-part="menu">MAIN MENU</button>
       </div>
       <div class="receipt-hurry" data-part="hurry">${isTouchDevice ? 'TAP' : 'SPACE'}: PRINT FASTER</div>
-      <div class="receipt-rank" data-part="rank">${priceBurst({ points: 20, depth: 0.14 })}<b><span data-part="place"></span><small data-part="suffix"></small></b></div>
+      <div class="receipt-rank" data-part="rank">${priceBurst({ points: 20, depth: 0.14 })}<b><span data-part="place"></span><small data-part="suffix"></small></b><div class="receipt-margin" data-part="margin"></div></div>
     </aside>`;
   const parts = findParts(container);
   let visible = false;
@@ -128,6 +128,9 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     const [place, suffix] = sticker(data);
     print(parts.place, place);
     print(parts.suffix, suffix);
+    const margin = data.trial || data.diploma ? null : winningMargin(data);
+    parts.margin.hidden = !margin;
+    print(parts.margin, `BY ${margin}`);
     print(parts.next, nextButtonLabel(data));
     parts.menu.hidden = Boolean(data.diploma);
     container.hidden = false;

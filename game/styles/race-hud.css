@@ -141,6 +141,9 @@
 .next-good-keys .is-aiming-back { color: var(--tomato); }
 .key-cap { flex: none; min-width: 2.6rem; padding: 0.3rem 0.5rem; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; text-align: center; white-space: nowrap; }
 
+/* What the top good does, in one sentence, for a few seconds each time another kind comes up. */
+.next-good-does { position: absolute; right: -0.3rem; bottom: calc(100% + 0.6rem); width: max-content; max-width: 32rem; padding: 0.6rem 1rem; background: var(--ink); color: var(--paper); font-size: 1.9rem; line-height: 1.1; text-align: center; }
+
 /* The top three goods: the pictures live on one layer and slide between their places. */
 .goods-below-slot { position: absolute; left: 13.1rem; bottom: 0.8rem; width: 4.6rem; height: 5rem; background: var(--paper-light); border: 0.2rem solid var(--ink); }
 .goods-below-slot--third { left: 18rem; width: 4.2rem; }
@@ -164,7 +167,7 @@
 #hud-root, #touch-root { bottom: var(--below-hud, 0px); }
 
 /* The push-start strip takes the sum's place: there is nothing to add up yet. */
-.push-start { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 0.8rem 1.6rem; border-bottom: 0; }
+.push-start { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 1.3rem 1.6rem; border-bottom: 0; }
 .push-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.7rem; width: 17rem; height: 9.4rem; }
 .push-order { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.05; }
 .push-start.is-hop .push-order { color: var(--orange); }

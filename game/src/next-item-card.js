@@ -4,6 +4,7 @@
 import { getGoodPrice } from './cart-load.js';
 import { goodsPicture } from './goods-pictures.js';
 import { dollars, findParts, print } from './price-lettering.js';
+import { GOODS_CATALOG } from './tuning.js';
 
 export const THROW_EFFECTS = Object.freeze({
   tv: { name: 'TV', effect: 'BLOCKS 1 HIT' },
@@ -16,6 +17,7 @@ export const THROW_EFFECTS = Object.freeze({
   vacuum: { name: 'VACUUM', effect: 'PULLS GOODS' },
 });
 
+const EXPLAINS_SEC = 4; // of the race, each time another kind of good comes to the top
 const PLACES = ['top', 'second', 'third'];
 
 export function createNextItemCard(corner, keyFor) {
@@ -33,10 +35,13 @@ export function createNextItemCard(corner, keyFor) {
       <i class="goods-below-slot goods-below-slot--second"></i><i class="goods-below-slot goods-below-slot--third"></i>
       <div class="next-good-stack" data-part="stack"></div>
       <span class="next-good-price" data-part="price"></span>
+      <div class="next-good-does" data-part="does" hidden></div>
     </div>`;
   const parts = findParts(corner);
   const pictures = new Map(); // uid -> picture on the card
   let shownStack = null;
+  let explained = null;
+  let explainsFor = 0;
 
   function pictureOf(good) {
     const picture = document.createElement('div');
@@ -71,9 +76,19 @@ export function createNextItemCard(corner, keyFor) {
     parts.throwRow.classList.toggle('is-aiming-back', aimBack);
   }
 
-  function update({ basketItems, aimBack = false }) {
+  function explain(top, dt) {
+    if (top?.goodId !== explained) {
+      explained = top?.goodId;
+      explainsFor = EXPLAINS_SEC;
+      if (top) print(parts.does, GOODS_CATALOG[top.goodId].does);
+    } else explainsFor -= dt;
+    parts.does.hidden = !top || explainsFor <= 0;
+  }
+
+  function update({ basketItems, aimBack = false }, dt) {
     showKeys(aimBack);
     const goods = basketItems.slice(-3).reverse();
+    explain(goods[0], dt);
     const stack = goods.map(({ uid }) => uid).join();
     if (stack === shownStack) return;
     shownStack = stack;
