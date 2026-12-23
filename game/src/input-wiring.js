@@ -25,7 +25,7 @@ export function bindRaceInputs(ctx, session) {
     if (control === 'pause') session.pauseRace();
     if (control === 'restart') {
       if (isRacingOrCounting) session.startFreshRace(ctx.currentSeed);
-      else if (receipt.isVisible()) session.continueFromReceipt();
+      else if (receipt.isVisible() && !ui.isModalOpen()) session.continueFromReceipt();
     }
   });
 

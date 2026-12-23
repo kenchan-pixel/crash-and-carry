@@ -1,0 +1,75 @@
+/* MY CART: the garage card on the left, the cart on its stand in the store on the right. */
+
+.is-in-garage :is(#title-root, #receipt-root, #pause-root) { visibility: hidden; }
+.counter--garage { justify-content: flex-start; background: none; cursor: grab; touch-action: none; }
+.counter--garage:active { cursor: grabbing; }
+.counter--garage .counter-card { width: 58vw; max-width: none; height: 100vh; max-height: none; gap: 1.2rem; padding-bottom: 1.6rem; border-width: 0 0.4rem 0 0; box-shadow: 0.8rem 0 0 var(--ink); cursor: default; touch-action: pan-y; scrollbar-width: none; }
+.counter--garage .counter-title { margin-bottom: 0; }
+.counter--garage .counter-body { flex: 1; display: flex; flex-direction: column; gap: 1.2rem; }
+.counter--garage [data-action='back'] { flex: none; }
+
+/* Eight carts in a row, each with its race number on its colour */
+.cart-tabs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.7rem; }
+.cart-tab { appearance: none; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.6rem 0 0.8rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.cart-tab i { display: flex; align-items: center; justify-content: center; width: calc(100% - 1.2rem); height: 4.4rem; border: 0.3rem solid var(--ink); border-radius: 0.8rem; color: var(--paper); font-family: var(--font-display); font-style: normal; font-size: 2.6rem; -webkit-text-stroke: 0.7rem var(--ink); paint-order: stroke fill; }
+.cart-tab b { font-size: 1.8rem; }
+.cart-tab span { font-size: 1.4rem; }
+.cart-tab em { position: absolute; top: -0.8rem; right: -0.7rem; width: 2.8rem; height: 2.8rem; background: var(--tomato); border: 0.3rem solid var(--ink); border-radius: 50%; color: var(--paper); font-family: var(--font-display); font-style: normal; font-size: 2rem; line-height: 2rem; text-align: center; }
+.cart-tab[aria-pressed='true'] { background: var(--gold); box-shadow: 0.4rem 0.4rem 0 var(--ink); }
+
+.cart-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.6rem; padding: 1rem 1.2rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
+.cart-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.8rem 1.2rem; }
+.cart-name h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 4.2rem; line-height: 0.9; letter-spacing: -0.02em; white-space: nowrap; }
+.cart-name i { font-style: normal; font-size: 2rem; line-height: 1; }
+.cart-name p { display: flex; align-items: center; gap: 0.9rem; width: 100%; margin: 0; font-size: 2rem; line-height: 1; }
+.cart-name p b { padding: 0.4rem 0.8rem; background: var(--teal); color: var(--paper); }
+.cart-stamps { width: 25rem; text-align: center; }
+.cart-stamps > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.4rem; margin-bottom: 0.8rem; }
+.cart-stamps > :last-child { display: block; font-size: 1.8rem; line-height: 1; }
+.cart-stamps.is-ready strong { padding: 0.5rem 0; background: var(--tomato); color: var(--paper); }
+
+.garage-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: -1.5rem; }
+.garage-tab { appearance: none; cursor: pointer; padding: 0.9rem 0; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-display); font-size: 2.1rem; line-height: 1; text-transform: uppercase; }
+.garage-tab[aria-pressed='true'] { background: var(--mustard); border-bottom-color: var(--mustard); }
+.garage-page { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 0.8rem; background: var(--mustard); border: 0.3rem solid var(--ink); }
+
+.part-rows { flex: 1; display: grid; grid-auto-rows: 1fr; gap: 0.6rem; }
+.part-row { appearance: none; position: relative; display: grid; grid-template-columns: 17rem 1fr 1fr; align-items: center; gap: 1.2rem; min-height: 5.4rem; padding: 0.5rem 1.2rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.9rem; line-height: 1; text-align: left; text-transform: uppercase; }
+.part-name { display: flex; flex-direction: column; gap: 0.6rem; }
+.part-name b { font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; }
+.part-pips { display: flex; gap: 0.5rem; }
+.part-pips i { width: 3.6rem; height: 1.2rem; background: var(--paper); border: 0.3rem solid var(--ink); }
+.part-pips i.is-on { background: var(--tomato); }
+.part-now, .part-next { display: flex; flex-direction: column; gap: 0.4rem; }
+.part-row small { font-size: 1.4rem; }
+.part-next { color: var(--teal); }
+.part-next.is-max { color: var(--tomato); font-family: var(--font-display); font-size: 1.8rem; }
+.part-row:not(:disabled) { cursor: pointer; padding-right: 9.6rem; box-shadow: 0.3rem 0.3rem 0 var(--ink); }
+.part-row em { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; width: 8.6rem; background: var(--orange); border-left: 0.3rem solid var(--ink); color: var(--paper); font-family: var(--font-display); font-style: normal; font-size: 1.9rem; text-align: center; }
+.garage-note { margin: 0.8rem 0 0.1rem; font-size: 1.6rem; line-height: 1; text-align: center; }
+
+:is(.cart-tab, .garage-tab, .part-row:not(:disabled), .look-choice:not(:disabled)):hover { background: var(--gold); }
+:is(.cart-tab, .garage-tab, .part-row, .look-choice):focus-visible { z-index: 1; outline: 0.4rem solid var(--tomato); outline-offset: 0.2rem; }
+
+/* DRESS UP: a row of choices per kind; what is still shut is dashed and says how it opens */
+.look-row { display: flex; flex-direction: column; justify-content: center; flex: 1; }
+.look-row h3 { margin: 0 0 0.5rem; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1; }
+.look-row > div { display: grid; grid-template-columns: repeat(var(--choices), 1fr); gap: 0.5rem; }
+.look-choice { appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; min-width: 0; min-height: 11.4rem; padding: 0.6rem 0.2rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.4rem; line-height: 1; text-align: center; text-transform: uppercase; }
+.look-choice svg { width: calc(100% - 0.8rem); max-height: 5.4rem; }
+.look-choice b { font-size: 1.5rem; }
+.look-choice[aria-pressed='true'] { background: var(--gold); box-shadow: 0 0 0 0.3rem var(--tomato); }
+.look-choice:disabled { background: var(--paper-light); border-style: dashed; cursor: default; }
+.look-choice:disabled svg, .look-choice:disabled b { opacity: 0.55; }
+.look-choice span { color: var(--tomato); }
+
+/* The way in, over the carts on the title page */
+.my-cart-btn { appearance: none; cursor: pointer; position: absolute; top: 2.4rem; right: 2.4rem; display: flex; flex-direction: column; gap: 0.6rem; padding: 1.2rem 1.8rem 1.3rem; background: var(--mustard); color: var(--ink); border: 0.4rem solid var(--ink); box-shadow: 0.5rem 0.5rem 0 var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; text-align: center; text-transform: uppercase; }
+.my-cart-btn b { font-family: var(--font-display); font-weight: 400; font-size: 3.4rem; }
+.my-cart-btn em { position: absolute; top: calc(100% - 0.6rem); right: 1rem; padding: 0.6rem 1rem; background: var(--tomato); border: 0.3rem solid var(--ink); color: var(--paper); font-family: var(--font-display); font-style: normal; font-size: 1.7rem; rotate: -5deg; }
+.my-cart-btn:hover { background: var(--gold); }
+.my-cart-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.2rem; }
+
+@media (max-height: 480px) {
+  .counter--garage .counter-card { width: calc(58vw / 1.25); height: calc(100vh / 1.25); }
+}

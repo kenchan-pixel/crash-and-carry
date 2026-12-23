@@ -8,6 +8,8 @@ import { mergePainted } from './toy-shapes.js';
 import { BASKET, buildCartBody } from './cart-body-models.js';
 import { FRONT_AXLE, REAR_AXLE, buildAxle } from './cart-wheels.js';
 import { buildSilhouette } from './cart-silhouettes.js';
+import { USUAL_STRIPES, usualStyle } from './cart-style.js';
+import { buildFlag } from './flag-on-pole.js';
 import { createNumberPlate } from './cart-number-plates.js';
 import { buildShopper } from './shopper-bodies.js';
 import { SHOPPER_JOINTS, createAnimatedShopperRig } from './shopper-animation.js';
@@ -18,10 +20,6 @@ import { PUSH_START } from './push-start.js';
 import { sanitizeUpgrades } from './stamp-card.js';
 
 const JOINT_NAMES = ['body', 'frontAxle', 'rearAxle', ...SHOPPER_JOINTS];
-const STRIPES = {
-  kit: HEX.paper, nan: HEX.mustard, olga: HEX.paperLight, theo: HEX.tomato, gus: HEX.orangeMuted,
-  ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
-};
 const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
 const HOP_HEIGHT = 0.42;
 const ROCK_METRES = 0.32;
@@ -29,11 +27,12 @@ const BODY_LEAN = 0.17; // rad
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
-  const colors = levels.chromePaint ? CHROME : { mainHex: spec.colorHex, stripeHex: STRIPES[spec.id] };
+  const colors = levels.chromePaint ? CHROME : { mainHex: spec.colorHex, stripeHex: spec.stripeHex ?? USUAL_STRIPES[spec.id] };
   return mergePainted(
     [
       ...buildCartBody(colors, levels),
       ...buildSilhouette(spec.id, colors),
+      ...buildFlag(spec.flag ?? usualStyle(spec.id).flag, colors, spec.id),
       ...buildAxle(FRONT_AXLE, { bone: 'frontAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildAxle(REAR_AXLE, { bone: 'rearAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildShopper(spec, { glovesLevel: levels.gloves, sneakersLevel: levels.sneakers }),
@@ -110,7 +109,8 @@ export function assembleRig(spec, levels) {
 // Rigs are parked and reused between races, so restarting never uploads new geometry or textures.
 export function createCartRig(racerSpec, upgrades = {}) {
   const levels = { ...sanitizeUpgrades(upgrades), chromePaint: Boolean(upgrades.chromePaint) };
-  const key = `${racerSpec.id}:${racerSpec.isPlayer}:${Object.values(levels).join('')}`;
+  const { id, isPlayer, colorHex, flag } = racerSpec;
+  const key = [id, isPlayer, ...Object.values(levels), colorHex, flag].join(':');
   const parked = parkedRigs.get(key);
   if (parked && !parked.group.parent) return parked;
   const rig = assembleRig(racerSpec, levels);

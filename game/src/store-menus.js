@@ -4,6 +4,7 @@ import { creditsCard } from './credits-card.js';
 import { goodsAlbumCard } from './goods-album-card.js';
 import { howToPlayCard } from './how-to-play-card.js';
 import { controlOfKey, keyName } from './key-bindings.js';
+import { myCartCard } from './my-cart-card.js';
 import { walkMenu } from './menu-keys.js';
 import { createPauseMenu } from './pause-menu.js';
 import { createPlayerSettings } from './player-settings.js';
@@ -13,13 +14,14 @@ import { storeDirectoryCard } from './store-directory.js';
 import { createTitleScreen } from './title-screen.js';
 import { isTouchDevice } from './touch-controls.js';
 
-const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard, directory: storeDirectoryCard };
+const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard, directory: storeDirectoryCard, myCart: myCartCard };
 
 export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage, bestTimes }) {
   const settings = createPlayerSettings({ onChange: callbacks.onSettingsChange });
   const progress = createShopperProgress(openProgressStorage);
   let openMenu = null; // null | 'title' | 'pause'
   let returnFocusTo = null;
+  let openName = '';
 
   const title = createTitleScreen(titleRoot, {
     progress,
@@ -55,8 +57,9 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
   function openCard(name) {
     const card = CARDS[name];
     returnFocusTo = document.activeElement;
+    openName = name;
     settingsRoot.innerHTML = `
-      <div class="counter" role="dialog" aria-label="${card.title}">
+      <div class="counter${card.className ? ` counter--${card.className}` : ''}" role="dialog" aria-label="${card.title}">
         <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}${card.fullPage ? ' counter-card--page' : ''}">
           <div class="counter-title">${card.title}</div>
           <div class="counter-body">${card.html({ settings: settings.get(), progress: progress.load(), circuitId: title.pickedTrack() })}</div>
@@ -66,11 +69,25 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
     card.wire?.(settingsRoot.querySelector('.counter-body'), {
       playerSettings: settings, shopperProgress: progress, onPrizeChange: callbacks.onPrizeChange, onPickTrack,
       onPlayCup: (cupId) => leaveMenu(() => callbacks.onPlayCup({ cupId })),
+      onCartChange: callbacks.onCartChange, onTurnCart: callbacks.onTurnCart,
     });
+    if (name === 'myCart') openGarage();
     const back = settingsRoot.querySelector('[data-action="back"]');
     back.addEventListener('click', closeCard);
     settingsRoot.hidden = false;
     back.focus({ preventScroll: true }); // a tall card opens at its top, not at its button
+  }
+
+  // The cart is seen where the title page or the receipt would lie, so those are cleared away meanwhile.
+  function openGarage() {
+    document.body.classList.add('is-in-garage');
+    callbacks.onOpenGarage();
+  }
+
+  function leaveGarage() {
+    document.body.classList.remove('is-in-garage');
+    callbacks.onCloseGarage();
+    if (openMenu === 'title') title.showRecords();
   }
 
   function onPickTrack(circuitId) {
@@ -82,6 +99,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
   function closeCard() {
     if (settingsRoot.hidden) return;
     settingsRoot.hidden = true;
+    if (openName === 'myCart') leaveGarage();
     if (openMenu === 'pause') pause.showKeys(); // they may just have been changed
     returnFocusTo?.focus();
   }

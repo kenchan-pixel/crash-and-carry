@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CAMERA, CART } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
+import { aimIntoGarage } from './garage-camera.js';
 
 function getRacerLoad(racer) {
   if (!racer) return 0;
@@ -42,6 +43,10 @@ export function createChaseCamera(camera) {
   const glideLook = new THREE.Vector3();
 
   function frameTheScene(mode, playerRacer, circuit, dt, reducedMotion, snap) {
+    if (mode === 'garage') {
+      targetFov = aimIntoGarage(targetPos, targetLook, circuit, camera.aspect);
+      return;
+    }
     if (mode === 'title') {
       // Low in front of the starting grid, all eight carts grinning at the shopper. The flyer covers
       // the left half of the screen, so aim to the left of the carts to seat them in the right half.

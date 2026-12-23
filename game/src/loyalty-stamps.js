@@ -1,41 +1,34 @@
-// Loyalty stamp card on the receipt: six stamps buy one cart or gear upgrade. New ones are thumped on one by one.
+// Loyalty stamp card on the receipt: six stamps buy one cart or gear upgrade, in MY CART. New ones are thumped on
+// one by one.
 
 import { play, shake } from './card-motion.js';
+import { isFullyUpgraded, upgradesReady } from './cart-level.js';
 import { loyaltyStamp } from './printed-stamps.js';
-import { MAX_UPGRADE_LEVEL, STAMPS_PER_ROW, UPGRADE_SPECS, getStampCardView } from './stamp-card.js';
+import { STAMPS_PER_ROW, getStampCardView } from './stamp-card.js';
 
 const THUMP_MS = 170;
 const BETWEEN_THUMPS_MS = 330;
 
-// One button per slot: the level on offer and what it gives.
-function upgradeButton(slot, ownedLevel) {
-  const { label, gives } = UPGRADE_SPECS[slot];
-  if (ownedLevel >= MAX_UPGRADE_LEVEL) {
-    return `<button type="button" class="upgrade-btn" data-slot="${slot}" disabled>${label} MAX<small>${gives(ownedLevel)}</small></button>`;
-  }
-  const next = ownedLevel + 1;
-  return `<button type="button" class="upgrade-btn" data-slot="${slot}">${label} ${next}<small>${gives(next)}</small></button>`;
-}
-
-// Returns the card and thump(), to be called when it comes out of the till. onThump is the sound of one stamp.
-export function createLoyaltyStamps({ stampsEarned, totalStamps, spentStamps, upgrades }, { onRedeem, onThump }) {
+// Returns the card, thump(), to be called when it comes out of the till, and show(progress) for when stamps have been
+// spent since. onThump is the sound of one stamp.
+export function createLoyaltyStamps({ stampsEarned, totalStamps, spentStamps, upgrades }, { onMyCart, onThump }) {
   const card = document.createElement('div');
 
   function stampRow(filled, fresh) {
     return Array.from({ length: STAMPS_PER_ROW }, (_, i) => loyaltyStamp(i, i < filled, i < filled && i >= filled - fresh ? 'is-new' : '')).join('');
   }
 
-  function render(progress, fresh, note) {
+  function render(progress, fresh) {
     const view = getStampCardView(progress);
-    const canUpgrade = view.readyCount > 0 && Object.values(view.upgrades).some((level) => level < MAX_UPGRADE_LEVEL);
+    const ready = upgradesReady(progress);
     const missing = STAMPS_PER_ROW - view.currentRowFilled;
-    const picks = Object.entries(view.upgrades).map(([slot, level]) => upgradeButton(slot, level));
     const earned = fresh === 1 ? '+1 STAMP' : `+${fresh} STAMPS`;
-    card.className = `loyalty-card${canUpgrade ? ' is-full' : ''}`;
+    const hint = isFullyUpgraded(progress) ? 'EVERY PART AT TOP LEVEL' : `${missing} MORE FOR AN UPGRADE`;
+    card.className = `loyalty-card${ready ? ' is-full' : ''}`;
     card.innerHTML = `
-      <div class="loyalty-head"><span>${note || (fresh ? earned : 'STAMP CARD')}</span>${canUpgrade ? '' : `<span>${missing} MORE FOR AN UPGRADE</span>`}</div>
+      <div class="loyalty-head"><span>${fresh ? earned : 'STAMP CARD'}</span>${ready ? '' : `<span>${hint}</span>`}</div>
       <div class="loyalty-stamps">${stampRow(view.currentRowFilled, Math.min(fresh, view.currentRowFilled))}</div>
-      ${canUpgrade ? `<span class="upgrade-ribbon">PICK AN UPGRADE</span><div class="upgrade-row">${picks.join('')}</div>` : ''}`;
+      ${ready ? '<button type="button" class="print-btn print-btn--mustard upgrade-in-cart">UPGRADE IN MY CART</button>' : ''}`;
   }
 
   function thump() {
@@ -52,14 +45,9 @@ export function createLoyaltyStamps({ stampsEarned, totalStamps, spentStamps, up
   }
 
   card.addEventListener('click', (event) => {
-    const pick = event.target.closest('[data-slot]');
-    const progress = pick && onRedeem(pick.dataset.slot);
-    if (!progress) return;
-    const { slot } = pick.dataset;
-    render(progress, 0, `${UPGRADE_SPECS[slot].label} NOW LEVEL ${progress.upgrades[slot]}!`);
-    card.dispatchEvent(new CustomEvent('upgraded', { bubbles: true }));
+    if (event.target.closest('.upgrade-in-cart')) onMyCart();
   });
 
-  render({ totalStamps, spentStamps, upgrades }, stampsEarned, '');
-  return { card, thump };
+  render({ totalStamps, spentStamps, upgrades }, stampsEarned);
+  return { card, thump, show: (progress) => render(progress, 0) };
 }

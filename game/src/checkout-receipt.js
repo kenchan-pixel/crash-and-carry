@@ -22,8 +22,8 @@ function elementFrom(html) {
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
 function planPrintout(data, stamping) {
   const stampCard = (wait) => {
-    const { card, thump } = createLoyaltyStamps(data, stamping);
-    return { element: card, wait, onPrinted: thump };
+    const { card, thump, show } = createLoyaltyStamps(data, stamping);
+    return { element: card, wait, onPrinted: thump, showStamps: show };
   };
   if (data.diploma) {
     const lines = diplomaPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
@@ -52,12 +52,13 @@ function planPrintout(data, stamping) {
   ];
 }
 
-export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onThump, onSelectUpgrade }) {
+export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onThump, onMyCart }) {
   container.innerHTML = `
     <aside class="receipt" role="dialog" aria-label="CHECKOUT RECEIPT" data-part="receipt">
       <div class="receipt-roll" data-part="roll"></div>
       <div class="receipt-actions" data-part="actions">
         <button type="button" class="print-btn print-btn--primary" data-part="next"></button>
+        <button type="button" class="print-btn print-btn--mustard" data-part="myCart">MY CART</button>
         <button type="button" class="print-btn print-btn--teal" data-part="menu">MAIN MENU</button>
       </div>
       <div class="receipt-hurry" data-part="hurry">${isTouchDevice ? 'TAP' : 'SPACE'}: PRINT FASTER</div>
@@ -67,11 +68,12 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
   let visible = false;
   let waiting = [];
   let sinceLastLine = 0;
+  let showStamps = null;
 
   parts.next.addEventListener('click', () => onContinue());
+  parts.myCart.addEventListener('click', () => onMyCart());
   parts.menu.addEventListener('click', () => onMainMenu());
   parts.roll.addEventListener('click', printEverything);
-  parts.roll.addEventListener('upgraded', () => parts.next.focus());
 
   function printNextLine() {
     const { element, stampsRank, onPrinted } = waiting.shift();
@@ -117,7 +119,8 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
   }
 
   function show(data) {
-    waiting = planPrintout(data, { onRedeem: onSelectUpgrade, onThump });
+    waiting = planPrintout(data, { onMyCart, onThump });
+    showStamps = waiting.find((line) => line.showStamps)?.showStamps;
     sinceLastLine = 0;
     parts.roll.replaceChildren();
     parts.receipt.classList.remove('is-complete');
@@ -135,11 +138,17 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     parts.margin.hidden = !margin;
     print(parts.margin, `BY ${margin}`);
     print(parts.next, nextButtonLabel(data));
-    parts.menu.hidden = Boolean(data.diploma);
+    parts.menu.hidden = parts.myCart.hidden = Boolean(data.diploma);
     container.hidden = false;
     if (!visible) window.addEventListener('keydown', onKeyDown);
     visible = true;
     if (data.instant) printEverything();
+  }
+
+  // Stamps were spent in MY CART meanwhile
+  function reprintStamps(progress) {
+    showStamps?.(progress);
+    parts.next.focus();
   }
 
   function hide() {
@@ -158,5 +167,5 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     }
   }
 
-  return { show, hide, update, isVisible: () => visible };
+  return { show, showStamps: reprintStamps, hide, update, isVisible: () => visible };
 }

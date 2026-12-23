@@ -33,7 +33,6 @@ import { createStoreMenus } from './store-menus.js';
 import { createLapClock } from './lap-clock.js';
 import { createTouchControls, isTouchDevice } from './touch-controls.js';
 import { createStoreAudio } from './store-audio.js';
-import { applyStampUpgrade } from './stamp-card.js';
 import { createForgetfulStorage } from './save-slot.js';
 import { asksForDirectory, parseReplayQuery } from './shot-replays.js';
 import { createBestTimes } from './best-times.js';
@@ -82,6 +81,10 @@ const ui = createStoreMenus({
     onMainMenu: () => session.returnToTitle(),
     onSettingsChange: (s) => session.applyRendererSettings(s),
     onPrizeChange: (prizeId) => session.showPrizeChoice(prizeId),
+    onOpenGarage: () => session.openGarage(),
+    onCartChange: (what) => session.showCartChange(what),
+    onTurnCart: (radians) => session.turnCart(radians),
+    onCloseGarage: () => session.closeGarage(),
   },
 });
 const touchControls = isTouchDevice
@@ -114,15 +117,7 @@ const receipt = createCheckoutReceipt(receiptRoot, {
   onMainMenu: () => session.returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
   onThump: () => audio.playKnock(),
-  onSelectUpgrade: (slotKey) => {
-    const res = applyStampUpgrade(ui.loadProgress(), slotKey);
-    if (res.ok) {
-      ui.saveProgress(res.progress);
-      audio.playBeep(90);
-      return res.progress;
-    }
-    return null;
-  },
+  onMyCart: () => (replayReq ? session.leaveReplay() : ui.openCard('myCart')),
 });
 const framePace = createFramePace(() => session.applyRendererSettings(ui.getSettings()));
 

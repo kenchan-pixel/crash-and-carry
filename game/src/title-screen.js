@@ -1,6 +1,8 @@
 // Title screen: the front page of this week's STACKLEBY flyer.
 
 import { CIRCUIT_LIST } from './circuits/index.js';
+import { cartLevel, upgradesReady } from './cart-level.js';
+import { shopperOf } from './cart-style.js';
 import { CUP_SCHEDULE, STORE_CUP } from './cup-progress.js';
 import { departmentOf } from './circuits/departments.js';
 import { getAlbumSummary } from './goods-album.js';
@@ -46,6 +48,7 @@ const FRONT_PAGE = `
         <button type="button" class="print-btn" data-card="credits">CREDITS</button>
       </div>
     </div>
+    <button type="button" class="my-cart-btn" data-card="myCart"><b>MY CART</b><span data-part="myCart"></span><em data-part="upgradeReady" hidden>UPGRADE<br>READY!</em></button>
     <div class="flyer-modes">
       <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>LOWEST 2 LEAVE EACH LAP</span></button>
       <button type="button" class="mode-coupon mode-coupon--orange" data-part="spree"><b>90 SEC SPREE</b><span data-part="spreeNote"></span></button>
@@ -82,7 +85,10 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   function showRecords() {
-    const { cup, album, bestTotalDue, bestSpree } = progress.load();
+    const saved = progress.load();
+    const { cup, album, bestTotalDue, bestSpree } = saved;
+    print(parts.myCart, `${shopperOf(saved).name} · LEVEL ${cartLevel(saved)}`);
+    parts.upgradeReady.hidden = upgradesReady(saved) === 0;
     const cupRunning = isCupRunning();
     const cupName = cup.cupId === STORE_CUP ? 'CONTINUE' : departmentOf(cup.cupId).name;
     print(parts.cupNote, cupRunning ? `${cupName} RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
@@ -123,6 +129,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     pressMain: () => showMainButton().click(),
     pickTrack,
     pickedTrack: () => circuitId,
+    showRecords,
     focusStart: () => parts.start.focus(),
     show() {
       showChoice();
