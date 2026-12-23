@@ -6,10 +6,16 @@ import { SIM } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
 import { createCartRig } from './cart-models.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
+import { createBoostPadPaint } from './boost-pad-paint.js';
+
+const SHELF_SCALE = 1.15;
+const POP_UP_SEC = 0.35;
 
 export function createRaceStage(scene, camera, effects) {
   const worldRoot = new THREE.Group();
-  scene.add(worldRoot);
+  const padPaint = createBoostPadPaint();
+  scene.add(worldRoot, padPaint.group);
+  let clock = 0;
   const cartRigs = new Map();
   const stockMeshes = new Map();
   const droppedMeshes = new Map();
@@ -30,8 +36,10 @@ export function createRaceStage(scene, camera, effects) {
     effects.reset();
   }
 
+
   function setTheField(activeSim, { chromePaint }) {
     clearDynamicWorld();
+    padPaint.lay(activeSim.state.circuit);
     for (const r of activeSim.state.racers) {
       const rig = createCartRig(r.spec, { ...r.upgrades, chromePaint: r.isPlayer && chromePaint });
       rig.updateVisuals(r, SIM.fixedDt);
@@ -43,7 +51,7 @@ export function createRaceStage(scene, camera, effects) {
       const mesh = createGoodMesh(item.goodId, {
         golden: item.golden,
         withPriceTag: true,
-        scale: 1.15,
+        scale: SHELF_SCALE,
       });
       mesh.position.set(item.x, 0, item.z);
       mesh.visible = !item.taken;
@@ -53,6 +61,9 @@ export function createRaceStage(scene, camera, effects) {
   }
 
   function follow(state, dt, events, { scenery, reducedMotion }) {
+    clock += Math.min(0.1, Math.max(0, dt));
+    padPaint.march(reducedMotion ? 0.35 : clock);
+
 
     // A shopper sent home in LAST BASKET is gone from state.racers; the player's own cart stays in view.
     const onStage = state.racers.includes(state.player) ? state.racers : [...state.racers, state.player];
@@ -67,8 +78,13 @@ export function createRaceStage(scene, camera, effects) {
     for (const item of state.stock.items) {
       const mesh = stockMeshes.get(item.spotUid ?? item.uid);
       if (mesh) {
+        // A spot that is stocked again pops its new good up, and only the first good of a golden spot was golden
+        if (!mesh.visible && !item.taken) mesh.userData.poppedUpAt = clock;
         mesh.visible = !item.taken;
+        mesh.userData.good.golden = item.golden;
         if (mesh.visible) mesh.rotation.y += dt * 1.1;
+        const up = Math.min(1, (clock - (mesh.userData.poppedUpAt ?? -1)) / POP_UP_SEC);
+        mesh.scale.setScalar(SHELF_SCALE * Math.max(0.05, up * (2.4 - 1.4 * up)));
       }
     }
 

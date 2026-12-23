@@ -67,7 +67,7 @@ test('tucked in behind a cart the pull builds up within half a second, beside it
   const follow = (side) => {
     const { sim, state, player, rival } = twoCarts({ gap: 9, side });
     const events = [];
-    for (let tick = 0; tick < 40; tick++) {
+    for (let tick = 0; tick < 32; tick++) {
       const { x, z, heading } = state.circuit.spline.pointAt(player.trackS + 9, player.lateralOffset - side);
       Object.assign(rival, { x, z, heading, speed: 20 });
       events.push(...sim.step(DRIVE));
