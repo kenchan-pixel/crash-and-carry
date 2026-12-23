@@ -1,4 +1,5 @@
-// Top-left card: place out of eight, lap, and the gap to the leader. The place jumps when it changes.
+// Top-left card: place out of eight, lap (or the seconds left of a SPREE), and the gap to the leader. The place
+// jumps when it changes.
 
 import { play, pop } from './card-motion.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
@@ -10,12 +11,12 @@ export function createRacePositionCard(row) {
       <span class="place-suffix" data-part="suffix"></span>
       <span class="place-field" data-part="field"></span>
     </div>
-    <div class="lap-card paper-card" data-part="lap"><span class="print-label">LAP</span><span class="lap-number" data-part="lapNumber"></span></div>
+    <div class="lap-card paper-card" data-part="lap"><span class="print-label" data-part="lapLabel"></span><span class="lap-number" data-part="lapNumber"></span></div>
     <div class="gap-tag paper-card" data-part="gap"></div>`;
   const parts = findParts(row);
   let shownRank = null;
 
-  function update({ rank, racerCount, lap, totalLaps, gapText, lastBasket }) {
+  function update({ rank, racerCount, lap, totalLaps, gapText, lastBasket, spree }) {
     if (shownRank !== null && rank !== shownRank) {
       const ink = rank < shownRank ? 'var(--gold)' : 'var(--tomato)';
       pop(parts.number, rank < shownRank ? 1.45 : 0.75, 380);
@@ -25,11 +26,12 @@ export function createRacePositionCard(row) {
     print(parts.number, rank);
     print(parts.suffix, ordinalSuffix(rank));
     print(parts.field, `/${racerCount}`);
-    print(parts.lapNumber, `${lap}/${totalLaps}`);
+    print(parts.lapLabel, spree ? 'SECONDS' : 'LAP');
+    print(parts.lapNumber, spree ? spree.secLeft : `${lap}/${totalLaps}`);
     print(parts.gap, gapText);
     parts.gap.classList.toggle('is-danger', Boolean(lastBasket?.playerInDanger));
     parts.place.classList.toggle('is-first', rank === 1);
-    parts.lap.classList.toggle('is-final', lap === totalLaps);
+    parts.lap.classList.toggle('is-final', spree ? spree.isLastCall : lap === totalLaps);
   }
 
   return { update, reset: () => { shownRank = null; } };

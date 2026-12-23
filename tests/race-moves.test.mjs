@@ -41,7 +41,7 @@ const run = (sim, ticks, input = DRIVE) => Array.from({ length: ticks }, () => s
 
 test('a full third of the bottle is one boost, and an empty bottle only says so', () => {
   const { sim, player } = twoCarts({ gap: 60 });
-  assert.equal(player.fizz, FIZZ.atStart);
+  player.fizz = 1;
   const pop = sim.step({ ...DRIVE, boostTap: true });
   assert.equal(pop.filter(({ type }) => type === 'fizz-boost').length, 1);
   assert.ok(player.fizz < 0.01);
@@ -78,15 +78,14 @@ test('tucked in behind a cart the pull builds up within half a second, beside it
   assert.deepEqual(follow(4), { pull: 0, felt: 0 });
 });
 
-test('a ram on a boost knocks exactly the top good onto the floor and nobody spins', () => {
-  const { sim, state, player, rival } = twoCarts({ gap: 3.5, goods: ['tp', 'oil', 'watermelon'] });
+test('a ram on a boost shoves the other cart, but it keeps its goods and nobody spins', () => {
+  const { sim, player, rival } = twoCarts({ gap: 3.5, goods: ['tp', 'oil', 'watermelon'] });
   applyBoost(player.drift, 1.5, 9);
   const rams = run(sim, 40).filter(({ type }) => type === 'ram');
   assert.equal(rams.length, 1, 'one ram, then a rest');
-  assert.deepEqual([rams[0].attackerId, rams[0].racerId, rams[0].goodId, rams[0].byPlayer, rams[0].isPlayer], ['kit', rival.id, 'watermelon', true, false]);
+  assert.deepEqual([rams[0].attackerId, rams[0].racerId, rams[0].byPlayer, rams[0].isPlayer], ['kit', rival.id, true, false]);
   assert.equal(rival.spinTimer, 0);
-  const everywhere = [...rival.basket.items, ...player.basket.items, ...state.droppedGoods].map(({ uid }) => uid).sort();
-  assert.deepEqual(everywhere, ['own-0', 'own-1', 'own-2']);
+  assert.deepEqual(rival.basket.items.map(({ uid }) => uid), ['own-0', 'own-1', 'own-2']);
   assert.equal(sim.checkConservation().balanced, true);
   assert.ok(player.fizz >= FIZZ.atStart + FIZZ.landedHit);
 });

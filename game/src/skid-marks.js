@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { DRIFT, HEX } from './tuning.js';
 import { besideCart, cartPoseAgo } from './cart-wake.js';
 
-const CAPACITY = 720;
-const STEP_METRES = 0.55;
-const LIFE_SEC = 3.6;
+const CAPACITY = 1000;
+const STEP_METRES = 0.7;
+const LIFE_SEC = 5;
 const WIDTH = 0.3;
 const LOOK_BACK_SEC = 0.9;
 const WHEEL_SIDES = [-0.74, 0.74];

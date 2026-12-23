@@ -1,6 +1,8 @@
 // Title screen: the front page of this week's STACKLEBY flyer.
 
 import { CIRCUIT_LIST } from './circuits/index.js';
+import { cartLevel, upgradesReady } from './cart-level.js';
+import { shopperOf } from './cart-style.js';
 import { CUP_SCHEDULE, STORE_CUP } from './cup-progress.js';
 import { departmentOf } from './circuits/departments.js';
 import { getAlbumSummary } from './goods-album.js';
@@ -46,8 +48,10 @@ const FRONT_PAGE = `
         <button type="button" class="print-btn" data-card="credits">CREDITS</button>
       </div>
     </div>
+    <button type="button" class="my-cart-btn" data-card="myCart"><b>MY CART</b><span data-part="myCart"></span><em data-part="upgradeReady" hidden>UPGRADE<br>READY!</em></button>
     <div class="flyer-modes">
-      <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>4 LAPS · LOWEST 2 LEAVE EACH LAP</span></button>
+      <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>LOWEST 2 LEAVE EACH LAP</span></button>
+      <button type="button" class="mode-coupon mode-coupon--orange" data-part="spree"><b>90 SEC SPREE</b><span data-part="spreeNote"></span></button>
       <button type="button" class="mode-coupon" data-part="timeTrial"><b>TIME TRIAL</b><span data-part="timeTrialNote"></span></button>
     </div>
     <div class="flyer-offers torn-top">${Object.keys(GOODS_CATALOG).map(offerCard).join('')}</div>
@@ -66,13 +70,13 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   function showChoice() {
-    picker.show(circuitId);
+    picker.show(circuitId, reverse, progress.load());
     const { name } = CIRCUIT_LIST.find((circuit) => circuit.id === circuitId);
     print(parts.startNote, `${name}${reverse ? ' REVERSE' : ''} · 3 LAPS`);
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);
     parts.reverse.setAttribute('aria-pressed', reverse);
     const best = bestTimes.get(circuitId, reverse);
-    print(parts.timeTrialNote, `3 LAPS ALONE · ${best ? `BEST ${stopwatch(best.time)}` : 'NO TIME YET'}`);
+    print(parts.timeTrialNote, best ? `BEST ${stopwatch(best.time)}` : '3 LAPS, NO TIME YET');
   }
 
   function isCupRunning() {
@@ -81,13 +85,17 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   function showRecords() {
-    const { cup, album, bestTotalDue } = progress.load();
+    const saved = progress.load();
+    const { cup, album, bestTotalDue, bestSpree } = saved;
+    print(parts.myCart, `${shopperOf(saved).name} · LEVEL ${cartLevel(saved)}`);
+    parts.upgradeReady.hidden = upgradesReady(saved) === 0;
     const cupRunning = isCupRunning();
     const cupName = cup.cupId === STORE_CUP ? 'CONTINUE' : departmentOf(cup.cupId).name;
     print(parts.cupNote, cupRunning ? `${cupName} RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
     parts.newCup.hidden = !cupRunning;
     const { unlockedCount, totalCount } = getAlbumSummary(album);
     print(parts.album, `${unlockedCount}/${totalCount}`);
+    print(parts.spreeNote, bestSpree > 0 ? `BEST $${bestSpree}` : 'RING UP ALL YOU CAN');
     const record = bestTotalDue > 0 ? `BEST TOTAL ${bestTotalDue}` : 'WEEKLY SPECIAL 1978';
     print(parts.record, progress.isKeptAfterVisit() ? record : 'NOT SAVED: THIS VISIT ONLY');
   }
@@ -108,6 +116,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   parts.trainAgain.addEventListener('click', train);
   parts.start.addEventListener('click', start);
   parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
+  parts.spree.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'spree' }));
   parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
   parts.cup.addEventListener('click', () => onCup({ cupId: isCupRunning() ? null : STORE_CUP }));
   parts.newCup.addEventListener('click', () => onCup({ reset: true }));
@@ -120,6 +129,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     pressMain: () => showMainButton().click(),
     pickTrack,
     pickedTrack: () => circuitId,
+    showRecords,
     focusStart: () => parts.start.focus(),
     show() {
       showChoice();

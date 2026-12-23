@@ -1,6 +1,8 @@
 // The STEERING setting, 50% to 150%. It scales how fast the wheel goes over and, more gently, how far full lock
 // goes, so a calmer wheel is still able to take every bend.
 
+import { savedNumber } from './save-slot.js';
+
 export const STEERING = Object.freeze({ min: 0.5, max: 1.5, step: 0.1, usual: 1 });
 
 const SECONDS_TO_FULL_LOCK = 0.15;
@@ -9,7 +11,7 @@ const LOCK_AT_MIN = 0.65;
 const LOCK_AT_MAX = 1.25;
 
 export function cleanSteering(value) {
-  const steering = Number(value ?? STEERING.usual);
+  const steering = savedNumber(value ?? STEERING.usual);
   if (!Number.isFinite(steering)) return STEERING.usual;
   return Math.max(STEERING.min, Math.min(STEERING.max, Math.round(steering * 10) / 10));
 }

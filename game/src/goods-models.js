@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GOODS_CATALOG } from './tuning.js';
 import { addInkOutline, getToyMaterial } from './ink-outline.js';
 import { buildFlourCloud, buildOilPuddle, buildPaperTrail, buildSuctionWhirl, buildTvBrackets } from './goods-shapes.js';
+import { createPeaSpillMesh } from './pea-spill-model.js';
 
 const hazardGeometries = new Map();
 
@@ -16,22 +17,26 @@ export function createGoodMesh(goodId, { golden = false, withPriceTag = false, s
   return standIn;
 }
 
-function createOutlinedToy(name, buildGeometry) {
+function createOutlinedToy(name, buildGeometry, dissolves = false) {
   if (!hazardGeometries.has(name)) hazardGeometries.set(name, buildGeometry());
-  const toy = new THREE.Mesh(hazardGeometries.get(name), getToyMaterial());
-  addInkOutline(toy);
+  const toy = new THREE.Mesh(hazardGeometries.get(name), getToyMaterial({ dissolves }));
+  addInkOutline(toy, { dissolves });
   return toy;
 }
 
-export function createHazardMesh(kind) {
+// What a rival carries breaks up near the camera with the rest of their cart (`inRivalCart`).
+export function createHazardMesh(kind, { inRivalCart = false } = {}) {
   if (kind === 'oil') return createOutlinedToy('oil-puddle', buildOilPuddle);
   if (kind === 'flour') return createOutlinedToy('flour-cloud', buildFlourCloud);
   if (kind === 'tp') return createOutlinedToy('paper-trail', buildPaperTrail);
-  if (kind === 'vacuum') return createOutlinedToy('suction-whirl', buildSuctionWhirl);
+  if (kind === 'peas') return createPeaSpillMesh();
+  if (kind === 'vacuum') return createOutlinedToy('suction-whirl', buildSuctionWhirl, inRivalCart);
 
   const hazard = new THREE.Group();
   if (kind === 'tv') {
-    hazard.add(createGoodMesh('tv', { scale: 1.35 }), createOutlinedToy('tv-brackets', buildTvBrackets));
+    const tv = createGoodMesh('tv', { scale: 1.35 });
+    tv.userData.good.inRivalCart = inRivalCart;
+    hazard.add(tv, createOutlinedToy('tv-brackets', buildTvBrackets, inRivalCart));
     return hazard;
   }
   // Rolls about its own middle, not about the floor it touches

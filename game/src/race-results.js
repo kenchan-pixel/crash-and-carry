@@ -2,17 +2,24 @@
 
 import { listPrizes, prizesInUse } from './album-prizes.js';
 import { CUP_SCHEDULE, createCupState, recordCupRaceResult } from './cup-progress.js';
+import { newlyOpened } from './cart-style.js';
 import { recordAlbumEvent } from './goods-album.js';
+import { fileTrackTotal } from './track-records.js';
 
-export function fileRaceResult(sim, menus, isCupRace) {
+// `track` is given for the three-lap races that count for the grade of their track.
+export function fileRaceResult(sim, menus, isCupRace, track = null) {
   const prevProg = menus.loadProgress();
   const rec = sim.getReceiptData(prevProg);
   const savePatch = {
     totalStamps: rec.totalStamps,
     racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
     wins: (prevProg.wins ?? 0) + (rec.rank === 1 && !rec.timedOut ? 1 : 0),
-    bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
+    // Goods that a shopper sent home in LAST BASKET left behind were never rung up, and a SPREE keeps its own record
+    bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.outAfterLap || rec.spree ? 0 : rec.totalDue),
+    bestSpree: Math.max(prevProg.bestSpree ?? 0, rec.spree ? rec.totalDue : 0),
   };
+  const { trackTotals, trackRecord = null } = track ? fileTrackTotal(prevProg, track, rec.totalDue) : {};
+  if (trackTotals) savePatch.trackTotals = trackTotals;
   let cupSummary = null;
   if (isCupRace) {
     const prevCup = prevProg.cup && prevProg.cup.active && !prevProg.cup.finished
@@ -31,7 +38,8 @@ export function fileRaceResult(sim, menus, isCupRace) {
     };
   }
   menus.saveProgress(savePatch);
-  return { ...rec, cupSummary, goldPaper: prizesInUse(prevProg).goldReceipt };
+  const newAtMyCart = newlyOpened(prevProg, menus.loadProgress());
+  return { ...rec, cupSummary, trackRecord, newAtMyCart, goldPaper: prizesInUse(prevProg).goldReceipt };
 }
 
 // The training counts for no record. Whoever sees it through for the first time gets one stamp as a welcome.

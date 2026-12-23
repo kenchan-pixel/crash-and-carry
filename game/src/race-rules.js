@@ -8,11 +8,16 @@ import { creditFizz, stepFizz } from './fizz-boost.js';
 import { computeRivalInput } from './rival-shoppers.js';
 import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings } from './checkout-gate.js';
 import { evaluateExpressLane } from './express-lane.js';
-import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
+import { createSmashes } from './smashed-gate.js';
+import { createItemWorld, stepItemWorld, useTopGoodAsItem } from './goods-as-items.js';
+import { fillUpAtTheLine } from './lap-tune-up.js';
+import { kickLighterCart } from './comeback-throw.js';
 import { ramCarts } from './ram.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
+import { createBeltDeliveries, stepBeltDeliveries } from './belt-deliveries.js';
 import { createShoppingList } from './shopping-list.js';
+import { createTripTally, tallyTrip } from './trip-tally.js';
 import { writeBill } from './checkout-bill.js';
 import { layBoostPads, stepBoostPads } from './boost-pads.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
@@ -21,11 +26,22 @@ import { followLap } from './lap-checkpoints.js';
 import { createShelfStock, refillEmptySpots, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { readHud } from './hud-readout.js';
 import { createRacerState } from './shopper-state.js';
-import { getBasketLoad, moveTopToBottom, peekTopItem } from './cart-load.js';
+import { getBasketLoad, moveTopToBottom, peekTopItem, thawBasket } from './cart-load.js';
 import { createSeededRandom } from './seeded-random.js';
 import { RACERS, MR_STACKLEBY, SIM } from './tuning.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
+
+// The grid from pole to the back, where the player starts. Whoever is not being driven races as a rival: KIT takes
+// the place of the shopper the player chose, and the manager takes pole in the Cup final.
+const GRID_ORDER = ['dash', 'twins', 'ines', 'theo', 'olga', 'gus', 'nan', 'kit'];
+
+function lineUp({ playerId = 'kit', managerBoss }) {
+  const chosen = GRID_ORDER.includes(playerId) ? playerId : 'kit';
+  const ids = GRID_ORDER.map((id) => (id === 'kit' ? chosen : id === chosen ? 'kit' : id));
+  const specs = ids.map((id) => ({ ...RACERS.find((racer) => racer.id === id), isPlayer: id === chosen }));
+  return managerBoss ? [MR_STACKLEBY, ...specs.slice(1)] : specs;
+}
 
 export function createRaceSimulation(circuit, options = {}) {
   circuit.boostPads ??= layBoostPads(circuit);
@@ -35,18 +51,7 @@ export function createRaceSimulation(circuit, options = {}) {
   const totalLaps = options.totalLaps ?? houseRules?.totalLaps ?? SIM.totalLaps;
   const rng = createSeededRandom(seed);
 
-  // Place Dash (1) (or Mr Stackleby #99 in Closing Bell Cup Finale) in P1.. Kit in P8
-  const p1Spec = options.managerBoss ? MR_STACKLEBY : RACERS[7];
-  const orderedSpecs = [
-    p1Spec,    // Dash P1 (or Mr Stackleby #99)
-    RACERS[6], // The Twins P2
-    RACERS[5], // Ines P3
-    RACERS[3], // Theo P4
-    RACERS[2], // Olga P5
-    RACERS[4], // Gus P6
-    RACERS[1], // Coupon Nan P7
-    RACERS[0], // Kit (Player) P8
-  ];
+  const orderedSpecs = lineUp(options);
   if (options.houseRules?.playerGridIndex !== undefined) {
     orderedSpecs.splice(options.houseRules.playerGridIndex, 0, orderedSpecs.pop());
   }
@@ -87,13 +92,17 @@ export function createRaceSimulation(circuit, options = {}) {
     itemWorld,
     droppedGoods,
     shoppingList,
+    trip: createTripTally(),
+    smashes: createSmashes(),
 
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
+    beltDeliveries: createBeltDeliveries(),
     fastForwardTicks: 0,
     eventsQueue: [],
   };
   houseRules?.openRace?.(state);
+  const checkLane = (racer, track, sec, input) => evaluateExpressLane(racer, track, sec, input, state.smashes);
   // Everyone who started, also those a house rule has taken off the track.
   const allRacers = () => houseRules?.allRacers?.(state) ?? state.racers;
 
@@ -177,16 +186,18 @@ export function createRaceSimulation(circuit, options = {}) {
         state.eventsQueue.push({ type: 'goods-swapped', racerId: racer.id, isPlayer: racer.isPlayer, goodId: peekTopItem(racer.basket).goodId });
       }
       if (input.useItem) racer.throwsBack = Boolean(input.aimBack);
-      if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
+      if (handsFree && input.useItem) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld, { backwards: racer.throwsBack });
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
           racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
+          const kick = kickLighterCart(racer, useEv, state.racers.length);
+          if (kick) state.eventsQueue.push(kick);
         }
       }
 
       const prevS = racer.trackS;
-      const phys = stepCartPhysics(racer, input, circuit, dt, evaluateExpressLane);
+      const phys = stepCartPhysics(racer, input, circuit, dt, checkLane);
 
       if (phys.releasedTier > 0) {
         state.eventsQueue.push({
@@ -199,6 +210,13 @@ export function createRaceSimulation(circuit, options = {}) {
       if (phys.wallHit && !phys.hitBarrier && racer.speed > 6) {
         state.eventsQueue.push({ type: 'wall-bump', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
       }
+      if (phys.jump) {
+        state.eventsQueue.push({ ...phys.jump, racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
+      }
+      if (phys.smashed) {
+        state.smashes.get(phys.smashed).atSec = state.raceElapsedSec;
+        state.eventsQueue.push({ type: 'gate-smashed', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z, savedMeters: phys.smashed.savedMeters });
+      }
       if (phys.hitBarrier) {
         state.eventsQueue.push({
           type: 'express-blocked',
@@ -209,7 +227,11 @@ export function createRaceSimulation(circuit, options = {}) {
 
       const crossing = followLap(racer, prevS, circuit, state, dt);
       if (crossing?.finishTime !== undefined) tickFinishers.push(crossing);
-      else if (crossing) state.eventsQueue.push(crossing.event);
+      else if (crossing) {
+        const thawLoss = circuit.departmentId === 'frozen-vault' && !houseRules?.emptiesAtTill ? thawBasket(racer.basket) : 0;
+        fillUpAtTheLine(racer);
+        state.eventsQueue.push({ ...crossing.event, thawLoss, place: racer.liveRank });
+      }
     }
 
     if (tickFinishers.length > 0) {
@@ -220,7 +242,7 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...stepBoostPads(circuit.boostPads, state.racers, circuit.spline));
 
     // 2. Carts that touch push each other apart; one on a boost rams the other
-    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers), state.droppedGoods));
+    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers)));
 
     // 3. Shelf pickups & watermelon pyramid collapse
     if (!houseRules?.fillsShelvesItself) state.eventsQueue.push(...refillEmptySpots(state.stock, state.racers, dt));
@@ -243,10 +265,11 @@ export function createRaceSimulation(circuit, options = {}) {
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
 
-    // 4b. Loading Bay forklifts & Closing Bell shutters
+    // 4b. Loading Bay forklifts, Closing Bell shutters & the Frozen Vault's peas
     stepDepartmentHazards(state, circuit, dt, (racer) => onSpinHit(racer, null, 'forklift'));
 
-    // 5. Floor-scattered dropped goods
+    // 5. Goods on the belts and on the floor
+    stepBeltDeliveries(state, circuit, dt);
     const dropEvs = stepDroppedGoods(
       state.droppedGoods,
       state.racers,
@@ -259,6 +282,7 @@ export function createRaceSimulation(circuit, options = {}) {
     creditFizz(state.eventsQueue, state.racers);
     houseRules?.afterTick?.(state);
     updateRankings(state);
+    tallyTrip(state.trip, state.eventsQueue, player.id);
     const listSwap = state.shoppingList.follow(state.eventsQueue, state);
     if (listSwap) state.eventsQueue.push(listSwap);
 

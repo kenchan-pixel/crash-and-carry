@@ -1,6 +1,8 @@
 // The whole sound of a race on one audio context: rolling carts, crashes around the player, the till,
 // the tannoy and the piped music. Works on a live context and on an offline one (tests/measure-sound.mjs).
 
+import { findIncoming } from '../incoming-goods.js';
+import { createCountdownDrum } from './countdown-drum.js';
 import { createCrashesAndThrows } from './crashes-and-throws.js';
 import { createMixingDesk } from './mixing-desk.js';
 import { createRollingCart } from './rolling-cart.js';
@@ -19,11 +21,13 @@ export function createRaceSound(ctx) {
   const instruments = createInstruments(ctx);
   const crashes = createCrashesAndThrows(instruments);
   const till = createTillAndTannoy(ctx, instruments, desk);
+  const drum = createCountdownDrum(instruments, desk);
   const music = createStoreMusic(ctx, instruments, desk);
   const playerCart = createRollingCart(ctx, instruments.noiseBuffer, desk.effects);
   const nearestRival = createRollingCart(ctx, instruments.noiseBuffer, desk.effects);
   const lastScrape = new Map();
   let lastTier = 0;
+  let warnedOf = null;
 
   const HEARD = {
     'spin-hit'(out, event) {
@@ -52,7 +56,22 @@ export function createRaceSound(ctx) {
     },
     'push-tap': (out, event) => event.isPlayer && crashes.pushCart(out, event.accurate),
     slipstream: (out, event) => event.isPlayer && crashes.drawInAir(out),
+    lighter: (out, event) => event.isPlayer && crashes.boostKick(out, 1),
+    jump: (out) => crashes.takeOff(out),
+    stunt: (out, event) => event.isPlayer && crashes.boostKick(out, 1),
+    landing(out, event) {
+      crashes.touchDown(out);
+      if (event.isPlayer) crashes.boostKick(out, event.hasStunt ? 2 : 1);
+    },
+    'gate-smashed'(out, event) {
+      crashes.ram(out);
+      crashes.clang(out);
+      crashes.avalanche(out);
+      crashes.goodsClatter(out, 5);
+      if (event.isPlayer) desk.duckMusic(0.3, 0.8);
+    },
     restock: (out) => crashes.setDownGood(out),
+    'belt-delivery': (out) => crashes.setDownGood(out),
     'item-used': (out, event) => !event.isPlayer && crashes.throwGood(out, event.goodId),
   };
 
@@ -82,6 +101,14 @@ export function createRaceSound(ctx) {
     lastTier = tier;
   }
 
+  // One warning per thrown good, together with the card on the screen
+  function warnOfIncoming(state) {
+    const incoming = findIncoming(state);
+    if (!incoming || incoming.uid === warnedOf) return;
+    warnedOf = incoming.uid;
+    till.warn();
+  }
+
   // Once per frame. `state` is null while no race is running (menus, pause); musicLap 0 is no music.
   function follow({ volumes, musicLap, state, events }) {
     desk.setFaders(volumes);
@@ -89,9 +116,12 @@ export function createRaceSound(ctx) {
     if (state?.phase === 'racing' || state?.phase === 'grid') {
       hearEvents(events, state.player);
       followCarts(state);
+      if (state.phase === 'grid') drum.followTempo(state.gridTimer);
+      warnOfIncoming(state);
     } else {
       playerCart.hush();
       nearestRival.hush();
+      warnedOf = null;
     }
   }
 
@@ -100,7 +130,7 @@ export function createRaceSound(ctx) {
     open: desk.open,
     close: desk.close,
     playBeep: (price) => till.beep(price),
-    playCountdown: (step, isGo) => (isGo ? till.doorsOpen() : till.countdown(step)),
+    playCountdown: (step, isGo) => (isGo ? drum.go() : drum.beat(step)),
     playLapChime: (isFinalLap) => till.lap(isFinalLap),
     playFinishFanfare: () => till.finish(),
     playThrow: (goodId) => crashes.throwGood(desk.effects, goodId),

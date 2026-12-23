@@ -18,7 +18,9 @@
 .map-tray { padding: 0.7rem; background: var(--dept); border: 0.3rem solid var(--ink); }
 .map-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7rem; }
 .map-card { appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; min-width: 0; padding: 0.4rem 0 0.6rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.map-card { position: relative; }
 .map-card .track-map { width: 100%; height: 7.8rem; }
+.map-card .grade-stamp { position: absolute; left: 0.5rem; top: 0.5rem; }
 .map-card b { font-size: 1.55rem; }
 .map-card span { font-size: 1.4rem; }
 .map-card[aria-pressed='true'] { background: var(--gold); }
@@ -39,7 +41,7 @@
 .counter-card--page > .print-btn { position: absolute; top: 1.4rem; right: 1.6rem; padding: 0.9rem 1.2rem; }
 
 .directory-head { flex: none; display: flex; align-items: center; gap: 2.4rem; padding: 1.1rem 2rem 1rem; background: var(--paper); }
-.directory-head h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 7.4rem; line-height: 0.95; letter-spacing: -0.02em; white-space: nowrap; color: var(--orange); -webkit-text-stroke: 1rem var(--ink); paint-order: stroke fill; stroke-linejoin: round; text-shadow: 0.4rem 0.5rem 0 var(--ink); }
+.directory-head h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 6.2rem; line-height: 0.95; letter-spacing: -0.02em; white-space: nowrap; color: var(--orange); -webkit-text-stroke: 1rem var(--ink); paint-order: stroke fill; stroke-linejoin: round; text-shadow: 0.4rem 0.5rem 0 var(--ink); }
 .directory-head p { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; font-size: 1.7rem; line-height: 1; white-space: nowrap; }
 .directory-head p b { font-family: var(--font-display); font-weight: 400; font-size: 2.9rem; color: var(--tomato); }
 
@@ -54,5 +56,15 @@
 .tile-words b { font-size: 2rem; }
 .tile-words i { font-style: normal; font-size: 1.6rem; color: var(--tomato); }
 .directory-tile em { position: absolute; right: -0.6rem; top: -0.6rem; padding: 0.4rem 0.7rem; background: var(--tomato); color: var(--paper); border: 0.3rem solid var(--ink); font-style: normal; font-size: 1.4rem; line-height: 1; transform: rotate(4deg); }
+.directory-tile > .grade-stamp { position: absolute; left: 0.6rem; top: 0.6rem; width: 4.6rem; height: 4.6rem; font-size: 3rem; }
+.tile-reverse { position: absolute; right: 0.6rem; bottom: 0.6rem; display: flex; align-items: center; gap: 0.4rem; font-size: 1.3rem; line-height: 1; }
+.tile-reverse .grade-stamp { width: 2.6rem; height: 2.6rem; border-width: 0.25rem; font-size: 1.6rem; }
+
+/* A grade is a rubber stamp on the map: gold for the top, then the store's inks. */
+.grade-stamp { display: grid; place-items: center; box-sizing: border-box; width: 3.4rem; height: 3.4rem; border: 0.3rem solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1; transform: rotate(-9deg); }
+.grade-stamp.is-grade-s { background: var(--gold); }
+.grade-stamp.is-grade-a { background: var(--tomato); color: var(--paper); }
+.grade-stamp.is-grade-b { background: var(--teal); color: var(--paper); }
+.grade-stamp.is-grade-c { background: var(--mustard); }
 .directory-tile:hover, .directory-cup:hover { background: var(--gold); }
 .directory-tile:focus-visible, .directory-cup:focus-visible { z-index: 1; outline: 0.5rem solid var(--gold); outline-offset: 0; }

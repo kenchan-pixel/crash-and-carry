@@ -23,15 +23,16 @@ import { stampAlbumCard } from './race-results.js';
 import { createFirstTips, nothingLearned } from './first-tips.js';
 import { createResumeCount } from './resume-count.js';
 import { createShopperControls } from './shopper-controls.js';
+import { createGamepadWiring } from './gamepad-wiring.js';
 import { createChaseCamera } from './chase-camera.js';
 import { createFramePace } from './frame-pace.js';
+import { drawAhead, flowOfTime } from './between-ticks.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createStoreMenus } from './store-menus.js';
 import { createLapClock } from './lap-clock.js';
 import { createTouchControls, isTouchDevice } from './touch-controls.js';
 import { createStoreAudio } from './store-audio.js';
-import { applyStampUpgrade } from './stamp-card.js';
 import { createForgetfulStorage } from './save-slot.js';
 import { asksForDirectory, parseReplayQuery } from './shot-replays.js';
 import { createBestTimes } from './best-times.js';
@@ -80,6 +81,10 @@ const ui = createStoreMenus({
     onMainMenu: () => session.returnToTitle(),
     onSettingsChange: (s) => session.applyRendererSettings(s),
     onPrizeChange: (prizeId) => session.showPrizeChoice(prizeId),
+    onOpenGarage: () => session.openGarage(),
+    onCartChange: (what) => session.showCartChange(what),
+    onTurnCart: (radians) => session.turnCart(radians),
+    onCloseGarage: () => session.closeGarage(),
   },
 });
 const touchControls = isTouchDevice
@@ -112,15 +117,7 @@ const receipt = createCheckoutReceipt(receiptRoot, {
   onMainMenu: () => session.returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
   onThump: () => audio.playKnock(),
-  onSelectUpgrade: (slotKey) => {
-    const res = applyStampUpgrade(ui.loadProgress(), slotKey);
-    if (res.ok) {
-      ui.saveProgress(res.progress);
-      audio.playBeep(90);
-      return res.progress;
-    }
-    return null;
-  },
+  onMyCart: () => (replayReq ? session.leaveReplay() : ui.openCard('myCart')),
 });
 const framePace = createFramePace(() => session.applyRendererSettings(ui.getSettings()));
 
@@ -136,6 +133,7 @@ const ctx = {
 session = createRaceSession(ctx);
 session.openDepartment('fresh-hall', false);
 bindRaceInputs(ctx, session);
+const gamepad = createGamepadWiring(ctx, session, { titleRoot, pauseRoot, settingsRoot, receiptRoot });
 
 window.__CRASH_CARRY_SIM__ = () => ctx.sim;
 window.__CRASH_CARRY_MEM__ = () => ({
@@ -157,10 +155,12 @@ if (replayReq) {
   function frame(nowMs) {
     requestAnimationFrame(frame);
     if (ctx.sim?.state.phase === 'racing' && !ctx.paused) framePace.noteFrame(nowMs - lastFrameMs);
-    const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
+    const settings = ui.getSettings();
+    const flow = ctx.sim && !ctx.paused ? flowOfTime(ctx.sim.state, settings.reducedMotion) : 1;
+    const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000)) * flow;
     lastFrameMs = nowMs;
 
-    const settings = ui.getSettings();
+    gamepad.poll(nowMs);
     let frameEvents = [];
 
     if (!ctx.paused && ctx.sim && ['grid', 'racing', 'settling'].includes(ctx.sim.state.phase)) {
@@ -182,12 +182,16 @@ if (replayReq) {
     }
     touchControls?.update({ ...ctx.sim.getHudSnapshot(), isRunning: session.isRaceRunning() || resumeCount.isRunning() });
 
+    gamepad.rumbleFor(frameEvents);
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(ctx.paused ? null : ctx.sim.state, frameEvents);
 
-    session.showRace(rawDt, frameEvents);
-    chaseCamera.update(session.getCameraMode(settings.reducedMotion), ctx.sim.state.player, ctx.circuit, rawDt, settings.reducedMotion);
-    renderer.render(scene, camera);
+    const { state } = ctx.sim;
+    drawAhead(state.racers, state.phase === 'racing' && !ctx.paused ? ctx.accumulator : 0, () => {
+      session.showRace(rawDt, frameEvents);
+      chaseCamera.update(session.getCameraMode(settings.reducedMotion), state.player, ctx.circuit, rawDt, settings.reducedMotion);
+      renderer.render(scene, camera);
+    });
   }
   requestAnimationFrame(frame);
 }

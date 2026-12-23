@@ -1,12 +1,14 @@
 // The printed lines of a checkout receipt, top to bottom, as HTML strings.
 
 import { clockTime, dollars, ordinal, times } from './price-lettering.js';
+import { gradeStamp } from './track-records.js';
+import { tripInWords } from './trip-tally.js';
 
 function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
 
-const MODE_HEADS = { 'last-basket': 'LAST BASKET · ', 'time-trial': 'TIME TRIAL · ', 'first-day': 'FIRST DAY · ' };
+const MODE_HEADS = { 'last-basket': 'LAST BASKET · ', 'time-trial': 'TIME TRIAL · ', 'first-day': 'FIRST DAY · ', spree: '90 SECOND SPREE · ' };
 
 export function headLine({ circuitName, racerName, mode }) {
   return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${MODE_HEADS[mode] ?? ''}${circuitName} · SHOPPER ${racerName}</span></div>`;
@@ -36,17 +38,23 @@ export function goodsLines(items, mostLines) {
   return lines.length > 0 ? lines : [{ html: row('EMPTY CART', '$0'), price: 0 }];
 }
 
-export function subtotalLine({ goodsValue, neededToStay }) {
+const tripsText = (count) => `${count} ${count === 1 ? 'TRIP' : 'TRIPS'}`;
+
+export function subtotalLine({ goodsValue, neededToStay, spree }) {
+  if (spree) return row(`RUNG UP IN ${tripsText(spree.trips)}`, dollars(spree.rungUp), 'is-subtotal');
   return row(neededToStay ? `GOODS · ${dollars(neededToStay)} NEEDED TO STAY` : 'GOODS', dollars(goodsValue), 'is-subtotal');
 }
 
 // "0.08S" when the player crossed first and somebody else made it before the gate closed, otherwise null.
-export function winningMargin({ finishOrder, standings, timedOut, outAfterLap }) {
+// In a SPREE nobody crosses first: there it is the money.
+export function winningMargin({ finishOrder, standings, timedOut, outAfterLap, spree }) {
+  if (spree) return finishOrder === 1 ? dollars(standings[0].totalDue - standings[1].totalDue) : null;
   const [winner, chaser] = [1, 2].map((order) => standings?.find((shopper) => shopper.finishOrder === order));
   return finishOrder === 1 && !timedOut && !outAfterLap && chaser && !chaser.timedOut ? `${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : null;
 }
 
-export function multiplierLine({ finishOrder, multiplier, standings, timedOut, outAfterLap }) {
+export function multiplierLine({ finishOrder, multiplier, standings, timedOut, outAfterLap, spree, totalDue }) {
+  if (spree) return row(spree.leftInCart > 0 ? `${dollars(spree.leftInCart)} STILL IN THE CART: HALF` : 'NOTHING LEFT IN THE CART', `+${dollars(totalDue - spree.rungUp)}`, 'is-multiplier');
   if (outAfterLap) return row(`LAP ${outAfterLap}: LOWEST 2 BASKETS LEAVE`, 'OUT', 'is-multiplier');
   if (timedOut) return row('CHECKOUT CLOSED', times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
@@ -58,17 +66,38 @@ export function multiplierLine({ finishOrder, multiplier, standings, timedOut, o
   return row(label, times(multiplier), 'is-multiplier');
 }
 
-export function totalDueBar({ totalDue }) {
-  return `<div class="receipt-total"><span>TOTAL<br>DUE</span><b>${totalDue}</b></div>`;
+export function totalDueBar({ totalDue, trackRecord }) {
+  return `<div class="receipt-total"><span>TOTAL<br>DUE</span>${trackRecord ? gradeStamp(totalDue) : ''}<b>${totalDue}</b></div>`;
+}
+
+// How this total stands on this track, and what the next grade asks for
+export function trackRecordLine({ trackRecord }) {
+  if (!trackRecord) return '';
+  const { best, isNew, next } = trackRecord;
+  return row(isNew ? 'NEW TRACK RECORD!' : `TRACK RECORD ${best}`, next ? `${next.letter} FROM ${next.from}` : 'TOP GRADE', isNew ? 'is-track-record' : '');
 }
 
 export function shoppingListLine({ shoppingListLabel, shoppingListDone }) {
   return row(`LIST: ${shoppingListLabel}`, shoppingListDone ? '+1 STAMP' : 'MISSED', shoppingListDone ? 'is-list-done' : '');
 }
 
+export function tripLine({ trip }) {
+  const words = trip && tripInWords(trip);
+  return words ? row('THIS TRIP', words) : null;
+}
+
 // Sent home in LAST BASKET: their goods never reached the till.
-function tillCells({ outAfterLap, multiplier, totalDue }) {
+function tillCells({ outAfterLap, multiplier, totalDue, tillTrips }) {
+  if (tillTrips !== undefined) return `<td>${tripsText(tillTrips)}</td><td>${totalDue}</td>`;
   return outAfterLap ? `<td>LAP ${outAfterLap}</td><td>OUT</td>` : `<td>${times(multiplier)}</td><td>${totalDue}</td>`;
+}
+
+// What this race opened up in the DRESS UP side of MY CART
+export function newAtMyCartLine({ newAtMyCart = [] }) {
+  const [first, ...others] = newAtMyCart;
+  if (!first) return '';
+  const words = others.length > 1 ? `${first} + ${others.length} MORE` : [first, ...others].join(' + ');
+  return `<div class="receipt-row is-new-look"><span>NEW AT MY CART: ${words}</span></div>`;
 }
 
 export function standingsTable(standings, howMany) {

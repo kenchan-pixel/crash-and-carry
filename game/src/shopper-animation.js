@@ -98,11 +98,14 @@ export function createAnimatedShopperRig({ id }) {
     if (spinning) {
       throwArmsUp(Math.sin(racer.spinTimer * 30) * 0.35, 0.7);
       head.rotation.z = Math.sin(racer.spinTimer * 22) * 0.2;
+    } else if (racer.isFlying) {
+      throwArmsUp(Math.sin(clock * 14) * 0.12, 0.6);
+      head.rotation.x = -0.1;
     } else if (racer.finished && !racer.outAfterLap && mode === 'seated') {
       throwArmsUp(Math.sin(clock * 9) * 0.18, 0.45);
       head.rotation.x = -0.12;
     }
-    const thrilled = racer.finished || (racer.drift?.boostTimer ?? 0) > 0 || mode === 'vaulting';
+    const thrilled = racer.finished || racer.isFlying || (racer.drift?.boostTimer ?? 0) > 0 || mode === 'vaulting';
     wearFace(spinning || racer.outAfterLap ? 'shockedFace' : thrilled ? 'cheeringFace' : 'calmFace');
   }
 

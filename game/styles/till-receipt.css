@@ -19,6 +19,9 @@
 .receipt-row.is-list-done { padding: 0.2rem 0.5rem; background: var(--avocado); color: var(--paper); }
 .receipt-total { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1.2rem 0.8rem; background: var(--tomato); color: var(--paper); border: 0.4rem solid var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: 1; }
 .receipt-total b { font-weight: 400; font-size: 7.4rem; line-height: 0.85; letter-spacing: -0.02em; }
+.receipt-total .grade-stamp { width: 6.4rem; height: 6.4rem; margin: -0.6rem 0 -0.4rem; border-width: 0.4rem; font-size: 4.4rem; animation: stick-on 0.22s steps(3, end); }
+.receipt-total .grade-stamp.is-grade-a { background: var(--paper); color: var(--tomato); }
+.receipt-row.is-track-record { padding: 0.2rem 0.5rem; background: var(--gold); }
 .receipt-total.is-time b { font-size: 5.6rem; }
 
 .receipt-standings { width: 100%; border-collapse: collapse; font-size: 1.5rem; white-space: nowrap; }
@@ -52,5 +55,7 @@
 .receipt-rank small { align-self: center; margin: -3rem 0 0 0.3rem; font-size: 4rem; }
 .receipt-margin { position: absolute; top: calc(100% - 1.6rem); right: 1rem; padding: 0.5rem 1.4rem 0.7rem; background: var(--tomato); border: 0.4rem solid var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 5.2rem; line-height: 1; white-space: nowrap; transform: rotate(4deg); }
 .receipt-rank.is-record b { flex-direction: column; font-size: 5.4rem; line-height: 0.95; }
+.receipt-climb { position: absolute; top: calc(100% + 6.4rem); right: 2.6rem; padding: 0.4rem 1.3rem 0.5rem; background: var(--teal); border: 0.4rem solid var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 4.6rem; line-height: 1; white-space: nowrap; transform: rotate(-3deg); }
+.receipt-margin[hidden] + .receipt-climb { top: calc(100% - 1.6rem); }
 .receipt-rank.is-record small { margin: 0; font-size: 5.4rem; }
 @keyframes stick-on { from { transform: rotate(-9deg) scale(1.7); } }

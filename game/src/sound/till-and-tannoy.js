@@ -26,6 +26,14 @@ export function createTillAndTannoy(ctx, { tone, noise }, desk) {
     tone(desk.effects, { type: 'sine', freq: 2637, length: 0.4, gain: 0.04, delay: 0.13 });
   }
 
+  // Something thrown is on its way: two hard pips, higher than the till
+  function warn() {
+    [0, 0.11].forEach((delay) => {
+      tone(desk.effects, { type: 'square', freq: 1760, length: 0.07, gain: 0.06, delay });
+      tone(desk.effects, { type: 'sine', freq: 1760, length: 0.09, gain: 0.12, delay });
+    });
+  }
+
   function chime(notes, spacing = 0.2) {
     notes.forEach((freq, i) => {
       tone(horn, { type: 'sine', freq, length: 0.62, gain: 0.34, attack: 0.01, delay: i * spacing });
@@ -49,17 +57,6 @@ export function createTillAndTannoy(ctx, { tone, noise }, desk) {
     });
   }
 
-  function countdown(step) {
-    tone(horn, { type: 'sine', freq: 523, length: 0.26, gain: 0.42 });
-    tone(horn, { type: 'triangle', freq: 1047, length: 0.1, gain: 0.1 });
-    if (step === 3) mumble([165, 185, 175, 147], 0.3);
-  }
-
-  function doorsOpen() {
-    chime([784, 1047], 0.09);
-    tone(desk.tannoy, { type: 'triangle', freq: 1047, length: 0.5, gain: 0.16, delay: 0.09 });
-  }
-
   function lap(isFinalLap) {
     desk.duckMusic(0.45, isFinalLap ? 1.5 : 1.1);
     if (isFinalLap) {
@@ -80,5 +77,5 @@ export function createTillAndTannoy(ctx, { tone, noise }, desk) {
     cheer(0.3);
   }
 
-  return { beep, countdown, doorsOpen, lap, finish };
+  return { beep, warn, lap, finish };
 }

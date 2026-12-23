@@ -1,14 +1,14 @@
 // Player settings: volumes, steering, print quality, reduced motion, automatic push-start and the keys.
 
 import { cleanBindings } from './key-bindings.js';
-import { createSaveSlot } from './save-slot.js';
+import { createSaveSlot, savedNumber } from './save-slot.js';
 import { cleanSteering } from './steering-feel.js';
 
 export const SETTINGS_KEY = 'crash_and_carry_settings_v1';
 export const QUALITY_LEVELS = Object.freeze(['low', 'medium', 'high']);
 
 function cleanVolume(value, usual) {
-  const volume = Number(value ?? usual);
+  const volume = savedNumber(value ?? usual);
   return Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : usual;
 }
 

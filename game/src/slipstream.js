@@ -13,10 +13,13 @@ function isTuckedInBehind(racer, other) {
   return Math.abs(dx * cos - dz * sin) <= SLIPSTREAM.sideways && Math.cos(other.heading - racer.heading) > 0.7;
 }
 
+// The cart this one is tucked in behind, if there is one.
+export const cartInFront = (racer, racers) => racers.find((other) => isTuckedInBehind(racer, other));
+
 // Returns an event each time the pull reaches its full strength.
 export function stepSlipstream(racer, racers, dt) {
   const canPull = racer.speed > SLIPSTREAM.leastSpeed && !(racer.spinTimer > 0) && racer.push.mode === 'seated';
-  const isPulled = canPull && racers.some((other) => isTuckedInBehind(racer, other));
+  const isPulled = canPull && Boolean(cartInFront(racer, racers));
   const before = racer.slipstream;
   racer.slipstream = Math.max(0, Math.min(1, before + (dt / SLIPSTREAM.buildSec) * (isPulled ? 1 : -1)));
   if (racer.slipstream === 0) racer.feltSlipstream = false;

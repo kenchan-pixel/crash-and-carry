@@ -5,6 +5,7 @@ import { SPIN_AND_DROP } from './tuning.js';
 import { canFitItem, getGoodPrice, getPickupReach, popItemsUpToLoad, pushBasketItem } from './cart-load.js';
 import { cancelDriftCharge } from './drift-boost.js';
 
+// Only a good thrown by somebody else knocks goods out of a cart: a forklift or a rolling melon costs time enough.
 export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods, circuit, rng) {
   if (target.finished) return null;
 
@@ -28,14 +29,14 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
     };
   }
 
-  const spinDur = SPIN_AND_DROP.spinDurationSec + (target.cartMods?.extraSpinSec ?? 0);
-  target.spinTimer = spinDur;
-  target.invulnTimer = spinDur + SPIN_AND_DROP.invulnerableAfterSpinSec;
+  const { spinSec, spillLoad } = target.cartMods;
+  target.spinTimer = spinSec;
+  target.invulnTimer = spinSec + SPIN_AND_DROP.invulnerableAfterSpinSec;
   target.timesSpun += 1;
   cancelDriftCharge(target.drift);
 
-  const softened = target.timesSpun <= (target.cartMods?.softHits ?? 0) ? 1 : 0;
-  const dropped = popItemsUpToLoad(target.basket, SPIN_AND_DROP.dropTargetLoad - softened);
+  const wasThrown = attackerId !== null && attackerId !== target.id;
+  const dropped = wasThrown ? popItemsUpToLoad(target.basket, spillLoad) : [];
   const droppedInfo = [];
 
   for (let i = 0; i < dropped.length; i++) {
@@ -46,6 +47,7 @@ export function applySingleSpinHit(target, attackerId, sourceKind, droppedGoods,
       uid: item.uid,
       goodId: item.goodId,
       golden: item.golden,
+      lapsThawed: item.lapsThawed,
       x: target.x + Math.cos(angle) * 0.9,
       z: target.z + Math.sin(angle) * 0.9,
       vx: Math.cos(angle) * speed,

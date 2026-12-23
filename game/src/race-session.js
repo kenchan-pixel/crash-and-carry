@@ -2,11 +2,14 @@
 
 import { createRaceSimulation } from './race-rules.js';
 import { createLastBasket } from './last-basket.js';
+import { createSpree } from './ninety-second-spree.js';
 import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
 import { FIRST_DAY, createFirstDay } from './first-day.js';
 import { createGhostRun } from './time-ghost.js';
 import { RACES_WITH_TIPS } from './first-tips.js';
 import { prizesInUse } from './album-prizes.js';
+import { dressShopper } from './cart-style.js';
+import { createShowroom } from './showroom-cart.js';
 import { fileFirstDay, fileRaceResult } from './race-results.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 
@@ -17,6 +20,7 @@ export function createRaceSession(ctx) {
     ui, audio, announce, resumeCount, receipt, framePace,
     firstTips, isTouchDevice, replayReq,
   } = ctx;
+  const showroom = createShowroom(scene);
 
   function openDepartment(circuitId, reverse) {
     ({ circuit: ctx.circuit, scenery: ctx.scenery } = store.open(circuitId, reverse));
@@ -32,7 +36,9 @@ export function createRaceSession(ctx) {
   function fileResult() {
     if (ctx.currentRaceMode === 'first-day') return fileFirstDay(ctx.sim, ui);
     if (ctx.currentRaceMode === 'time-trial') return fileTimeTrial(ctx.sim, bestTimes, ctx.activeCircuitId, ctx.activeReverse);
-    return fileRaceResult(ctx.sim, ui, ctx.currentRaceMode === 'cup');
+    const isGraded = ['quick', 'cup'].includes(ctx.currentRaceMode);
+    const track = isGraded ? { circuitId: ctx.activeCircuitId, reverse: ctx.activeReverse } : null;
+    return fileRaceResult(ctx.sim, ui, ctx.currentRaceMode === 'cup', track);
   }
 
   function handleRaceEvents(events) {
@@ -41,16 +47,18 @@ export function createRaceSession(ctx) {
     audio.stopMusic();
     audio.playFinishFanfare();
     const result = fileResult();
-    if (!result.timedOut && !result.outAfterLap) lapClock.crossLine(ctx.sim.state.player.finishTime);
+    if (!result.timedOut && !result.outAfterLap && !result.spree) lapClock.crossLine(ctx.sim.state.player.finishTime);
     hud.hide();
     receipt.show({ ...result, bestLap: lapClock.best() });
   }
 
   function showRace(dt, events) {
     // While a knocked-out player waits for the result, the field races on out of sight.
-    const seen = ctx.sim.state.phase === 'settling' ? { ...ctx.sim.state, racers: [] } : ctx.sim.state;
+    if (showroom.isOpen()) showroom.follow(dt, ui.getSettings().reducedMotion);
+    const seen = showroom.isOpen() ? showroom.emptyStore(ctx.sim.state)
+      : ctx.sim.state.phase === 'settling' ? { ...ctx.sim.state, racers: [] } : ctx.sim.state;
     stage.follow(seen, dt, events, { scenery: ctx.scenery, reducedMotion: ui.getSettings().reducedMotion });
-    ghostCart.follow(ctx.sim.state.timeTrial?.ghost?.poseAt(ctx.sim.state.raceElapsedSec), ctx.sim.state.player, dt);
+    ghostCart.follow(ctx.sim.state.timeTrial?.ghost?.poseAt(ctx.sim.state.raceElapsedSec), ctx.sim.state, dt);
   }
 
   function readFirstTip(dt) {
@@ -71,6 +79,7 @@ export function createRaceSession(ctx) {
       drift: ctx.sim.state.player.drift,
       racers: ctx.sim.state.racers,
       circuit: ctx.circuit,
+      smashes: ctx.sim.state.smashes,
       firstTip: readFirstTip(dt),
     };
   }
@@ -82,6 +91,7 @@ export function createRaceSession(ctx) {
 
   function getCameraMode(reducedMotion) {
     const { phase, player, raceElapsedSec } = ctx.sim.state;
+    if (showroom.isOpen()) return 'garage';
     if (phase === 'title') return 'title';
     if (phase === 'finished' || phase === 'settling') return 'finish';
     const onFootAtStart = raceElapsedSec < 2.2 && player.push?.mode !== 'seated' && !reducedMotion;
@@ -91,6 +101,7 @@ export function createRaceSession(ctx) {
   function houseRulesFor(mode) {
     if (mode === 'first-day') return createFirstDay();
     if (mode === 'last-basket') return createLastBasket();
+    if (mode === 'spree') return createSpree();
     if (mode !== 'time-trial') return null;
     const best = bestTimes.get(ctx.activeCircuitId, ctx.activeReverse);
     return createTimeTrial({ best, ghost: best && createGhostRun(best.ghost, ctx.circuit.spline) });
@@ -154,11 +165,12 @@ export function createRaceSession(ctx) {
     ctx.sim = createRaceSimulation(ctx.circuit, {
       seed: ctx.currentSeed,
       startInTitle: false,
+      playerId: prog.chosenCart,
       upgrades: isTimeTrial || isTraining ? {} : prog.upgrades,
       managerBoss: ctx.activeManagerBoss,
       houseRules: ctx.houseRules,
     });
-    stage.setTheField(ctx.sim, prizesInUse(prog));
+    setTheField(prog);
     ghostCart.prepare(Boolean(ctx.sim.state.timeTrial?.ghost));
     renderer.compile(scene, camera); // build every shader behind the menu, not on the first corner
     lapClock.reset();
@@ -170,14 +182,52 @@ export function createRaceSession(ctx) {
     chaseCamera.snapTo('grid', ctx.sim.state.player, ctx.circuit);
   }
 
+  function setTheField(progress) {
+    const { player } = ctx.sim.state;
+    player.spec = dressShopper(player.spec, progress.style); // looks only: the rules never read them
+    stage.setTheField(ctx.sim, prizesInUse(progress));
+  }
+
   // The album was opened from the title screen: repaint the cart in the store behind it, sound the horn.
   function showPrizeChoice(prizeId) {
-    if (prizeId === 'chromePaint') stage.setTheField(ctx.sim, prizesInUse(ui.loadProgress()));
+    if (prizeId === 'chromePaint') setTheField(ui.loadProgress());
     if (prizeId === 'airHorn') honk();
   }
 
   function honk() {
     audio.playHorn(prizesInUse(ui.loadProgress()).airHorn);
+  }
+
+  function lineUpForTitle() {
+    const progress = ui.loadProgress();
+    ctx.sim = createRaceSimulation(ctx.circuit, { seed: ctx.currentSeed, startInTitle: true, upgrades: progress.upgrades, playerId: progress.chosenCart });
+    standInFront(ctx.sim.state);
+    setTheField(progress);
+  }
+
+  // Races start the player at the back; on the title page the shopper's own cart takes the front spot.
+  function standInFront({ player, racers: [front] }) {
+    const [mine, theirs] = [player, front].map(({ x, z, heading }) => ({ x, z, heading }));
+    Object.assign(front, mine);
+    Object.assign(player, theirs);
+  }
+
+  // MY CART lies over the title or over a finished race; the store behind it shows the cart on its stand.
+  function openGarage() {
+    showroom.open(ctx.circuit, ui.loadProgress());
+  }
+
+  function showCartChange(what) {
+    showroom.showChange(ui.loadProgress(), what);
+    audio.playKnock();
+    if (what !== 'look') audio.playBeep(what === 'part' ? 90 : 30);
+  }
+
+  function closeGarage() {
+    if (!showroom.isOpen()) return;
+    showroom.close();
+    if (ctx.sim.state.phase === 'title') lineUpForTitle();
+    else receipt.showStamps(ui.loadProgress());
   }
 
   // Whoever skips the training is not offered it as the main button again.
@@ -194,9 +244,7 @@ export function createRaceSession(ctx) {
     audio.stopMusic();
     receipt.hide();
     hud.hide();
-    const progress = ui.loadProgress();
-    ctx.sim = createRaceSimulation(ctx.circuit, { seed: ctx.currentSeed, startInTitle: true, upgrades: progress.upgrades });
-    stage.setTheField(ctx.sim, prizesInUse(progress));
+    lineUpForTitle();
     chaseCamera.snapTo('title', ctx.sim.state.player, ctx.circuit);
     ui.showTitle();
   }
@@ -238,6 +286,10 @@ export function createRaceSession(ctx) {
     isRaceRunning,
     startFreshRace,
     showPrizeChoice,
+    openGarage,
+    showCartChange,
+    closeGarage,
+    turnCart: showroom.turnBy,
     honk,
     returnToTitle,
     pauseRace,

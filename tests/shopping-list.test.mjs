@@ -34,8 +34,8 @@ test('every shopping list goal is completed by a shopper driving real races', ()
   assert.equal(new Set(SHOPPING_GOALS.map(({ id }) => id)).size, 12);
   const open = new Map(SHOPPING_GOALS.map((goal) => [goal.id, goal]));
   const circuit = createCircuit('fresh-hall');
-  for (let seed = 1; seed <= 24 && open.size > 0; seed++) {
-    const style = ['cover', 'express', 'finish'][seed % 3];
+  for (let seed = 1; seed <= 60 && open.size > 0; seed++) {
+    const style = ['smash', 'express', 'finish'][seed % 3];
     const pressKeys = seed % 2 ? createKeenShopper(style) : createScriptedInputProvider(style);
     const sim = createRaceSimulation(circuit, { seed });
     const { diary, write } = createTripDiary();

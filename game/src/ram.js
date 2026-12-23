@@ -1,7 +1,6 @@
-// Ramming: a cart on a boost that runs into another shoves it aside and knocks the top good off its pile.
-// The good lies on the floor for whoever comes by first. Nobody spins from a ram.
+// Ramming: a cart on a boost that runs into another shoves it aside and makes it wobble.
+// Nobody spins from a ram and nothing falls out of the cart: only a thrown good knocks goods loose.
 
-import { getGoodPrice, popTopItem } from './cart-load.js';
 import { RAM } from './physics-tuning.js';
 
 // The launch everybody gets at GO fades and does not count: the whole grid would ram itself apart.
@@ -13,7 +12,7 @@ function canBeRammed({ finished, spinTimer, invulnTimer, ramRest, push }) {
   return !finished && !(spinTimer > 0) && !(invulnTimer > 0) && !(ramRest > 0) && push.mode === 'seated';
 }
 
-function ram(attacker, victim, nx, nz, droppedGoods) {
+function ram(attacker, victim, nx, nz) {
   victim.ramRest = RAM.restSec;
   victim.wobbleTimer = RAM.wobbleSec;
   victim.shoveX = nx * RAM.shoveSpeed;
@@ -24,32 +23,18 @@ function ram(attacker, victim, nx, nz, droppedGoods) {
     victim.shieldActive = false;
     return { ...who, type: 'shield-block', sourceKind: 'ram' };
   }
-  const good = popTopItem(victim.basket);
-  if (good) {
-    droppedGoods.push({
-      ...good,
-      x: x + nx * 0.9,
-      z: z + nz * 0.9,
-      vx: nx * RAM.goodFlies + Math.sin(victim.heading) * victim.speed * 0.6,
-      vz: nz * RAM.goodFlies + Math.cos(victim.heading) * victim.speed * 0.6,
-      pickupDelay: RAM.ownerWaitsSec,
-      rollingHazardTimer: 0,
-      ownerId: victim.id,
-      source: 'ram',
-    });
-  }
-  return { ...who, type: 'ram', goodId: good?.goodId ?? null, golden: Boolean(good?.golden), price: good ? getGoodPrice(good) : 0 };
+  return { ...who, type: 'ram' };
 }
 
 // `bumps` are the pairs of carts that touched this tick, with (nx, nz) pointing from a to b.
-export function ramCarts(bumps, droppedGoods) {
+export function ramCarts(bumps) {
   const events = [];
   for (const { a, b, nx, nz } of bumps) {
     const aHits = speedAlong(a, nx, nz);
     const bHits = -speedAlong(b, nx, nz);
     if (aHits + bHits < RAM.leastClosing) continue;
     const [attacker, victim, side] = aHits >= bHits ? [a, b, 1] : [b, a, -1];
-    if (isCharging(attacker) && canBeRammed(victim)) events.push(ram(attacker, victim, nx * side, nz * side, droppedGoods));
+    if (isCharging(attacker) && canBeRammed(victim)) events.push(ram(attacker, victim, nx * side, nz * side));
   }
   return events;
 }

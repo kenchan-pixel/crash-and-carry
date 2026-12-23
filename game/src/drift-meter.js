@@ -1,4 +1,4 @@
-// Three pips that fill while a drift is held: one per boost tier.
+// Three pips that fill while a drift is held: one per boost tier, in the ink of the sparks at the wheels.
 
 import { DRIFT } from './tuning.js';
 

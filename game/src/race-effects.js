@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { createBoostFlames } from './boost-flames.js';
+import { createBoostShockRing } from './boost-shock-ring.js';
 import { createCrashBursts } from './crash-bursts.js';
 import { createDriftSmokeAndSparks } from './drift-smoke-and-sparks.js';
 import { createEdgeStreaks } from './edge-streaks.js';
@@ -11,6 +12,8 @@ import { createFizzPops } from './fizz-pops.js';
 import { createGoodsCrowd } from './goods-crowd.js';
 import { createPickupPops } from './pickup-pops.js';
 import { createSkidMarks } from './skid-marks.js';
+import { createSlipstreamPull } from './slipstream-pull.js';
+import { createSpinArrow } from './spin-arrow.js';
 import { createStickerBatch } from './starburst-stickers.js';
 import { createWallScrapePuffs } from './wall-scrape-puffs.js';
 
@@ -18,7 +21,10 @@ export function createEffectsManager(scene) {
   const smokeAndSparks = createDriftSmokeAndSparks();
   const skidMarks = createSkidMarks();
   const flames = createBoostFlames();
+  const shockRing = createBoostShockRing();
+  const slipstreamPull = createSlipstreamPull();
   const crashBursts = createCrashBursts();
+  const spinArrow = createSpinArrow();
   const pickupPops = createPickupPops();
   const fizzPops = createFizzPops();
   const wallScrapes = createWallScrapePuffs();
@@ -29,7 +35,7 @@ export function createEffectsManager(scene) {
 
   const group = new THREE.Group();
   group.name = 'race_effects';
-  for (const effect of [smokeAndSparks, skidMarks, flames, crashBursts, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
+  for (const effect of [smokeAndSparks, skidMarks, flames, shockRing, slipstreamPull, crashBursts, spinArrow, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
     group.add(effect.group);
   }
   group.add(comicWords.mesh);
@@ -47,10 +53,13 @@ export function createEffectsManager(scene) {
     smokeAndSparks.update(racers, clock, reducedMotion);
     skidMarks.update(racers, clock);
     flames.update(racers, clock, reducedMotion);
+    shockRing.update(racers, clock, reducedMotion);
+    slipstreamPull.update(racers, clock, reducedMotion);
     pickupPops.update(events, clock, comicWords);
     fizzPops.update(events, clock, comicWords);
     wallScrapes.update(events, clock);
     goods.setCrashes(crashBursts.update(racers, events, clock, comicWords));
+    spinArrow.update(racers, reducedMotion);
     confetti.update(racers, clock, reducedMotion);
     edgeStreaks.update(racers.find((racer) => racer.isPlayer), clock, step, reducedMotion);
     comicWords.print();
@@ -58,7 +67,7 @@ export function createEffectsManager(scene) {
 
   function reset() {
     clock = 0;
-    for (const effect of [smokeAndSparks, skidMarks, crashBursts, pickupPops, fizzPops, wallScrapes, edgeStreaks]) effect.reset();
+    for (const effect of [smokeAndSparks, skidMarks, shockRing, crashBursts, pickupPops, fizzPops, wallScrapes, edgeStreaks]) effect.reset();
   }
 
   return { update, reset };

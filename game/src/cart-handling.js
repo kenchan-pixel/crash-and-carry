@@ -2,10 +2,12 @@
 // the EXPRESS gate, carts leaning on each other, and a way out for a cart that got stuck.
 // racer.heading is the way the cart TRAVELS. In a drift the nose points elsewhere, see drift-boost.js.
 
-import { CART, DRIFT, EXPRESS_LANE, RAM, SLIPSTREAM, SURFACE } from './tuning.js';
+import { CART, DRIFT, EXPRESS_LANE, RAM, SLIPSTREAM, SPIN_AND_DROP, SURFACE } from './tuning.js';
 import { computeLoadPerformance, computeTurnRate, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
+import { endJump } from './ramp-jump.js';
 import { isInZone, slideOnIce } from './floor-zones.js';
+import { tuneUpOf } from './lap-tune-up.js';
 import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
 
 function normalizeAngle(rad) {
@@ -38,12 +40,12 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
   const throttle = finiteOrZero(input.throttle);
   const brake = finiteOrZero(input.brake);
   const steer = finiteOrZero(input.steer);
-  const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
+  const perf = computeLoadPerformance(getBasketLoad(racer.basket) * (cartMods.weightShare ?? 1));
   const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
   const onConveyor = isInZone(racer, circuit.conveyorZones, circuit.totalLength);
   const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
-  const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1) * (racer.pace ?? 1);
+  const effectiveTopSpeed = perf.topSpeed * (racer.gearMods?.topSpeedMult ?? 1) * tuneUpOf(racer.lap) * (racer.pace ?? 1);
   const grip = perf.grip * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
   const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
@@ -65,6 +67,7 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
   const allowDrift =
     input.drift &&
     !pushing &&
+    !(racer.height > 0) &&
     !(racer.push && racer.push.requireSpaceRelease);
 
   const driftRes = stepDrift(racer.drift, {
@@ -73,14 +76,13 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
     steerInput: steer,
     driftHeld: allowDrift,
     spinning,
-    chargeRateMult: onIce ? SURFACE.iceDriftChargeBonus : 1.0,
+    chargeRateMult: (cartMods.driftChargeMult ?? 1) * (onIce ? SURFACE.iceDriftChargeBonus : 1),
   });
 
   if (spinning) {
     racer.spinTimer = Math.max(0, racer.spinTimer - dt);
     racer.speed = Math.max(0, racer.speed - CART.brakeDecel * 0.55 * dt);
-    const totalSpinDur = 0.9 + (cartMods.extraSpinSec ?? 0);
-    racer.spinVisualAngle = (1 - racer.spinTimer / Math.max(0.2, totalSpinDur)) * Math.PI * 2;
+    racer.spinVisualAngle = (1 - racer.spinTimer / (cartMods.spinSec ?? SPIN_AND_DROP.spinDurationSec)) * Math.PI * 2;
     if (prevSpinTimer > 0 && racer.spinTimer === 0 && racer.push) {
       beginPostSpinPush(racer.push);
       racer.invulnTimer = Math.max(racer.invulnTimer, 1.4);
@@ -143,15 +145,18 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
 
   // Check EXPRESS lane shortcut corridor before main spline wall clamp
   const expressResult = expressCheckFn
-    ? expressCheckFn(racer, circuit, dt)
+    ? expressCheckFn(racer, circuit, dt, input)
     : { inExpress: false, hitBarrier: false };
 
-  let wallHit = expressResult.hitBarrier;
+  // A cart that keeps leaning on the barrier has bumped into it once
+  const hitBarrier = expressResult.hitBarrier && !racer.touchingWall;
+  let wallHit = hitBarrier;
   if (expressResult.hitBarrier) {
     racer.slowTimer = Math.max(racer.slowTimer, EXPRESS_LANE.barrierSlowDurationSec);
     racer.slowFactor = Math.min(racer.slowFactor, EXPRESS_LANE.barrierSpeedFactor);
     racer.speed *= EXPRESS_LANE.barrierSpeedFactor;
     cancelDriftCharge(racer.drift);
+    racer.touchingWall = true;
   }
 
   const proj = circuit.spline.projectPoint(racer.x, racer.z, racer.trackS);
@@ -163,9 +168,12 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
     const maxLat = proj.frame.halfWidth - CART.radius * 0.85;
     if (Math.abs(proj.lateral) > maxLat) {
       const clampedLat = Math.sign(proj.lateral) * maxLat;
-      racer.x = proj.frame.x + proj.frame.rightX * clampedLat;
-      racer.z = proj.frame.z + proj.frame.rightZ * clampedLat;
-      racer.lateralOffset = clampedLat;
+      // Wherever the cart came from, it glides back beside the shelf and never snaps there
+      const [backX, backZ] = [proj.frame.x + proj.frame.rightX * clampedLat - racer.x, proj.frame.z + proj.frame.rightZ * clampedLat - racer.z];
+      const share = Math.min(1, CART.wallPushPerTick / Math.max(1e-6, Math.hypot(backX, backZ)));
+      racer.x += backX * share;
+      racer.z += backZ * share;
+      racer.lateralOffset = proj.lateral + (clampedLat - proj.lateral) * share;
       // Slide along the shelf: lose speed only for the part of the motion that ran into it,
       // then turn the nose along the aisle and a touch off the shelf so the cart rolls free.
       const wallSide = Math.sign(proj.lateral);
@@ -202,6 +210,7 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
       racer.heading = safe.heading;
       racer.speed = 6.0;
       if (racer.push) forceSeatImmediately(racer.push);
+      endJump(racer);
       cancelDriftCharge(racer.drift);
     }
   } else {
@@ -212,7 +221,9 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
     wallHit,
     releasedTier: driftRes.releasedTier,
     inExpress: expressResult.inExpress,
-    hitBarrier: expressResult.hitBarrier,
+    hitBarrier,
+    jump: expressResult.jump ?? null,
+    smashed: expressResult.smashed ?? null,
     onIce,
     onConveyor,
     perf,
@@ -230,6 +241,7 @@ export function resolveCartToCartBumps(racers) {
       const b = racers[j];
       // Carts past the checkout are parked/coasting and untouchable
       if (a.finished || b.finished) continue;
+      if (Math.abs(a.height - b.height) > 1) continue; // one flies over the other
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const d2 = dx * dx + dz * dz;

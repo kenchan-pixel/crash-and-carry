@@ -33,6 +33,7 @@ export const CART = Object.freeze({
   wallScrapeDecel: 5.0, // m/s lost per second while leaning on a shelf
   wallBounceRad: 0.05,
   wallHardHit: 0.42,
+  wallPushPerTick: 0.9, // metres a shelf moves a cart back at most, so that nobody is ever seen to jump
   stuckSpeedThreshold: 1.4,
   stuckResetSec: 2.0,
   cartBumpSeparation: 2.15,
@@ -84,15 +85,24 @@ export const BOOST_PAD = Object.freeze({
   boostSec: 0.9,
 });
 
+// What a cart in the back half of the field gets for letting go of a heavy good: the first figure for the
+// foremost cart of that half, the second for the last one of all.
+export const COMEBACK_THROW = Object.freeze({
+  leastWeight: 4, // melon, turkey, vacuum, TV
+  boostSpeed: [4, 6],
+  boostSec: [0.5, 1.0],
+});
+
 export const RAM = Object.freeze({
   leastClosing: 3,
   wobbleSec: 0.35,
   shoveSpeed: 7,
   shoveFadePerSec: 7,
   restSec: 1.5,
-  goodFlies: 5,
-  ownerWaitsSec: 0.9,
 });
+
+// What the store does to every cart at the line, see lap-tune-up.js.
+export const TUNE_UP = Object.freeze({ topSpeed: 0.035, most: 2, fizz: 1 });
 
 export const SHELF_REFILL_SEC = 10;
 
@@ -134,6 +144,34 @@ export const EXPRESS_LANE = Object.freeze({
   maxLoad: 8,
   barrierSlowDurationSec: 0.8,
   barrierSpeedFactor: 0.45,
+  barrierShove: 9, // m/s back towards the road
+});
+
+// A heavy cart at speed goes through the gate and the stock behind it, and leaves a flat road for everybody.
+export const SMASH = Object.freeze({
+  minLoad: 14,
+  minSpeed: 15,
+  sideReach: 2.2, // metres beside the gate that still count as a hit
+  speedKept: 0.9, // the crash costs the one who does it
+  fizz: 1, // boosts it shakes into their bottle
+  padSec: 0.9, // the arrow pad at the end of an open lane
+  padSpeed: 7,
+  rivalsFromLap: 2, // the player gets the first lap to find out
+});
+
+// The jump in the lane, in metres from the gate on. A cart at leastSpeed or faster always clears the pile.
+export const RAMP = Object.freeze({
+  behindGate: 2,
+  length: 9,
+  rise: 1.7,
+  flight: 22,
+  arch: 2.2, // how far the middle of the flight rises above the straight line down
+  leastSpeed: 20,
+  beltPull: 45, // m/s² the ramp gives a cart that is slower than that
+  sideRoom: 1.5, // metres beside the middle of the lane, so that a cart stays over the pile
+  stuntRoom: 6, // too close to the landing to start a stunt
+  landing: { boostSec: 0.6, boostSpeed: 6 },
+  stuntLanding: { boostSec: 1.0, boostSpeed: 8 },
 });
 
 export const CAMERA = Object.freeze({
@@ -141,6 +179,8 @@ export const CAMERA = Object.freeze({
   chaseHeight: 3.45,
   chaseLookAhead: 9.0,
   lookHeight: 0.1,
+  riseWithJump: 0.55, // share of a cart's height the camera and its aim go up with it
+  lookUpInJump: 0.7,
   boostPullBack: 1.0,
   yawPerSec: 9,
   lookIntoBendSec: 0.16,
@@ -156,10 +196,11 @@ export const CAMERA = Object.freeze({
   driftLateralShift: 0.7,
   tallStackHeightBonus: 0.35,
   tallStackThreshold: 12,
-  gridBack: 9.4,
-  gridHeight: 5.3,
-  gridRight: 2.9,
+  gridBack: 11.2,
+  gridHeight: 6.7,
+  gridRight: 2.5,
   finishFront: 7.6,
+  finishTooNear: 4.2,
   finishHeight: 2.5,
   finishFov: 57,
   finishOpenAisleYaw: 0.42,

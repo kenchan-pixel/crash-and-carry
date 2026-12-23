@@ -12,13 +12,17 @@ import { buildBunting, buildGlobeLamps } from './scenery/bunting-and-globe-lamps
 import { buildCheckoutArch } from './scenery/checkout-arch.js';
 import { stockDepartment } from './scenery/department-set-pieces.js';
 import { themeOf } from './scenery/department-themes.js';
+import { buildExpressApproach } from './scenery/express-approach.js';
 import { buildExpressLaneGate } from './scenery/express-lane-gate.js';
+import { buildRampAndPile } from './scenery/ramp-and-pile.js';
 import { buildDepartmentBanners, buildPriceBursts } from './scenery/hanging-price-signs.js';
 import { buildMelonPyramid } from './scenery/melon-pyramid.js';
 import { buildRoof } from './scenery/roof-trusses-and-skylights.js';
+import { buildRubberedLine } from './scenery/rubbered-line.js';
 import { createSightLines } from './scenery/sign-sight-lines.js';
 import { buildSupergraphicWalls } from './scenery/supergraphic-walls.js';
 import { buildTinPyramids } from './scenery/tin-pyramid-displays.js';
+import { buildValueLinePaint, valueFlagPlaces } from './scenery/value-line-paint.js';
 
 const BARRIER_OPEN = 1.35;
 const SHADOW_LEAD = 20;
@@ -67,7 +71,7 @@ export function buildStoreScenery(scene, circuit) {
   // Banners are hung first, then price bursts wherever they hide neither a banner nor each other.
   const sightLines = createSightLines(spline);
   const arch = spline.sampleAtS(0);
-  for (const structure of [{ s: 0, x: arch.x, z: arch.z, ...ARCH_SIZE }, ...department.structures]) sightLines.addStructure(structure);
+  for (const structure of [{ s: 0, x: arch.x, z: arch.z, ...ARCH_SIZE }, ...department.structures, ...valueFlagPlaces(circuit)]) sightLines.addStructure(structure);
   const trimmings = new THREE.Group();
   trimmings.add(buildTinPyramids(circuit, bounds), buildBunting(circuit, theme, isOpen));
   group.add(
@@ -76,6 +80,8 @@ export function buildStoreScenery(scene, circuit) {
     drawLast(buildDrivenAisle(spline, theme.floorTiles)),
     drawLast(buildHallFloor(bounds, theme.hallFloor)),
     buildKerbsAndPaint(circuit, theme),
+    buildValueLinePaint(circuit),
+    buildRubberedLine(circuit),
     buildAisleShelving(circuit, theme, isOpen),
     buildBendChevrons(circuit, isOpen),
     trimmings,
@@ -88,10 +94,12 @@ export function buildStoreScenery(scene, circuit) {
     ...department.parts
   );
 
-  const expressBarriers = expressLanesOf(circuit).map((lane) => {
-    const { expressGroup, expressBarrierMesh } = buildExpressLaneGate(lane);
-    group.add(expressGroup);
-    return expressBarrierMesh;
+  const shortCuts = expressLanesOf(circuit).map((lane) => {
+    const gate = buildExpressLaneGate(lane);
+    const approach = buildExpressApproach(circuit, lane);
+    const jump = buildRampAndPile(lane, circuit.departmentId ?? circuit.id);
+    group.add(gate.expressGroup, approach.group, jump.group);
+    return { lane, gate, approach, jump, isOpen: false };
   });
 
   let pyramidGroup = null;
@@ -112,6 +120,22 @@ export function buildStoreScenery(scene, circuit) {
 
   let barrierAngle = BARRIER_OPEN;
 
+  // The gate stands or it lies about, see smashed-gate.js.
+  function followShortCut(shortCut, { smashes, raceElapsedSec, player }) {
+    const smash = smashes?.get(shortCut.lane);
+    shortCut.gate.expressBarrierMesh.rotation.z = barrierAngle;
+    if (shortCut.isOpen !== Boolean(smash)) {
+      shortCut.isOpen = Boolean(smash);
+      shortCut.gate.setOpen(shortCut.isOpen);
+      shortCut.approach.setOpen(shortCut.isOpen);
+      shortCut.gate.showCrash(null);
+      shortCut.jump.showCrash(null, player);
+    }
+    if (!smash) return;
+    shortCut.gate.showCrash(raceElapsedSec - smash.atSec);
+    shortCut.jump.showCrash(raceElapsedSec - smash.atSec, player);
+  }
+
   function updateScenery(raceState, dt) {
     const { player } = raceState;
     aimSkylightSun(sun, player.x + Math.sin(player.heading) * SHADOW_LEAD, player.z + Math.cos(player.heading) * SHADOW_LEAD);
@@ -119,7 +143,7 @@ export function buildStoreScenery(scene, circuit) {
 
     const target = raceState.playerLoad > EXPRESS_LANE.maxLoad ? 0 : BARRIER_OPEN;
     barrierAngle += (target - barrierAngle) * Math.min(1, dt * 10);
-    for (const barrier of expressBarriers) barrier.rotation.z = barrierAngle;
+    for (const shortCut of shortCuts) followShortCut(shortCut, raceState);
     if (pyramidGroup) pyramidGroup.userData.melonsStack.visible = !raceState.pyramidCollapsed;
     department.update(raceState, dt);
   }

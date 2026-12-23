@@ -2,11 +2,18 @@
 
 import { getBasketLoad } from './cart-load.js';
 import { rankStandings } from './checkout-bill.js';
+import { findIncoming } from './incoming-goods.js';
 import { GAP_SPEED } from './live-totals.js';
-import { readPushPrompt } from './push-start.js';
-import { SIM } from './tuning.js';
+import { PUSH_START, readPushPrompt } from './push-start.js';
 
 const KMH_PER_MS = 3.6;
+
+// The cart rocks at every tap, on the beat or not, and that tells how long ago the last one was.
+function readTapAlong(state) {
+  const prompt = readPushPrompt(state);
+  const { rockTimer } = state.player.push;
+  return prompt && { ...prompt, tapAgoSec: rockTimer > 0 ? PUSH_START.rockSec - rockTimer : Infinity, toGoSec: state.phase === 'grid' ? state.gridTimer : -state.raceElapsedSec };
+}
 
 export function readHud(state, circuit, houseRules) {
   const p = state.player;
@@ -23,12 +30,7 @@ export function readHud(state, circuit, houseRules) {
     gapText = `+${behindSec.toFixed(1)}S`;
   }
 
-  let countdownText = '';
   const isCounting = state.phase === 'grid' && Number.isFinite(state.gridTimer); // FIRST DAY holds the doors shut
-  if (isCounting) {
-    const stepNum = Math.min(SIM.countdownBeeps, Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval));
-    countdownText = stepNum > 0 ? `DOORS OPEN IN ${stepNum}` : 'DOORS OPEN!';
-  }
 
   let displayRank = p.liveRank;
   if (state.phase === 'finished') {
@@ -61,8 +63,9 @@ export function readHud(state, circuit, houseRules) {
     isBoosting: p.drift.boostTimer > 0,
     fizz: p.fizz ?? 0,
     phase: state.phase,
-    countdownText,
-    pushPrompt: isCounting || state.phase === 'racing' ? readPushPrompt(state) : null,
+    incoming: state.phase === 'racing' ? findIncoming(state) : null,
+    countdownText: isCounting ? 'PUSH ON THE BEAT!' : '', // the number itself is on the big star, see countdown-burst.js
+    pushPrompt: isCounting || state.phase === 'racing' ? readTapAlong(state) : null,
     shoppingList: {
       label: state.shoppingList.label,
       done: state.shoppingList.isDone(p),

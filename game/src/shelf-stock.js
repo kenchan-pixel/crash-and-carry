@@ -196,7 +196,7 @@ export function verifyGoodsConservation(stock, racers, droppedGoods, usedItemsCo
     inBaskets += r.basket.items.length;
   }
   const onFloor = droppedGoods.length;
-  const expectedTotal = stock.initialCount + stock.pyramidMelonsAdded + (stock.restockedCount ?? 0);
+  const expectedTotal = stock.initialCount + stock.pyramidMelonsAdded + (stock.restockedCount ?? 0) + (stock.deliveredCount ?? 0);
   const actualTotal = onShelf + inBaskets + onFloor + usedItemsCount;
   return {
     balanced: actualTotal === expectedTotal,

@@ -41,7 +41,7 @@ test('a time trial is three laps alone, and its laps add up to its time', () => 
 });
 
 test('the ghost drives the recorded run again: same place, same nose, no time gap', () => {
-  for (const [id, reverse, style] of [['fresh-hall', false, 'express'], ['frozen-vault', true, 'finish'], ['closing-bell', false, 'cover']]) {
+  for (const [id, reverse, style] of [['fresh-hall', false, 'express'], ['frozen-vault', true, 'finish'], ['closing-bell', false, 'smash']]) {
     const circuit = createCircuit(id, { reverse });
     const path = [];
     const sim = driveTrial(circuit, {

@@ -6,17 +6,6 @@ import { ball, bentTube, block, dome, flatCutout, hoop, painted, pill, roundedBo
 
 const FORWARD = [Math.PI / 2, 0, 0];
 
-// KIT: a tall whip pole with a two-colour race pennant
-function pennantOnPole(poleHex, flagHex, stripeHex) {
-  const [x, z] = [-0.82, -1.38];
-  return [
-    painted(wireBetween([x, 0.7, z], [x, 3.1, z], 0.028, 6), poleHex),
-    painted(ball(0.09, 8), HEX.mustard, [x, 3.14, z]),
-    painted(flatCutout([[0, 0.34], [-1.12, 0], [0, -0.34]], 0.06), flagHex, [x - 0.03, 2.7, z], { turn: [0, -0.5, 0] }),
-    painted(flatCutout([[-0.3, 0.255], [-0.62, 0.155], [-0.62, -0.155], [-0.3, -0.255]], 0.09), stripeHex, [x - 0.03, 2.7, z], { turn: [0, -0.5, 0], ink: 0 }),
-  ];
-}
-
 // COUPON NAN: a scalloped parasol over the driving seat
 function parasol(colorHex, panelHex) {
   const parts = [
@@ -101,7 +90,7 @@ function serviceBell(bellHex) {
 }
 
 const SILHOUETTES = {
-  kit: ({ mainHex, stripeHex }) => pennantOnPole(HEX.ink, mainHex, stripeHex),
+  kit: () => [], // told apart by the pennant that cart-models.js hangs up
   nan: ({ mainHex }) => parasol(mainHex, HEX.paper),
   olga: () => chimneyStacks(HEX.tomato),
   theo: ({ mainHex, stripeHex }) => rearWing(mainHex, stripeHex),

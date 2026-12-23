@@ -5,18 +5,19 @@
 //   ...&rules=last-basket    the same under another mode's house rules
 //   ?replay=directory        the title screen with the STORE DIRECTORY open
 
-import { EXPRESS_LANE, SIM } from './tuning.js';
+import { EXPRESS_LANE, SIM, SMASH } from './tuning.js';
 import { createDriverHands, dodgeSlicks, driveToward, findStripAhead, isBoostTime } from './cart-driver.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 import { getExpressWaypoint } from './express-lane.js';
+import { isSmashed } from './smashed-gate.js';
 import { readPushPrompt } from './push-start.js';
 import { racingLineOf } from './racing-line.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'milk-run', seed: 39, ticks: 2093 }),
+  cover: Object.freeze({ circuitId: 'fork-it-over', seed: 77, ticks: 5132 }),
   grid: Object.freeze({ circuitId: 'loading-bay', seed: 1977, ticks: 192 }),
-  melon: Object.freeze({ circuitId: 'double-scoop', seed: 171, ticks: 1169 }),
-  finish: Object.freeze({ circuitId: 'closing-bell', seed: 12, ticks: 9000 }),
+  smash: Object.freeze({ circuitId: 'double-scoop', seed: 36, ticks: 976 }),
+  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 10, ticks: 9000 }),
 });
 
 const LONGEST_REPLAY_TICKS = 36000; // ten minutes
@@ -24,7 +25,7 @@ const LONGEST_REPLAY_TICKS = 36000; // ten minutes
 // How the replayed shopper plays: how much to carry, whether to dive into EXPRESS or bowl melons, and whether to
 // drift, pop the bottle and aim for the boost strips.
 const DRIVER_STYLES = Object.freeze({
-  cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false, drifts: 1, boosts: true }),
+  smash: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, smashes: true, sodaWhenBehind: false, drifts: 1, boosts: true }),
   express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false, drifts: 1, boosts: true }),
   finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 1, boosts: true }),
   // Drives a clean line and never drifts; the beginner does not press boost either.
@@ -75,7 +76,9 @@ export function createScriptedInputProvider(mode) {
     const { circuit, player } = state;
     const { spline } = circuit;
     const load = getBasketLoad(player.basket);
-    const waypoint = style.takesExpress && load <= EXPRESS_LANE.maxLoad && getExpressWaypoint(player, circuit);
+    const mayTake = (lane) =>
+      (isSmashed(state.smashes, lane) && load >= style.targetLoad * 0.6) || (load <= EXPRESS_LANE.maxLoad ? style.takesExpress : style.smashes && load >= SMASH.minLoad && player.speed >= SMASH.minSpeed);
+    const waypoint = getExpressWaypoint(player, circuit, mayTake);
     const good = (style.boosts && style.drifts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
     const lookAhead = 7 + player.speed * 0.42;
     const s = player.trackS + (good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead);

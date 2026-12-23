@@ -14,26 +14,11 @@ const BOWLED_BACK_SPEED = 14; // over the floor; the carts behind come at it wit
 export function createItemWorld() {
   return {
     projectiles: [], // { uid, kind: 'watermelon', ownerId, x, z, vx, vz, ttl }
-    slicks: [],      // { uid, kind: 'oil', ownerId, x, z, radius, ttl, hitIds }
+    slicks: [],      // { uid, kind: 'oil', ownerId, x, z, radius, ttl, hitIds }; ownerId is null for the pea spill
     trails: [],      // { uid, kind: 'tp', ownerId, ttl, hitCooldowns }
     usedCount: 0,
     nextHazardSeq: 1,
   };
-}
-
-// A heavier handlebar (see cart-upgrades.js) puts a moment between the key press and the throw.
-// Returns true on the tick the good leaves the shopper's hand.
-export function stepThrowWindup(racer, handsFree, wantsThrow, dt) {
-  if (!handsFree) {
-    racer.throwWindup = 0;
-    return false;
-  }
-  if (racer.throwWindup > 0) {
-    racer.throwWindup = Math.max(0, racer.throwWindup - dt);
-    return racer.throwWindup === 0;
-  }
-  if (wantsThrow) racer.throwWindup = racer.cartMods.throwDelaySec;
-  return Boolean(wantsThrow) && racer.throwWindup === 0;
 }
 
 // `backwards` bowls a melon or a turkey at whoever is behind; every other good works the way it always does.

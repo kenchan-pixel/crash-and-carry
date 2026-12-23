@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CAMERA, CART } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
+import { aimIntoGarage } from './garage-camera.js';
 
 function getRacerLoad(racer) {
   if (!racer) return 0;
@@ -12,13 +13,17 @@ function getRacerLoad(racer) {
   return 0;
 }
 
+// While the shopper's cart spins the camera steps back and up, to show the whole turn and the arrow on the floor
+const SPIN_STEP_BACK = 1.6;
+const SPIN_STEP_UP = 1.3;
+
 const wrapAngle = (rad) => Math.atan2(Math.sin(rad), Math.cos(rad));
 
 // What the ride behind the cart remembers from frame to frame.
 function createRide() {
   return {
     x: 0, z: 0, yaw: 0, lateral: 0, tall: 0, shelfX: 0, shelfZ: 0, kick: 0, pullBack: 0, lastBoost: 0,
-    jolt: 0, clock: 0, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
+    spinStep: 0, jolt: 0, clock: 0, rise: 0, wasFlying: false, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
   };
 }
 
@@ -38,6 +43,10 @@ export function createChaseCamera(camera) {
   const glideLook = new THREE.Vector3();
 
   function frameTheScene(mode, playerRacer, circuit, dt, reducedMotion, snap) {
+    if (mode === 'garage') {
+      targetFov = aimIntoGarage(targetPos, targetLook, circuit, camera.aspect);
+      return;
+    }
     if (mode === 'title') {
       // Low in front of the starting grid, all eight carts grinning at the shopper. The flyer covers
       // the left half of the screen, so aim to the left of the carts to seat them in the right half.
@@ -101,8 +110,8 @@ export function createChaseCamera(camera) {
       const ffX = Math.sin(fh);
       const ffZ = Math.cos(fh);
       // Camera looks back at cart along -fwd, so screen-right is (+cos(h), -sin(h))
-      const screenRightX = Math.cos(fh);
-      const screenRightZ = -Math.sin(fh);
+      let screenRightX = Math.cos(fh);
+      let screenRightZ = -Math.sin(fh);
 
       let camX = px + ffX * CAMERA.finishFront + screenRightX * 0.65;
       let camZ = pz + ffZ * CAMERA.finishFront + screenRightZ * 0.65;
@@ -115,6 +124,15 @@ export function createChaseCamera(camera) {
           const safeLat = Math.sign(proj.lateral) * maxLat;
           camX = proj.frame.x + proj.frame.rightX * safeLat;
           camZ = proj.frame.z + proj.frame.rightZ * safeLat;
+        }
+        // Held off the outer shelf of a bend it would end up in the shopper's cap: stand further up the aisle.
+        if (Math.hypot(camX - px, camZ - pz) < CAMERA.finishTooNear) {
+          const upTheAisle = circuit.spline.pointAt((playerRacer?.trackS ?? 0) + CAMERA.finishFront, 0);
+          camX = upTheAisle.x;
+          camZ = upTheAisle.z;
+          const metres = Math.hypot(camX - px, camZ - pz) || 1;
+          screenRightX = (camZ - pz) / metres;
+          screenRightZ = -(camX - px) / metres;
         }
       }
 
@@ -143,18 +161,20 @@ export function createChaseCamera(camera) {
     ride.lastBoost = boost;
     ride.kick = ease(ride.kick, 0, 2.6);
     ride.pullBack = ease(ride.pullBack, ride.kick * CAMERA.boostPullBack, 12);
+    ride.spinStep = ease(ride.spinStep, racer.spinTimer > 0 ? 1 : 0, racer.spinTimer > 0 ? 9 : 4);
     ride.lateral = ease(ride.lateral, reducedMotion ? 0 : drift.direction * CAMERA.driftLateralShift, 6);
+    ride.rise = ease(ride.rise, racer.height, 9);
     ride.tall = ease(ride.tall, getRacerLoad(racer) >= CAMERA.tallStackThreshold ? CAMERA.tallStackHeightBonus : 0, 4);
 
     const [fwdX, fwdZ] = [Math.sin(ride.yaw), Math.cos(ride.yaw)];
     const [rightX, rightZ] = [-fwdZ, fwdX];
     // A wide lens shrinks what is close: move in with it, so only the aisle rushes away and the cart stays big.
     const lens = Math.tan((CAMERA.baseFov * Math.PI) / 360) / Math.tan((currentFov * Math.PI) / 360);
-    const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack;
-    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall, z - fwdZ * back + rightZ * ride.lateral);
+    const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack + ride.spinStep * SPIN_STEP_BACK;
+    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall + ride.rise * CAMERA.riseWithJump + ride.spinStep * SPIN_STEP_UP, z - fwdZ * back + rightZ * ride.lateral);
     targetLook.set(
       x + fwdX * CAMERA.chaseLookAhead + rightX * ride.lateral * 0.5,
-      CAMERA.lookHeight + ride.tall * 0.45,
+      CAMERA.lookHeight + ride.tall * 0.45 + ride.rise * CAMERA.lookUpInJump,
       z + fwdZ * CAMERA.chaseLookAhead + rightZ * ride.lateral * 0.5
     );
     keepOffShelves(racer, circuit, ease);
@@ -184,6 +204,8 @@ export function createChaseCamera(camera) {
   function shake(racer, pace, boost, dt, calm) {
     const isSpinning = racer.spinTimer > 0;
     const isWobbling = racer.wobbleTimer > 0;
+    if (ride.wasFlying && !racer.isFlying) ride.jolt = Math.max(ride.jolt, 0.8);
+    ride.wasFlying = racer.isFlying;
     if (isSpinning && !ride.wasSpinning) ride.jolt = 1;
     else if (isWobbling && !ride.wasWobbling) ride.jolt = 0.7;
     else if (racer.touchingWall && !ride.wasOnShelf) ride.jolt = Math.max(ride.jolt, 0.3 * pace);

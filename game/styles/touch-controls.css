@@ -30,7 +30,6 @@
   .store-notice, .doors-countdown { top: 72px; }
   .first-tip { top: 130px; }
   .fizz-card .key-cap, .next-good-keys { display: none; }
-  .push-start { width: 50rem; padding: 0.7rem 0.8rem 0.9rem; }
 
   /* The goods card shrinks to a button: tap it to swap. */
   .next-good-corner { right: max(10px, env(safe-area-inset-right)); bottom: 110px; width: 96px; pointer-events: auto; touch-action: none; }

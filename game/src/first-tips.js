@@ -2,7 +2,8 @@
 // something this shopper has not done yet. `learned` holds what they have done.
 
 import { getBasketLoad } from './cart-load.js';
-import { EXPRESS_LANE } from './tuning.js';
+import { expressLanesOf } from './express-lane.js';
+import { EXPRESS_LANE, SMASH } from './tuning.js';
 
 export const RACES_WITH_TIPS = 3;
 const SHOW_SEC = 7;
@@ -11,7 +12,7 @@ const MOST_TIMES = 2;
 const HEAVY_LOAD = 13;
 
 export const nothingLearned = () => ({
-  pickup: false, drift: false, boost: false, throwItem: false, swap: false, slipstream: false, pad: false, throwBack: false, light: false,
+  pickup: false, drift: false, boost: false, throwItem: false, swap: false, slipstream: false, pad: false, throwBack: false, light: false, stunt: false, smash: false,
 });
 
 // Is there a cart in a narrow cone ahead (side 1) or behind (side -1) of the player?
@@ -39,6 +40,7 @@ const TIPS = [
   { id: 'throwBack', isTime: (state) => hasGoods(state) && cartNear(state, -1, 14), say: (keyFor) => (keyFor ? `SOMEONE BEHIND? HOLD ${keyFor('brake')} AND TAP ${keyFor('throw')}` : 'SOMEONE BEHIND? PULL THROW DOWN') },
   { id: 'pad', isTime: ({ circuit }) => circuit.boostPads?.length > 0, say: () => 'DRIVE OVER THE ARROW PADS FOR FREE SPEED' },
   { id: 'light', isTime: ({ player, racers }) => player.liveRank > racers.length / 2 && getBasketLoad(player.basket) >= HEAVY_LOAD, say: () => 'TOO FAR BACK? THROW GOODS: A LIGHT CART IS FASTER' },
+  { id: 'smash', isTime: ({ player, circuit, smashes }) => getBasketLoad(player.basket) >= SMASH.minLoad && smashes?.size < expressLanesOf(circuit).length, say: () => 'HEAVY CART? RACE THROUGH THE EXPRESS GATE: IT BREAKS' },
   { id: 'swap', isTime: ({ player }) => player.basket.items.length > 2, say: (keyFor) => `TAP ${keyFor?.('swap') ?? 'THE GOODS CARD'} TO PICK ANOTHER GOOD` },
 ];
 

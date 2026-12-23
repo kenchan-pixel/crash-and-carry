@@ -38,6 +38,11 @@
 .order-row.is-danger.is-player { box-shadow: inset 0 0 0 0.3rem var(--gold); }
 .order-row.is-danger .order-chip { border-color: var(--paper); }
 
+/* 90 SECOND SPREE: the money in the till is the big figure. */
+.spree-till .sum-part { min-width: 15rem; }
+.spree-till .sum-goods { color: var(--teal); }
+.spree-till .sum-equals { color: var(--ink); }
+
 /* TIME TRIAL: no places and no till, only the clock. */
 .is-time-trial .place-card, .is-time-trial .gap-tag, .is-time-trial .shopping-list { display: none; }
 .is-time-trial .aisle-map { border-top: 0.3rem solid var(--ink); }
@@ -77,6 +82,8 @@
 .express-note, .load-warning { position: absolute; top: 0.5rem; font-size: 1.7rem; line-height: 1; white-space: nowrap; }
 .express-note { right: calc(100% - var(--express-at) + 0.6rem); }
 .express-note.is-open { color: var(--teal); }
+.smash-note { position: absolute; top: 0.5rem; right: calc(100% - var(--smash-at) + 0.6rem); font-size: 1.7rem; line-height: 1; white-space: nowrap; }
+.smash-note.is-ready { color: var(--tomato); }
 .load-warning { right: 0; color: var(--tomato); }
 .speed-row { position: absolute; left: 0; bottom: calc(100% + 0.9rem); display: flex; align-items: flex-end; gap: 1.2rem; }
 .speed-tag { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 1rem 0.4rem; background: var(--teal); color: var(--paper); font-size: 1.6rem; line-height: 1; transform-origin: 0 100%; transition: transform 0.16s; }
@@ -158,45 +165,86 @@
 
 /* Drift pips sit on the left shoulder of the sum, clear of the cart. */
 .drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 12.2rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
-.drift-pip { position: relative; width: 3.4rem; height: 1.8rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
+.drift-pip { position: relative; width: 4rem; height: 2.4rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
 .drift-pip i { position: absolute; inset: 0; transform-origin: left; background: var(--mustard); }
-.drift-meter[data-tier='2'] i { background: var(--orange); }
-.drift-meter[data-tier='3'] i { background: var(--tomato); }
+.drift-meter[data-tier='0'] i { background: var(--ink); }
+.drift-meter[data-tier='2'] i { background: var(--tomato); }
+.drift-meter[data-tier='3'] i { background: var(--teal); }
 
 /* Every card along the bottom edge hangs from this line; a caption band below the picture lifts them all. */
 #hud-root, #touch-root { bottom: var(--below-hud, 0px); }
 
-/* The push-start strip takes the sum's place: there is nothing to add up yet. */
-.push-start { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 1.3rem 1.6rem; border-bottom: 0; }
-.push-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.7rem; width: 17rem; height: 9.4rem; }
-.push-order { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.05; }
-.push-start.is-hop .push-order { color: var(--orange); }
-.push-verdict { padding: 0.4rem 0.9rem; border: 0.2rem solid var(--ink); background: var(--mustard); font-size: 2rem; line-height: 1; white-space: nowrap; }
-.push-lamps { display: flex; gap: 1.8rem; padding-top: 0.6rem; }
-.push-lamp { position: relative; display: flex; align-items: center; justify-content: center; width: 6.6rem; height: 6.6rem; margin-bottom: 2.2rem; border: 0.4rem solid var(--ink); border-radius: 50%; background: var(--paper-light); }
-.push-lamp--hop { width: 8rem; height: 8rem; margin: -0.7rem 0 1.5rem; }
-.push-lamp.is-now { z-index: 1; background: var(--mustard); }
-.push-lamp--hop.is-now { background: var(--orange); }
-.push-lamp.is-good { background: var(--avocado); }
-.push-lamp.is-missed { background: var(--floor-dark, #F3CE98); }
-.push-lamp .key-cap { min-width: 3.4rem; padding: 0.5rem 0.6rem; font-size: 2rem; font-weight: 400; }
-.push-lamp--hop .key-cap { min-width: 0; font-size: 1.5rem; }
-.push-lamp.is-good .key-cap, .push-lamp.is-missed .key-cap { display: none; }
-.push-lamp.is-now .key-cap { box-shadow: 0 0.4rem 0 var(--paper), 0 0.4rem 0 0.2rem var(--ink); }
-.push-mark { font-family: var(--font-display); font-size: 4.2rem; line-height: 1; color: var(--paper); -webkit-text-stroke: 0.9rem var(--ink); paint-order: stroke fill; }
-.push-ring { position: absolute; inset: -0.8rem; border: 0.6rem solid var(--teal); border-radius: 50%; visibility: hidden; }
-.push-lamp.is-now .push-ring { visibility: visible; }
-.push-lamp small { position: absolute; top: calc(100% + 0.6rem); font-size: 1.6rem; line-height: 1; white-space: nowrap; }
+/* The countdown's result stamps take the sum's place: there is nothing to add up yet. */
+.push-start { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); scale: var(--beat-nudge, 1); transform-origin: 50% 100%; display: flex; align-items: center; gap: 1.4rem; padding: 0.6rem 1.6rem 0.8rem; border-bottom: 0; }
+.push-label { min-width: 13.4rem; font-size: 2rem; line-height: 1; letter-spacing: 0.04em; text-align: center; white-space: nowrap; }
+.push-label.is-over { color: var(--tomato); }
+.push-stamps { display: flex; gap: 0.8rem; }
+.push-stamp { display: flex; align-items: center; justify-content: center; width: 4.4rem; height: 4rem; border: 0.3rem solid var(--ink); background: var(--paper-light); font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1; }
+.push-stamp.is-now { background: var(--mustard); }
+.push-stamp.is-good { background: var(--avocado); color: var(--paper); font-size: 2.6rem; }
+.push-stamp.is-missed { background: var(--floor-dark, #F3CE98); }
+
+/* The countdown itself: a price star over the checkout arch, clear of the eight carts below it. 1em is a hundredth
+   of the screen's height; the star is about a third of it. */
+.countdown-burst { position: absolute; left: 50%; top: 8.2vh; width: 31em; height: 31em; margin-left: -15.5em; font-size: min(1vh, 1.6vw); }
+.beat-sheet, .beat-half, .beat-shock, .beat-ring { position: absolute; inset: 0; }
+.beat-sheet > svg { position: absolute; inset: 0; }
+.beat-sheet .burst-star { fill: var(--paper); }
+.beat-sheet > svg + svg { inset: 9%; width: 82%; height: 82%; }
+.beat-sheet > svg + svg polygon:first-child { display: none; }
+.beat-sheet > svg + svg .burst-star { fill: var(--tomato); stroke-width: 2; }
+.beat-sheet b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-bottom: 0.06em; color: var(--paper); font-family: var(--font-display); font-weight: 400; font-size: 20em; line-height: 1; letter-spacing: -0.03em; -webkit-text-stroke: 0.13em var(--ink); paint-order: stroke fill; filter: drop-shadow(0.035em 0.045em 0 var(--ink)); }
+.beat-sheet.is-ready { inset: 13%; }
+.beat-sheet.is-ready > svg + svg .burst-star { fill: var(--mustard); }
+.beat-sheet.is-ready b { font-size: 4.2em; }
+.beat-sheet.is-go { inset: -12%; }
+.beat-sheet.is-go .burst-star { fill: var(--gold); }
+.beat-sheet.is-go > svg + svg .burst-star { fill: var(--teal); }
+.beat-sheet.is-go b { font-size: 12.5em; }
+.beat-shock .burst-star { fill: var(--gold); }
+.beat-half--left { clip-path: polygon(-10% -10%, 52% -10%, 46% 12%, 55% 26%, 45% 42%, 54% 58%, 46% 74%, 53% 88%, 48% 110%, -10% 110%); }
+.beat-half--right { clip-path: polygon(110% -10%, 52% -10%, 46% 12%, 55% 26%, 45% 42%, 54% 58%, 46% 74%, 53% 88%, 48% 110%, 110% 110%); }
+.beat-ring { border: 0.9em solid var(--teal); border-radius: 50%; box-shadow: 0 0 0 0.35em var(--ink), inset 0 0 0 0.35em var(--ink); }
+.beat-key { position: absolute; left: 50%; bottom: -0.35em; min-width: 2.2em; padding: 0.14em 0.5em 0.2em; background: var(--paper); color: var(--ink); border: 0.12em solid var(--ink); border-radius: 0.22em; box-shadow: 0 0.24em 0 var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 5em; line-height: 1; text-align: center; white-space: nowrap; transform: translateX(-50%); }
+.beat-key.is-hop { background: var(--gold); }
+.beat-key.is-in { transform: translate(-50%, 0.2em); box-shadow: 0 0.04em 0 var(--ink); }
+.beat-key.is-good { background: var(--avocado); color: var(--paper); }
+.beat-answer { position: absolute; left: 76%; top: 60%; padding: 0.2em 0.45em 0.25em; background: var(--tomato); color: var(--paper); border: 0.12em solid var(--ink); font-family: var(--font-display); font-size: 2.6em; line-height: 1; white-space: nowrap; rotate: -7deg; }
+.beat-answer.is-good { background: var(--avocado); font-size: 3.4em; }
 
 /* Announcements: top centre, on the ceiling, never over the cart. */
 .store-notice { position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); min-width: 30rem; text-align: center; white-space: nowrap; }
 .notice-title { padding: 0.7rem 1.8rem; font-family: var(--font-display); font-size: 2.8rem; line-height: 1; }
 .notice-sub { padding: 0.6rem 1.8rem 0.4rem; font-size: 2rem; line-height: 1; }
-.doors-countdown { position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); padding: 1rem 2.4rem; background: var(--mustard); font-family: var(--font-display); font-size: 4rem; line-height: 1; white-space: nowrap; }
+.doors-countdown { position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); scale: var(--beat-nudge, 1); padding: 0.8rem 2rem 0.9rem; background: var(--mustard); font-family: var(--font-display); font-size: 2.8rem; line-height: 1; white-space: nowrap; }
 .first-tip { position: absolute; left: 50%; top: 10.8rem; transform: translateX(-50%); padding: 0.6rem 1.4rem; background: var(--mustard); font-size: 2.2rem; line-height: 1; white-space: nowrap; }
+
+/* A thrown melon or turkey on its way to the cart: at the edge it comes from, clear of the corner cards. */
+.incoming-card { position: absolute; display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 1.3rem; background: var(--tomato); color: var(--paper); box-shadow: 0 0 0 0.5rem var(--gold), 0.5rem 0.5rem 0 0.5rem var(--ink); white-space: nowrap; animation: incoming-pulse 0.24s steps(2, end) infinite; }
+.incoming-card b { font-family: var(--font-display); font-weight: 400; font-size: 4rem; line-height: 1; }
+.incoming-card[data-edge='ahead'] { top: 16rem; left: 50%; translate: -50% 0; }
+.incoming-card[data-edge='left'] { top: 47%; left: 2.2rem; }
+.incoming-card[data-edge='right'] { top: 47%; right: 2.6rem; }
+.incoming-card[data-edge='behind-left'] { bottom: 21.5rem; right: calc(50% + 14rem); }
+.incoming-card[data-edge='behind-right'] { bottom: 21.5rem; left: calc(50% + 14rem); }
+.incoming-sign { width: 4.6rem; height: 4.2rem; overflow: visible; fill: var(--gold); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.incoming-mark { fill: none; stroke-width: 5.5; stroke-linecap: round; }
+.incoming-arrow { width: 4rem; height: 4rem; overflow: visible; fill: var(--gold); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+[data-edge='ahead'] .incoming-arrow { display: none; }
+@keyframes incoming-pulse { 50% { transform: scale(1.07); background: var(--orange); } }
 
 /* Bottom printed flyer ribbon: tagline and truthful counts derived from game registries. */
 .flyer-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 3.4rem; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper); font-family: var(--font-body); font-size: 2.3rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1; white-space: nowrap; overflow: hidden; border-top: 0.2rem solid var(--mustard); }
+.flyer-ribbon b { align-self: stretch; display: flex; align-items: center; padding: 0 1.6rem; background: var(--tomato); color: var(--paper); font-family: var(--font-display); font-size: 2.2rem; font-weight: 400; letter-spacing: 0.02em; }
+.flyer-ribbon span { flex: 1; text-align: center; }
 
+.aisle-map-key.is-open { background: var(--tomato); }
 .aisle-map-key { padding: 0.35rem 0 0.3rem; background: var(--avocado); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.04em; }
-.is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }
+.till-rank { display: flex; align-items: center; gap: 0.8rem; width: 26.5rem; padding: 0.35rem 0.8rem 0.4rem; white-space: nowrap; }
+.till-rank b { font-family: var(--font-display); font-weight: 400; font-size: 3.4rem; line-height: 1; color: var(--tomato); }
+.till-rank div { display: flex; flex-direction: column; gap: 0.15rem; }
+.till-rank .print-label { font-size: 1.35rem; }
+.till-hint { font-family: var(--font-body); font-weight: 800; font-size: 1.65rem; line-height: 1; }
+.till-rank.is-winning { background: var(--avocado); color: var(--paper); }
+.till-rank.is-winning b { color: var(--paper); font-size: 2.3rem; }
+.is-on-grid .till-rank, .is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }

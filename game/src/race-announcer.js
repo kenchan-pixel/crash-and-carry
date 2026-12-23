@@ -1,6 +1,6 @@
 // Turns simulation events into what the shopper hears and reads: till beeps, chimes and paper notices.
 
-import { PALETTE } from './tuning.js';
+import { EXPRESS_LANE, PALETTE, SMASH } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { reportHit } from './hit-reports.js';
 import { ordinal, shortName, stopwatch } from './price-lettering.js';
@@ -37,6 +37,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         if (ev.isGo) {
           audio.startMusic(1);
           if (sim.state.lastBasket) hud.showToast('LAST BASKET!', 'EVERY LAP THE LOWEST 2 BASKETS LEAVE', PALETTE.tomato);
+          else if (sim.state.spree) hud.showToast('90 SECOND SPREE!', 'EVERY TRIP PAST THE TILL IS RUNG UP', PALETTE.tomato);
           else hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
@@ -71,6 +72,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         fileStamp(ev.goodId, 'hit');
         if (ev.behind) learned.throwBack = true;
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
+      } else if (ev.type === 'lighter' && ev.isPlayer) {
+        hud.showToast('LIGHTER! +SPEED', 'HEAVY GOODS GIVE A KICK WHEN YOU ARE BEHIND', PALETTE.mustard);
       } else if (ev.type === 'fizz-boost' && ev.isPlayer) {
         learned.boost = true;
       } else if (ev.type === 'fizz-empty' && ev.isPlayer) {
@@ -85,9 +88,9 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'boost-pad' && ev.isPlayer) {
         learned.pad = true;
       } else if (ev.type === 'ram' && ev.byPlayer) {
-        hud.showToast('RAMMED!', ev.goodId ? `KNOCKED OUT A ${getGoodSpec(ev.goodId).label}` : 'THEY FELT THAT', PALETTE.mustard);
+        hud.showToast('RAMMED!', 'HALF A BOOST FOR YOUR BOTTLE', PALETTE.mustard);
       } else if (ev.type === 'ram' && ev.isPlayer) {
-        hud.showToast('YOU WERE RAMMED!', ev.goodId ? `LOST 1 ${getGoodSpec(ev.goodId).label} -$${ev.price}` : 'HOLD ON TO YOUR GOODS', PALETTE.tomato);
+        hud.showToast('YOU WERE RAMMED!', 'GOODS ARE SAFE: RAM THEM BACK', PALETTE.tomato);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
         learned.drift = true;
@@ -100,9 +103,33 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'shield-block' && ev.isPlayer) {
         audio.playBeep(90);
         hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
+      } else if (ev.type === 'jump' && ev.isPlayer) {
+        hud.showToast('BIG AIR!', learned.stunt ? 'LIGHT CARTS FLY' : 'DRIFT BUTTON: STUNT', PALETTE.teal);
+      } else if (ev.type === 'stunt' && ev.isPlayer) {
+        learned.stunt = true;
+        hud.showToast('STUNT!', 'BIGGER BOOST ON LANDING', PALETTE.mustard);
       } else if (ev.type === 'express-blocked' && ev.isPlayer) {
         audio.playKnock();
-        hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
+        const isHeavyEnough = getBasketLoad(sim.state.player.basket) >= SMASH.minLoad;
+        hud.showToast(
+          isHeavyEnough ? 'TOO SLOW TO SMASH IT!' : 'TOO HEAVY TO FLY!',
+          isHeavyEnough ? 'HIT THE GATE AT SPEED' : `LOAD ${EXPRESS_LANE.maxLoad} OR LESS FLIES, ${SMASH.minLoad}+ SMASHES`,
+          PALETTE.tomato
+        );
+      } else if (ev.type === 'gate-smashed') {
+        const { name } = sim.state.racers.find((racer) => racer.id === ev.racerId);
+        if (ev.isPlayer) learned.smash = true;
+        hud.showToast(ev.isPlayer ? 'SMASHED OPEN!' : `${shortName(name)} SMASHED A GATE!`, `EVERYONE CAN CUT ${ev.savedMeters} M NOW`, ev.isPlayer ? PALETTE.mustard : PALETTE.teal);
+      } else if (ev.type === 'lap-advance' && ev.isPlayer && sim.state.spree) {
+        lapClock.crossLine(sim.state.raceElapsedSec); // the till has its own notice: 'rung-up'
+      } else if (ev.type === 'rung-up' && ev.isPlayer) {
+        audio.playBeep(ev.value > 0 ? 90 : 6);
+        if (ev.value > 0) hud.showToast(`RUNG UP $${ev.value}!`, 'EMPTY CART: GO AGAIN, FASTER', PALETTE.gold);
+        else hud.showToast('NOTHING TO RING UP', 'FILL YOUR CART THIS TIME', PALETTE.teal);
+      } else if (ev.type === 'last-call') {
+        audio.playLapChime(true);
+        audio.startMusic(3); // the fast tune of a last lap
+        hud.showToast(`LAST CALL: ${ev.secLeft} SECONDS!`, 'GOODS STILL IN THE CART COUNT HALF', PALETTE.tomato);
       } else if (ev.type === 'lap-advance' && ev.isPlayer) {
         audio.playLapChime(ev.isFinalLap);
         lapClock.crossLine(sim.state.raceElapsedSec);
@@ -115,7 +142,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
               : sim.state.circuit.departmentId === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
-        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
+        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.thawLoss > 0 ? `YOUR TURKEY THAWS: -$${ev.thawLoss}` : `TUNED UP: FASTER, +1 BOOST${ev.isFinalLap ? '' : ` · ${lap2Note}`}`;
         const lapTime = sim.state.timeTrial?.lapTimes.at(-1);
         hud.showToast(
           ev.isFinalLap ? `FINAL LAP ${ev.lap}/${sim.state.totalLaps}!` : `LAP ${ev.lap}/${sim.state.totalLaps}`,
