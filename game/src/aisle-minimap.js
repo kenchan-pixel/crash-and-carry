@@ -1,8 +1,9 @@
-// Aisle map, top right: track outline and EXPRESS shortcut printed once, eight dots every frame.
+// Aisle map, top right: track outline, EXPRESS shortcut and VALUE LINE printed once, eight dots every frame.
 
 import { expressLanesOf } from './express-lane.js';
 import { inkOf } from './sliding-rows.js';
 import { PALETTE } from './tuning.js';
+import { valueLinesOf } from './value-line.js';
 
 const MARGIN = 0.09;
 
@@ -47,6 +48,12 @@ function printAisles(ctx, circuit, place, unit) {
   const loop = spline.samples.map(place);
   strokeThrough(ctx, loop, PALETTE.ink, unit * 1.9, true);
   strokeThrough(ctx, loop, PALETTE.mustard, unit * 1.1, true);
+  ctx.lineCap = 'butt';
+  for (const { startS, length } of valueLinesOf(circuit)) {
+    const strip = [0, 0.25, 0.5, 0.75, 1].map((share) => place(spline.pointAt(startS + length * share)));
+    strokeThrough(ctx, strip, PALETTE.orangeMuted, unit * 1.1, false);
+  }
+  ctx.lineCap = 'round';
 
   const edge = spline.sampleAtS(0).halfWidth * 1.7;
   const finishLine = [place(spline.pointAt(0, -edge)), place(spline.pointAt(0, edge))];

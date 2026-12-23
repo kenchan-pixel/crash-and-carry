@@ -21,6 +21,7 @@ import { buildRoof } from './scenery/roof-trusses-and-skylights.js';
 import { createSightLines } from './scenery/sign-sight-lines.js';
 import { buildSupergraphicWalls } from './scenery/supergraphic-walls.js';
 import { buildTinPyramids } from './scenery/tin-pyramid-displays.js';
+import { buildValueLinePaint, valueFlagPlaces } from './scenery/value-line-paint.js';
 
 const BARRIER_OPEN = 1.35;
 const SHADOW_LEAD = 20;
@@ -69,7 +70,7 @@ export function buildStoreScenery(scene, circuit) {
   // Banners are hung first, then price bursts wherever they hide neither a banner nor each other.
   const sightLines = createSightLines(spline);
   const arch = spline.sampleAtS(0);
-  for (const structure of [{ s: 0, x: arch.x, z: arch.z, ...ARCH_SIZE }, ...department.structures]) sightLines.addStructure(structure);
+  for (const structure of [{ s: 0, x: arch.x, z: arch.z, ...ARCH_SIZE }, ...department.structures, ...valueFlagPlaces(circuit)]) sightLines.addStructure(structure);
   const trimmings = new THREE.Group();
   trimmings.add(buildTinPyramids(circuit, bounds), buildBunting(circuit, theme, isOpen));
   group.add(
@@ -78,6 +79,7 @@ export function buildStoreScenery(scene, circuit) {
     drawLast(buildDrivenAisle(spline, theme.floorTiles)),
     drawLast(buildHallFloor(bounds, theme.hallFloor)),
     buildKerbsAndPaint(circuit, theme),
+    buildValueLinePaint(circuit),
     buildAisleShelving(circuit, theme, isOpen),
     buildBendChevrons(circuit, isOpen),
     trimmings,
