@@ -230,7 +230,7 @@ export function createRaceSimulation(circuit, options = {}) {
       else if (crossing) {
         const thawLoss = circuit.departmentId === 'frozen-vault' && !houseRules?.emptiesAtTill ? thawBasket(racer.basket) : 0;
         fillUpAtTheLine(racer);
-        state.eventsQueue.push({ ...crossing.event, thawLoss });
+        state.eventsQueue.push({ ...crossing.event, thawLoss, place: racer.liveRank });
       }
     }
 

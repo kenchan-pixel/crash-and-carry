@@ -13,10 +13,11 @@ const CRATE = { w: 1.86, h: 1.08, d: 1.7 };
 const CRATES = 28;
 const BOARDS = 6;
 const INK_LINE = 0.15;
-const CRASH_PER_SEC = 34; // metres of lane the crash runs through every second
+const CRASH_PER_SEC = 55; // metres of lane the crash runs through every second
 const GRAVITY = 17;
 const EYE_BEHIND = 6; // metres from the player's cart to the eye
-const CLEAR_OF_EYE = [2.6, 5.5]; // a piece this near the eye shrinks away, so none ever fills the screen
+const WIDE_OF_MARK = 2.6; // metres
+const CLEAR_OF_EYE = [4, 8]; // a piece this near the eye shrinks away, so none ever fills the screen
 
 function crateMesh(material, colour, plain, label) {
   const mesh = createFlyerMesh({ sunLift: 2 });
@@ -59,6 +60,9 @@ export function buildGateWreck(lane, colours) {
     const fall = height + roll() * 1.6;
     pieces.push({
       mesh,
+      aside: Math.sign(aside),
+      rightX,
+      rightZ,
       delay: Math.max(0, from - ramp.gateAt) / CRASH_PER_SEC,
       flight: Math.sqrt((2 * fall) / GRAVITY) + Math.sqrt((2 * Math.max(0.2, fall - up + rest)) / GRAVITY),
       from: [start.x - Math.cos(start.heading) * across, up, start.z + Math.sin(start.heading) * across],
@@ -97,10 +101,17 @@ export function buildGateWreck(lane, colours) {
     group.visible = sinceSec !== null;
     if (sinceSec === null) return;
     const [eyeX, eyeZ] = player ? [player.x - Math.sin(player.heading) * EYE_BEHIND, player.z - Math.cos(player.heading) * EYE_BEHIND] : [Infinity, Infinity];
-    for (const { mesh, delay, flight, from, to, arch, heading, turns } of pieces) {
+    for (const { mesh, delay, flight, from, to, arch, heading, turns, aside, rightX, rightZ } of pieces) {
       const share = Math.max(0, Math.min(1, (sinceSec - delay) / flight));
       const level = from[1] + (to[1] - from[1]) * share;
-      mesh.position.set(from[0] + (to[0] - from[0]) * share, level + 4 * (arch - Math.max(from[1], to[1]) * 0.5) * share * (1 - share), from[2] + (to[2] - from[2]) * share);
+      // Sideways first, so that the middle of the lane is clear at once: wide of the mark on the way, back at the end
+      const wide = aside * 4 * share * (1 - share) * WIDE_OF_MARK;
+      const out = 1 - (1 - share) ** 2;
+      mesh.position.set(
+        from[0] + (to[0] - from[0]) * out + rightX * wide,
+        level + 4 * (arch - Math.max(from[1], to[1]) * 0.5) * share * (1 - share),
+        from[2] + (to[2] - from[2]) * out + rightZ * wide
+      );
       mesh.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(Math.hypot(mesh.position.x - eyeX, mesh.position.z - eyeZ), ...CLEAR_OF_EYE)));
       mesh.rotation.set(turns[0] * Math.PI * 2 * share, heading + Math.PI + turns[1] * share, turns[2] * Math.PI * 2 * share);
     }

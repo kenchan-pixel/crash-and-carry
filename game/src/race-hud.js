@@ -20,9 +20,8 @@ import { createTillRank } from './till-rank.js';
 import { createTotalDueSum } from './total-due-sum.js';
 import { CIRCUIT_LIST, SHORTCUT_COUNT } from './circuits/index.js';
 import { DEPARTMENTS } from './circuits/departments.js';
-import { GOODS_CATALOG } from './tuning.js';
 
-const RIBBON_TEXT = `LOAD UP TO GET RICH · THROW IT TO CATCH UP · ${CIRCUIT_LIST.length} TRACKS · ${SHORTCUT_COUNT} SHORTCUT JUMPS · ${Object.keys(GOODS_CATALOG).length} GOODS`;
+const RIBBON_TEXT = `LOAD UP TO GET RICH · THROW IT TO CATCH UP · SMASH SHORTCUTS OPEN · ${CIRCUIT_LIST.length} TRACKS · ${SHORTCUT_COUNT} SHORTCUTS`;
 
 // onSwap: on touch screens a tap on the next-good card swaps the goods.
 export function createRaceHud(container, { touch, keyFor, onSwap }) {
