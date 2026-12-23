@@ -63,6 +63,8 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   const loadBar = createLoadBar(parts.load, keyFor);
   const totalDue = createTotalDueSum(parts.till);
   const drift = createDriftMeter(parts.drift);
+  // With a mouse the meter stands in the row of the speed and the bottle, however wide the key on it is
+  if (!touch) container.querySelector('.speed-row').append(parts.drift);
   const pushStart = createPushStartPrompt(parts.push);
   const countdownBurst = createCountdownBurst(parts.burst, { touch, keyFor });
   const nextItem = createNextItemCard(parts.next, keyFor);

@@ -85,7 +85,7 @@
 .smash-note { position: absolute; top: 0.5rem; right: calc(100% - var(--smash-at) + 0.6rem); font-size: 1.7rem; line-height: 1; white-space: nowrap; }
 .smash-note.is-ready { color: var(--tomato); }
 .load-warning { right: 0; color: var(--tomato); }
-.speed-row { position: absolute; left: 0; bottom: calc(100% + 0.9rem); display: flex; align-items: flex-end; gap: 1.2rem; }
+.speed-row { position: absolute; left: 0; bottom: calc(100% + 0.9rem); width: max-content; display: flex; align-items: flex-end; gap: 1.2rem; }
 .speed-tag { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 1rem 0.4rem; background: var(--teal); color: var(--paper); font-size: 1.6rem; line-height: 1; transform-origin: 0 100%; transition: transform 0.16s; }
 .speed-tag b { min-width: 5.4rem; font-family: var(--font-display); font-weight: 400; font-size: 3rem; line-height: 0.95; text-align: right; }
 .speed-tag.is-boosting { background: var(--tomato); transform: rotate(-4deg) scale(1.22); }
@@ -165,6 +165,8 @@
 
 /* Drift pips sit on the left shoulder of the sum, clear of the cart. */
 .drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 12.2rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
+.speed-row .drift-meter { position: static; flex: none; }
+.speed-tag.is-boosting ~ .drift-meter { transform: translateX(1.6rem); }
 .drift-pip { position: relative; width: 4rem; height: 2.4rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
 .drift-pip i { position: absolute; inset: 0; transform-origin: left; background: var(--mustard); }
 .drift-meter[data-tier='0'] i { background: var(--ink); }
@@ -256,6 +258,5 @@
   .map-corner { scale: 0.86; transform-origin: 100% 0; }
   .load-corner { scale: 0.92; transform-origin: 0 100%; }
   .next-good-corner { scale: 0.92; transform-origin: 100% 100%; }
-  .till-corner { scale: 0.84; transform-origin: 0 100%; translate: 8% 0; }
-  .drift-meter { right: auto; left: 31.5rem; bottom: 15.1rem; scale: 0.88; transform-origin: 0 100%; }
+  .till-corner { scale: 0.84; transform-origin: 0 100%; }
 }
