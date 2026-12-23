@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SIM } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
+import { addStickerEdge } from './ink-outline.js';
 import { createCartRig } from './cart-models.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
 import { createBoostPadPaint } from './boost-pad-paint.js';
@@ -49,6 +50,7 @@ export function createRaceStage(scene, camera, effects) {
       const rig = createCartRig(r.spec, { ...r.upgrades, chromePaint: r.isPlayer && chromePaint });
       rig.updateVisuals(r, SIM.fixedDt);
       rig.group.traverse((o) => { if (o.isMesh && !o.userData.isInkOutline && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
+      if (r.isPlayer) addStickerEdge(rig.group);
       worldRoot.add(rig.group);
       cartRigs.set(r.id, rig);
     }

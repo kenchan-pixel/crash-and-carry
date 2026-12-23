@@ -8,7 +8,7 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard, gamepad, or phone in landscape)
 
-![Lap 2 of 3, sixth of eight: Kit drifts through a bend of Last Orders past Olga, who has just been spun out and dropped two goods; $64 more would win the race](screenshots/01-drift-past-a-spun-rival.jpg)
+![Last lap, fourth of eight: Kit drifts through Fork It Over past Olga, who has just been spun out and dropped two goods, while a frozen turkey comes up from behind; $201 more would win the race](screenshots/01-drift-past-a-spun-rival.jpg)
 
 ## One rule runs the race
 

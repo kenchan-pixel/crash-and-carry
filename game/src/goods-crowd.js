@@ -4,12 +4,13 @@
 
 import * as THREE from 'three';
 import { GOODS_CATALOG, HEX } from './tuning.js';
-import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
+import { addInkOutline, castBigShapesOnly, createStickerEdge, getToyMaterial } from './ink-outline.js';
 import { GOOD_SIZES, buildGoodGeometry } from './goods-shapes.js';
 import { createFloorPickupMarkers } from './floor-pickup-markers.js';
 import { createSpeedStreaks } from './speed-streaks.js';
 
 const PER_KIND = 96;
+const MOST_CARRIED = 32; // of one kind in the player's cart
 const STICKS_UP = { tv: 0.3, vacuum: 0.34 }; // aerials and hoses the price tag has to clear
 const FLOOR_SCALE = 1.5;
 const FLOAT_HEIGHT = 0.8; // high enough to show over the wheels of the carts in front
@@ -37,8 +38,10 @@ export function createGoodsCrowd() {
       castBigShapesOnly(mesh);
       mesh.frustumCulled = false;
       const outline = addInkOutline(mesh);
-      kinds.set(`${goodId}:${golden}`, { mesh, outline, count: 0 });
-      group.add(mesh);
+      const edge = createStickerEdge(mesh.geometry, MOST_CARRIED);
+      edge.frustumCulled = false;
+      kinds.set(`${goodId}:${golden}`, { mesh, outline, edge, count: 0, carried: 0 });
+      group.add(mesh, edge);
     }
   }
 
@@ -111,16 +114,20 @@ export function createGoodsCrowd() {
     else matrix.copy(object.matrixWorld);
     kind.mesh.setMatrixAt(kind.count, matrix);
     kind.count += 1;
+    if (good.inRivalCart === false && kind.carried < MOST_CARRIED) kind.edge.setMatrixAt(kind.carried++, matrix);
   }
 
   function gather(scene, camera) {
     eye = camera.position;
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const kind of kinds.values()) kind.count = 0;
+    for (const kind of kinds.values()) kind.count = kind.carried = 0;
     markers.clear();
     streaks.clear();
     scene.traverseVisible(place);
-    for (const { mesh, outline, count } of kinds.values()) {
+    for (const { mesh, outline, edge, count, carried } of kinds.values()) {
+      edge.count = carried;
+      edge.visible = carried > 0;
+      edge.instanceMatrix.needsUpdate = true;
       mesh.count = outline.count = count;
       mesh.visible = count > 0;
       mesh.instanceMatrix.needsUpdate = true;
