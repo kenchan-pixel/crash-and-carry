@@ -14,6 +14,13 @@ const LANE_DOOR = 4.2; // metres inside the road's edge, where an EXPRESS lane b
 const LANE_GATE_AT = 0.5;
 const ICE_HALF_WIDTH = 3.8;
 
+// The drawing at the size it is raced: `size` enlarges the whole silhouette, bends included, while the aisle keeps
+// its width. So a bend that proves too sharp for the carts opens up without changing the picture.
+function walkTrack({ outline, halfWidth, size = 1 }) {
+  const enlarged = outline.map((corner) => ({ ...corner, at: corner.at.map((v) => v * size), bend: (corner.bend ?? 0) * size }));
+  return walkOutline(enlarged, halfWidth);
+}
+
 // Four rows of two behind the checkout line; the shopper starts from the last slot.
 export function layOutGrid(spline, { gridRowSpacing, gridColOffset }) {
   return Array.from({ length: GRID.rows * 2 }, (_, gridIndex) => {
@@ -107,7 +114,7 @@ const HAZARDS = {
 
 export function createTrack(departmentId, plan) {
   const { rules } = departmentOf(departmentId);
-  const walk = walkOutline(plan.outline, plan.halfWidth);
+  const walk = walkTrack(plan);
   // The map's x runs to the shopper's right; the hall's x runs to the left of someone facing +z.
   const points = spreadEvenly(walk, POINT_SPACING).map(({ x, y, w }) => ({ x: -x, y: 0, z: y, w }));
   const spline = createTrackSpline(points, SAMPLES_PER_POINT, { folded: true });
@@ -138,6 +145,7 @@ export function createTrack(departmentId, plan) {
 }
 
 // What the title screen and the store directory say about a track before anyone builds it.
-export function describeTrack(departmentId, { id, name, shape, question, outline, halfWidth }) {
-  return Object.freeze({ id, departmentId, name, shape, question, lengthM: Math.round(walkOutline(outline, halfWidth).length) });
+export function describeTrack(departmentId, plan) {
+  const { id, name, shape, question } = plan;
+  return Object.freeze({ id, departmentId, name, shape, question, lengthM: Math.round(walkTrack(plan).length) });
 }

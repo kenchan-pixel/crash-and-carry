@@ -8,6 +8,7 @@ export const CLOSING_BELL_TRACKS = [
     shape: 'DOOR KEY',
     question: 'Sweep round the bow at full tilt, then pick your way down the teeth.',
     halfWidth: 7.8,
+    size: 1.12,
     outline: [
       { at: [-17, 62] },
       { at: [-17, 176], bend: 16 },
@@ -43,6 +44,7 @@ export const CLOSING_BELL_TRACKS = [
     shape: 'HAND BELL',
     question: 'Long clean sweeps down the bell, and a shutter waiting in the clapper.',
     halfWidth: 8.6,
+    size: 1.12,
     outline: [
       { at: [-55, 88] },
       { at: [-46, 150], bend: 40, name: 'DOME' },
@@ -112,6 +114,7 @@ export const CLOSING_BELL_TRACKS = [
     shape: 'PRICE TAG',
     question: 'Easy until the torn edge: six tight bends, then the line.',
     halfWidth: 8.4,
+    size: 1.15,
     outline: [
       { at: [0, 62] },
       { at: [0, 140], bend: 20, name: 'CUT CORNER' },

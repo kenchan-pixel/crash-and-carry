@@ -8,6 +8,7 @@ export const FROZEN_VAULT_TRACKS = [
     shape: 'FISH',
     question: 'Glide round the belly on ice, then flick left and right through the tail.',
     halfWidth: 8.2,
+    size: 1.18,
     outline: [
       { at: [122, 122] },
       { at: [182, 131], bend: 60, name: 'GILL SWEEP' },
@@ -39,6 +40,7 @@ export const FROZEN_VAULT_TRACKS = [
     shape: 'ICE LOLLY',
     question: 'Somebody took a bite out of the corner, and the bite is ice.',
     halfWidth: 8,
+    size: 1.2,
     outline: [
       { at: [0, 58] },
       { at: [0, 186], bend: 46, name: 'ROUND TOP' },
@@ -70,6 +72,7 @@ export const FROZEN_VAULT_TRACKS = [
     shape: 'ICE CREAM CONE',
     question: 'Two straight wafer sides meet in one sharp tip: who brakes last?',
     halfWidth: 8,
+    size: 1.1,
     outline: [
       { at: [-22, 62] },
       { at: [-52, 146], bend: 18 },
@@ -103,6 +106,7 @@ export const FROZEN_VAULT_TRACKS = [
     shape: 'BOOT',
     question: 'Four laces of ice to weave down, then the heel nobody sees coming.',
     halfWidth: 8,
+    size: 1.08,
     outline: [
       { at: [0, 100] },
       { at: [0, 232], bend: 20, name: 'TOP CUFF' },
