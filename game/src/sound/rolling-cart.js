@@ -1,6 +1,6 @@
 // The unbroken sounds of one cart: wheels that rumble and hum faster, a wire basket that rattles more the
-// fuller it is, a squeaky castor at walking pace, the drift squeal, the rush of a boost, and the vacuum
-// cleaner while it runs.
+// fuller it is, wind that builds towards top speed, a squeaky castor at walking pace, the drift squeal, the rush
+// of a boost, and the vacuum cleaner while it runs.
 
 import { CART } from '../tuning.js';
 import { getBasketLoad } from '../cart-load.js';
@@ -32,6 +32,7 @@ export function createRollingCart(ctx, noiseBuffer, out) {
 
   const rumble = filtered('lowpass', 160, 0.7);
   const rush = filtered('bandpass', 700, 1.6);
+  const wind = filtered('bandpass', 500, 0.5);
   const rattle = filtered('bandpass', 2300, 2.2);
   const drone = silent();
   drone.connect(spot);
@@ -76,11 +77,15 @@ export function createRollingCart(ctx, noiseBuffer, out) {
     steer(rumble.amp.gain, rolling * mix(0.1, 0.26, pace) * mix(0.85, 1.25, fullness));
     steer(droneTone.frequency, mix(46, 128, pace) * mix(1.12, 0.88, fullness));
     steer(drone.gain, rolling * mix(0.015, 0.045, pace));
-    const shake = rolling * mix(0.02, 0.075, pace) * mix(0.35, 1.5, fullness);
-    steer(rattle.colour.frequency, mix(1700, 2700, pace));
+    const shake = rolling * mix(0.015, 0.1, pace ** 1.6) * mix(0.45, 1.5, fullness);
+    steer(rattle.colour.frequency, mix(1700, 2900, pace));
     steer(rattle.amp.gain, shake);
     steer(lump.gain, shake * 0.9);
     steer(wheelTurn.frequency, Math.max(0.5, speed / WHEEL_ROUND));
+    // Nothing below half speed, then it grows and rises, and goes on rising in a boost
+    const gale = Math.max(0, pace - 0.45) / 0.55;
+    steer(wind.colour.frequency, 420 + 900 * gale, 0.1);
+    steer(wind.amp.gain, loudness * Math.min(0.3, 0.15 * gale * gale), 0.1);
     const walking = rolling * Math.max(0, 1 - speed / 13) * 0.02;
     steer(squeak.gain, walking * 0.5);
     steer(squeakTurn.gain, walking);
@@ -102,7 +107,7 @@ export function createRollingCart(ctx, noiseBuffer, out) {
   }
 
   function hush() {
-    for (const { gain } of [rumble.amp, rush.amp, rattle.amp, drone, lump, squeak, squeakTurn, squeal, motor, suction.amp]) steer(gain, 0, 0.03);
+    for (const { gain } of [rumble.amp, rush.amp, wind.amp, rattle.amp, drone, lump, squeak, squeakTurn, squeal, motor, suction.amp]) steer(gain, 0, 0.03);
   }
 
   return { follow, hush };
