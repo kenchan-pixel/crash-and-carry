@@ -2,6 +2,7 @@
 // Never awards duplicate stamps for the same race receipt; excess stamps roll into the next row.
 
 import { CART_UPGRADE_SPECS } from './cart-upgrades.js';
+import { savedNumber } from './save-slot.js';
 import { SHOPPER_GEAR_SPECS } from './shopper-gear.js';
 
 export const STAMPS_PER_ROW = 6;
@@ -12,7 +13,7 @@ export const UPGRADE_SPECS = Object.freeze({ ...CART_UPGRADE_SPECS, ...SHOPPER_G
 
 // Levels for all slots, each clamped to 0..3 whatever a save slot or caller hands in.
 export function sanitizeUpgrades(raw) {
-  const clamp = (v) => Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(Number(v) || 0)));
+  const clamp = (v) => Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(savedNumber(v) || 0)));
   return Object.fromEntries(Object.keys(UPGRADE_SPECS).map((slot) => [slot, clamp(raw?.[slot])]));
 }
 

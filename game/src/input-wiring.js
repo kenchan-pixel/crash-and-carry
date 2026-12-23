@@ -3,6 +3,12 @@
 export function bindRaceInputs(ctx, session) {
   const { audio, controls, ui, receipt, resumeCount, canvas } = ctx;
 
+  // Another window or tab has the player: hands off, and the race waits
+  function stepAway() {
+    controls.letGo();
+    session.pauseRace();
+  }
+
   window.addEventListener('keydown', (e) => {
     audio.unlock();
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -30,9 +36,7 @@ export function bindRaceInputs(ctx, session) {
   });
 
   window.addEventListener('keyup', (e) => controls.keyUp(e.code));
-  window.addEventListener('blur', () => {
-    controls.letGo();
-  });
+  window.addEventListener('blur', stepAway);
   canvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
     if (e.button === 0 && !ctx.isTouchDevice && ctx.sim && ctx.sim.state.phase === 'racing' && !ctx.paused && !ui.isModalOpen()) {
@@ -44,12 +48,7 @@ export function bindRaceInputs(ctx, session) {
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      controls.letGo();
-      if (ctx.sim && (ctx.sim.state.phase === 'racing' || ctx.sim.state.phase === 'grid')) {
-        session.pauseRace();
-      }
-    }
+    if (document.hidden) stepAway();
   });
 
   window.addEventListener('resize', () => session.applyRendererSettings(ui.getSettings()));

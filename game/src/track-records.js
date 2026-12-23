@@ -3,6 +3,7 @@
 
 import { CIRCUIT_LIST } from './circuits/index.js';
 import { trackKey } from './best-times.js';
+import { savedNumber } from './save-slot.js';
 
 export const GRADES = Object.freeze([
   Object.freeze({ letter: 'S', from: 1200 }),
@@ -23,7 +24,7 @@ export const nextGrade = (total) => GRADES.findLast(({ from }) => from > total) 
 export function cleanTrackTotals(raw) {
   const totals = {};
   for (const key of TRACK_KEYS) {
-    const total = Math.round(Number(raw?.[key]));
+    const total = Math.round(savedNumber(raw?.[key]));
     if (total > 0 && Number.isFinite(total)) totals[key] = total;
   }
   return totals;

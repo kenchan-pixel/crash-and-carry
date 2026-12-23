@@ -5,7 +5,7 @@ import { cleanPutAway } from './album-prizes.js';
 import { cleanStyle, readRecords } from './cart-style.js';
 import { sanitizeCupState } from './cup-progress.js';
 import { sanitizeAlbum } from './goods-album.js';
-import { createSaveSlot } from './save-slot.js';
+import { createSaveSlot, savedNumber } from './save-slot.js';
 import { RACERS } from './shopper-roster.js';
 import { sanitizeUpgrades } from './stamp-card.js';
 import { cleanTrackTotals } from './track-records.js';
@@ -15,7 +15,7 @@ const FIRST_DAY_STATES = ['', 'skipped', 'done'];
 const FIRST_CART = 'kit';
 const CART_FIELDS = ['totalStamps', 'spentStamps', 'upgrades', 'style'];
 
-const wholeNumber = (value) => Math.max(0, Math.round(Number(value) || 0));
+const wholeNumber = (value) => Math.max(0, Math.round(savedNumber(value) || 0));
 
 // Slots from before every cart had its own card hold one set of stamps: it was earned with KIT's cart.
 function cleanCarts(saved) {

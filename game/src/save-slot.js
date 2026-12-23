@@ -1,6 +1,9 @@
 // One saved record in localStorage. A damaged record resets only itself; a record that could not
 // be read is never written over, and the game then keeps it in memory for this visit.
 
+// A number out of a saved record. Number() itself throws on some objects, and one bad field must not cost the rest.
+export const savedNumber = (value) => (typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN);
+
 const browserStorage = () => window.localStorage;
 
 // Storage that forgets everything when the page closes, for replays: they must not touch real progress.

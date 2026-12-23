@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { quietPad, readPad, stickSteer } from '../game/src/gamepad-hands.js';
+import { createGamepadHands, quietPad, readPad, stickSteer } from '../game/src/gamepad-hands.js';
 import { usualBindings } from '../game/src/key-bindings.js';
 import { createShopperControls } from '../game/src/shopper-controls.js';
 
@@ -109,4 +109,30 @@ test('a throw with the stick pulled back leaves the cart aiming back for a momen
   controls.holdPad('brake');
   for (let tick = 0; tick < 60; tick++) controls.read();
   assert.equal(controls.read().aimBack, true);
+});
+
+test('a page that forbids gamepads is a page without one', () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads() { throw new Error('SecurityError'); } } });
+  try {
+    assert.equal(createGamepadHands().poll(0), null);
+  } finally {
+    if (real) Object.defineProperty(globalThis, 'navigator', real);
+    else delete globalThis.navigator;
+  }
+});
+
+test('an idle pad does not take the thumb off the glass', () => {
+  const controls = createShopperControls(() => ({ keys: usualBindings(), steering: 1, autoPush: false }));
+  controls.holdPad('drive');
+  controls.holdPad('drift');
+  controls.holdButtons({ drive: false, brake: false, drift: false });
+  const touching = controls.read();
+  assert.deepEqual([touching.throttle, touching.brake, touching.drift], [1, 0, true]);
+  controls.releasePad('drive');
+  controls.holdButtons({ brake: true });
+  const both = controls.read();
+  assert.deepEqual([both.throttle, both.brake, both.drift], [0, 1, true]);
+  controls.letGo();
+  assert.equal(controls.read().brake, 0);
 });

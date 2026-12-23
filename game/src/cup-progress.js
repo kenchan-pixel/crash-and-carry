@@ -2,6 +2,7 @@
 
 import { DEPARTMENTS } from './circuits/departments.js';
 import { CIRCUIT_LIST } from './circuits/index.js';
+import { savedNumber } from './save-slot.js';
 import { MR_STACKLEBY, RACERS } from './tuning.js';
 
 export const CUP_SCHEDULE = Object.freeze([
@@ -35,7 +36,7 @@ function sanitizeScoreMap(raw) {
   if (!raw || typeof raw !== 'object') return out;
   for (const [key, val] of Object.entries(raw)) {
     if (!SHOPPER_IDS.has(key)) continue;
-    const n = Math.round(Number(val));
+    const n = Math.round(savedNumber(val));
     if (Number.isFinite(n) && n >= 0) {
       out[key] = n;
     }
@@ -58,9 +59,9 @@ export function createCupState(cupId = STORE_CUP) {
 export function sanitizeCupState(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const totalRaces = CUP_SCHEDULE.length;
-  const completedRaces = Math.max(0, Math.min(totalRaces, Math.floor(Number(src.completedRaces) || 0)));
+  const completedRaces = Math.max(0, Math.min(totalRaces, Math.floor(savedNumber(src.completedRaces) || 0)));
   const finished = Boolean(src.finished) || completedRaces >= totalRaces;
-  const rawIdx = Math.floor(Number(src.raceIndex) || 0);
+  const rawIdx = Math.floor(savedNumber(src.raceIndex) || 0);
   const raceIndex = Math.max(0, Math.min(totalRaces - 1, rawIdx));
   return {
     cupId: SCHEDULES.has(src.cupId) ? src.cupId : STORE_CUP,

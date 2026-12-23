@@ -8,7 +8,7 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard, gamepad, or phone in landscape)
 
-![Last lap, fourth of eight: Kit drifts through Fork It Over past Olga, who has just been spun out and dropped two goods, while a frozen turkey comes up from behind; $201 more would win the race](screenshots/01-drift-past-a-spun-rival.jpg)
+![Last lap, fourth of eight: Kit drifts through Fork It Over past Olga, who has just been spun out and dropped two goods, while a frozen turkey comes up from behind; crossing the line first would still win the race](screenshots/01-drift-past-a-spun-rival.jpg)
 
 ## One rule runs the race
 
@@ -20,7 +20,7 @@ Every good in your cart is money, weight and ammunition at once.
 
 The next good up says what it does, and every hit says who hit whom and what fell out. A ram only shoves, in both directions: goods fall out of a cart when somebody **throws** something at it, never from a bump.
 
-So the leader is slow and rich, and the chaser is light and armed. A card on screen always says what would win it from where you are: grab $78 more, or cross the line first.
+So the leader is slow and rich, and the chaser is light and armed. A card on screen always says how you stand at the till and, while there is one, the way to win from where you are: grab $78 more, or cross the line first.
 
 ## The gate everybody wants open
 

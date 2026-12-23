@@ -67,6 +67,15 @@ export function readPad(pad, before, nowMs) {
   };
 }
 
+// A page around the game can forbid gamepads (Permissions Policy): asking then throws, and there is simply no pad.
+function connectedPads() {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])];
+  } catch {
+    return [];
+  }
+}
+
 // Reads the first connected standard pad once per frame. Answers null when there is none, or { lost: true } on
 // the frame the pad in use went away.
 export function createGamepadHands() {
@@ -74,7 +83,7 @@ export function createGamepadHands() {
   let pad = null;
 
   function poll(nowMs) {
-    const found = [...(navigator.getGamepads?.() ?? [])].find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+    const found = connectedPads().find((candidate) => candidate?.connected && candidate.mapping === 'standard');
     const wasHeld = pad !== null;
     pad = found ?? null;
     if (!pad) {

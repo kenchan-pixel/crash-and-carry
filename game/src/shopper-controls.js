@@ -15,14 +15,15 @@ const noTaps = () => ({ pushTap: false, hopTap: false, useItem: false, boostTap:
 // getSettings() answers { keys, steering, autoPush }, see player-settings.js
 export function createShopperControls(getSettings) {
   const keysDown = new Set();
-  const padsHeld = new Set();
+  const padsHeld = new Set(); // the touch pads on the glass
+  let buttonsHeld = {}; // the gamepad, told anew every frame: { drive, brake, drift }
   let taps = noTaps();
   let wheel = 0;
   let analogSteer = 0; // a stick out of its dead zone, -1..1; 0 leaves the steering to the keys
   let wheelMovedAt = -Infinity;
   let throwBackSec = 0;
 
-  const isHeld = (control, keys) => padsHeld.has(control) || keys[control].some((code) => keysDown.has(code));
+  const isHeld = (control, keys) => padsHeld.has(control) || buttonsHeld[control] || keys[control].some((code) => keysDown.has(code));
 
   function read() {
     const { keys, steering, autoPush } = getSettings();
@@ -57,6 +58,7 @@ export function createShopperControls(getSettings) {
   function letGo() {
     keysDown.clear();
     padsHeld.clear();
+    buttonsHeld = {};
     analogSteer = 0;
     wheel = 0;
     throwBackSec = 0;
@@ -74,6 +76,7 @@ export function createShopperControls(getSettings) {
     controlOf: (code) => controlOfKey(getSettings().keys, code),
     holdPad: (control) => padsHeld.add(control),
     releasePad: (control) => padsHeld.delete(control),
+    holdButtons: (held) => { buttonsHeld = held; },
     steerWithStick: (value) => { analogSteer = value; },
     // Thumbs have no brake to hold, so the THROW pad says it in one go
     throwBack() {
