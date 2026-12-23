@@ -6,7 +6,7 @@ import { priceBurst } from './price-burst.js';
 import { findParts, ordinal, ordinalSuffix, print } from './price-lettering.js';
 import {
   barcodeFooter, cupTable, goodsLines, headLine, multiplierLine,
-  newAtMyCartLine, shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar, tripLine, winningMargin,
+  newAtMyCartLine, shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar, trackRecordLine, tripLine, winningMargin,
 } from './receipt-lines.js';
 import { timeTrialPrintout } from './time-trial-receipt.js';
 import { isTouchDevice } from './touch-controls.js';
@@ -37,6 +37,8 @@ function planPrintout(data, stamping) {
   const goodsWait = Math.min(0.3, LONGEST_GOODS_PRINT_SEC / goods.length);
   const trip = tripLine(data);
   const newLook = newAtMyCartLine(data);
+  const record = trackRecordLine(data);
+  const places = isCup ? 3 : 5 - (newLook ? 1 : 0); // so that the race time still fits on the roll
   const line = (html, wait, beep = 0) => ({ element: elementFrom(html), wait, beep });
   return [
     line(headLine(data), 0),
@@ -44,9 +46,10 @@ function planPrintout(data, stamping) {
     line(subtotalLine(data), 0.3),
     line(multiplierLine(data), 0.45, 45),
     { ...line(totalDueBar(data), 0.5, 90), stampsRank: true },
+    ...(record ? [line(record, 0.2)] : []),
     ...(trip ? [line(trip, 0.3)] : []),
     line(shoppingListLine(data), 0.5),
-    line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
+    line(standingsTable(data.standings, places), 0.15),
     ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),
     stampCard(0.15),
     ...(newLook ? [line(newLook, 0.3)] : []),

@@ -10,6 +10,9 @@ export const USUAL_STRIPES = Object.freeze({
   ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
 });
 
+// The album prize goes over whatever paint is on the cart
+export const CHROME_INKS = Object.freeze({ mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy });
+
 const races = (atLeast) => ({ record: 'racesCompleted', atLeast, ask: `FINISH ${atLeast} RACE${atLeast > 1 ? 'S' : ''}` });
 const wins = (atLeast) => ({ record: 'wins', atLeast, ask: `WIN ${atLeast} RACE${atLeast > 1 ? 'S' : ''}` });
 const stamps = (atLeast) => ({ record: 'stampsEarned', atLeast, ask: `EARN ${atLeast} STAMPS` });

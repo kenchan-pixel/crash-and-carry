@@ -8,6 +8,7 @@ import { sanitizeAlbum } from './goods-album.js';
 import { createSaveSlot } from './save-slot.js';
 import { RACERS } from './shopper-roster.js';
 import { sanitizeUpgrades } from './stamp-card.js';
+import { cleanTrackTotals } from './track-records.js';
 
 export const PROGRESS_KEY = 'crash_and_carry_progress_v1';
 const FIRST_DAY_STATES = ['', 'skipped', 'done'];
@@ -34,6 +35,7 @@ export function cleanProgress(raw) {
   const progress = {
     bestTotalDue: wholeNumber(saved.bestTotalDue),
     bestSpree: wholeNumber(saved.bestSpree),
+    trackTotals: cleanTrackTotals(saved.trackTotals),
     racesCompleted: wholeNumber(saved.racesCompleted),
     wins: wholeNumber(saved.wins),
     firstDay: FIRST_DAY_STATES.includes(saved.firstDay) ? saved.firstDay : '',

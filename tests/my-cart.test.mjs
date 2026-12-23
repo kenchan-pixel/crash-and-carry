@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import { CART_STYLES, dressShopper, newlyOpened, shopperOf, usualStyle } from '../game/src/cart-style.js';
 import { cartLevel, upgradesReady } from '../game/src/cart-level.js';
+import { stylePages } from '../game/src/dress-up-page.js';
 import { FLAG_PRINTS } from '../game/src/flag-prints.js';
 import { createForgetfulStorage } from '../game/src/save-slot.js';
 import { cleanProgress, createShopperProgress } from '../game/src/shopper-progress.js';
@@ -75,4 +76,14 @@ test('paint changes the ink of the cart and nothing the rules read', () => {
   assert.notEqual(colorHex, theo.colorHex);
   assert.deepEqual({ ...rest, colorHex: theo.colorHex }, { ...theo });
   assert.deepEqual([typeof stripeHex, flag, ornament], ['number', 'none', 'none']);
+});
+
+test('the paint picked last is on the cart, also when the album prize lay over it', () => {
+  const open = cleanProgress({ chosenCart: 'kit' }).album;
+  const album = Object.fromEntries(Object.keys(open).map((id) => [id, { normal: true, golden: true, hit: true }]));
+  const won = cleanProgress({ album });
+  const pressed = (progress) => [...stylePages(progress).matchAll(/data-(?:look|prize)="(paint:\w+|chromePaint)" aria-pressed="true"/g)].map(([, id]) => id);
+  assert.deepEqual(pressed(won), ['chromePaint'], 'a won prize is used at once');
+  assert.deepEqual(pressed(cleanProgress({ album, prizesPutAway: { chromePaint: true }, carts: { kit: { style: { paint: 'teal' } } } })), ['paint:teal']);
+  assert.match(stylePages(cleanProgress({})), /data-prize="chromePaint" aria-pressed="false" disabled/);
 });

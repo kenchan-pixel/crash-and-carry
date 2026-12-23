@@ -126,7 +126,7 @@ test('deterministic 2-run simulation matches identically and conserves every goo
   const runOnce = () => {
     const circuit = createFreshHallCircuit();
     const sim = createRaceSimulation(circuit, { seed: 1977 });
-    const driver = createScriptedInputProvider('cover');
+    const driver = createScriptedInputProvider('smash');
     for (let i = 0; i < 1800; i++) {
       sim.step(driver(sim), SIM.fixedDt);
     }
@@ -157,7 +157,7 @@ test('three laps of Fresh Hall are run in one to two minutes, by winners of ever
   const winners = new Set();
   for (let s = 1; s <= 6; s++) {
     const sim = createRaceSimulation(circuit, { seed: 1000 + s * 37 });
-    const driver = createScriptedInputProvider(s % 2 === 0 ? 'cover' : 'finish');
+    const driver = createScriptedInputProvider(s % 2 === 0 ? 'smash' : 'finish');
     let ticks = 0;
     while (sim.state.phase !== 'finished' && ticks < 10800) {
       sim.step(driver(sim), SIM.fixedDt);

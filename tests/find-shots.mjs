@@ -66,7 +66,7 @@ function scoreMelonHit(state) {
 
 for (let seed = Number(first); seed <= Number(last); seed++) {
   const sim = createRaceSimulation(circuit, { seed, startInTitle: false });
-  const pressKeys = createScriptedInputProvider(shot === 'cover' ? 'cover' : shot === 'express' ? 'express' : 'finish');
+  const pressKeys = createScriptedInputProvider(shot === 'smash' ? 'smash' : shot === 'express' ? 'express' : 'finish');
   sim.startRace();
   let tick = 0;
   let best = { score: 0 };

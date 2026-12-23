@@ -172,7 +172,7 @@ async function reportPlayers() {
     'beginner: no drift, no boost': { driver: 'beginner', humanHands: true },
     'novice: no drift': { driver: 'novice', humanHands: true },
     'good: drifts, boosts, strips': { driver: 'finish', humanHands: true },
-    'good, full basket': { driver: 'cover', humanHands: true },
+    'good, full basket': { driver: 'smash', humanHands: true },
     'good, last after lap 1': { driver: 'finish', humanHands: true, lastAfterLap1: true },
     'the same, throws heavy goods': { driver: 'finish', humanHands: true, lastAfterLap1: true, throwsWhenBehind: true },
   };
@@ -214,13 +214,13 @@ async function reportPlayers() {
 }
 
 // The same seeds on every track and in both directions, once per set of upgrades. The 'finish' driver
-// carries a middling load, the 'cover' driver fills the basket.
+// carries a middling load, the 'smash' driver fills the basket.
 async function reportUpgrades() {
   const slots = Object.keys(UPGRADE_SPECS);
   const only = (wanted) => Object.fromEntries(slots.map((slot) => [slot, wanted.includes(slot) ? MAX_UPGRADE_LEVEL : 0]));
   const sets = [['stock', only([])], ['full', only(slots)]];
   if (!process.argv.includes('--brief')) sets.push(...slots.map((slot) => [`only ${slot}`, only([slot])]));
-  const jobs = sets.flatMap(([name, upgrades]) => ['finish', 'cover'].flatMap((driver) => everyTrack({ name, upgrades, driver, humanHands: true })));
+  const jobs = sets.flatMap(([name, upgrades]) => ['finish', 'smash'].flatMap((driver) => everyTrack({ name, upgrades, driver, humanHands: true })));
   const places = (await runRaces(jobs)).map(({ playerRank }) => playerRank);
   const share = (list) => `${((list.filter((place) => place === 1).length / list.length) * 100).toFixed(1)}%`;
   console.table(
@@ -230,7 +230,7 @@ async function reportUpgrades() {
       return {
         upgrades: name,
         'finish driver wins': share(placesOf('finish')),
-        'cover driver wins': share(placesOf('cover')),
+        'full-basket driver wins': share(placesOf('smash')),
         'all wins': share(all),
         'average place': (all.reduce((sum, place) => sum + place, 0) / all.length).toFixed(2),
         races: all.length,

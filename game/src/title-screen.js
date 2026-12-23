@@ -70,7 +70,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   function showChoice() {
-    picker.show(circuitId);
+    picker.show(circuitId, reverse, progress.load());
     const { name } = CIRCUIT_LIST.find((circuit) => circuit.id === circuitId);
     print(parts.startNote, `${name}${reverse ? ' REVERSE' : ''} · 3 LAPS`);
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);

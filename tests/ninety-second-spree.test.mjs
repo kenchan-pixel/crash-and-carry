@@ -73,7 +73,7 @@ test('what never reaches the till counts half, and a last call says so in time',
 test('the same presses give the same money', () => {
   const run = () => {
     const sim = openSpree(23, 'frozen-vault');
-    playUntil(sim, () => false, createScriptedInputProvider('cover'));
+    playUntil(sim, () => false, createScriptedInputProvider('smash'));
     return sim.state.racers.map(({ id, rungUp, finalTotalDue }) => [id, rungUp, finalTotalDue]);
   };
   assert.deepEqual(run(), run());

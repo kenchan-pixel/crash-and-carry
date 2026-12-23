@@ -1,6 +1,7 @@
 // The printed lines of a checkout receipt, top to bottom, as HTML strings.
 
 import { clockTime, dollars, ordinal, times } from './price-lettering.js';
+import { gradeStamp } from './track-records.js';
 import { tripInWords } from './trip-tally.js';
 
 function row(label, value, kind = '') {
@@ -65,8 +66,15 @@ export function multiplierLine({ finishOrder, multiplier, standings, timedOut, o
   return row(label, times(multiplier), 'is-multiplier');
 }
 
-export function totalDueBar({ totalDue }) {
-  return `<div class="receipt-total"><span>TOTAL<br>DUE</span><b>${totalDue}</b></div>`;
+export function totalDueBar({ totalDue, trackRecord }) {
+  return `<div class="receipt-total"><span>TOTAL<br>DUE</span>${trackRecord ? gradeStamp(totalDue) : ''}<b>${totalDue}</b></div>`;
+}
+
+// How this total stands on this track, and what the next grade asks for
+export function trackRecordLine({ trackRecord }) {
+  if (!trackRecord) return '';
+  const { best, isNew, next } = trackRecord;
+  return row(isNew ? 'NEW TRACK RECORD!' : `TRACK RECORD ${best}`, next ? `${next.letter} FROM ${next.from}` : 'TOP GRADE', isNew ? 'is-track-record' : '');
 }
 
 export function shoppingListLine({ shoppingListLabel, shoppingListDone }) {

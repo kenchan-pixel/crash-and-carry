@@ -3,29 +3,35 @@
 import { DEPARTMENTS } from './circuits/departments.js';
 import { CIRCUIT_LIST } from './circuits/index.js';
 import { trackMap } from './track-map.js';
+import { bestTotalOn, gradeStamp } from './track-records.js';
 
 const trackOf = (circuitId) => CIRCUIT_LIST.find(({ id }) => id === circuitId);
 
 const departmentTab = ({ id, name, aisle, ink, lettering }) =>
   `<button type="button" class="department-tab" data-department="${id}" style="--dept:${ink};--dept-lettering:${lettering}"><i>AISLE ${aisle}</i><b>${name}</b></button>`;
 
-const mapCard = ({ id, name, lengthM }) =>
-  `<button type="button" class="map-card" data-track="${id}">${trackMap(id, 120, 84)}<b>${name}</b><span>${lengthM} M</span></button>`;
+const mapCard = ({ id, name, lengthM }, best) =>
+  `<button type="button" class="map-card" data-track="${id}">${trackMap(id, 120, 84)}<b>${name}</b><span>${best ? `BEST ${best}` : `${lengthM} M`}</span>${gradeStamp(best)}</button>`;
 
 export const TRACK_PICKER = `
   <div class="department-tabs" data-part="tabs">${DEPARTMENTS.map(departmentTab).join('')}</div>
   <div class="map-tray" data-part="tray"><div class="map-row" data-part="maps"></div></div>`;
 
 export function createTrackPicker({ tabs, tray, maps, question }, onPick) {
+  let printed = null;
   let openDepartment = null;
 
-  function show(circuitId) {
+  function show(circuitId, reverse, progress) {
     const track = trackOf(circuitId);
-    if (track.departmentId !== openDepartment) {
+    const tracks = CIRCUIT_LIST.filter(({ departmentId }) => departmentId === track.departmentId);
+    const bests = tracks.map(({ id }) => bestTotalOn(progress, id, reverse));
+    const wanted = [track.departmentId, ...bests].join();
+    if (wanted !== printed) {
+      printed = wanted;
       openDepartment = track.departmentId;
       const { ink } = DEPARTMENTS.find(({ id }) => id === openDepartment);
       tray.style.setProperty('--dept', ink);
-      maps.innerHTML = CIRCUIT_LIST.filter(({ departmentId }) => departmentId === openDepartment).map(mapCard).join('');
+      maps.innerHTML = tracks.map((each, i) => mapCard(each, bests[i])).join('');
     }
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.department === openDepartment);
     for (const card of maps.children) card.setAttribute('aria-pressed', card.dataset.track === circuitId);

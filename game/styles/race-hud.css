@@ -246,5 +246,5 @@
 .till-rank .print-label { font-size: 1.35rem; }
 .till-hint { font-family: var(--font-body); font-weight: 800; font-size: 1.65rem; line-height: 1; }
 .till-rank.is-winning { background: var(--avocado); color: var(--paper); }
-.till-rank.is-winning b { color: var(--paper); }
+.till-rank.is-winning b { color: var(--paper); font-size: 2.3rem; }
 .is-on-grid .till-rank, .is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }

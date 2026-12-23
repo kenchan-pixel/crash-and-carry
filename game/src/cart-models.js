@@ -8,7 +8,7 @@ import { mergePainted } from './toy-shapes.js';
 import { BASKET, buildCartBody } from './cart-body-models.js';
 import { FRONT_AXLE, REAR_AXLE, buildAxle } from './cart-wheels.js';
 import { buildSilhouette } from './cart-silhouettes.js';
-import { USUAL_STRIPES, usualStyle } from './cart-style.js';
+import { CHROME_INKS, USUAL_STRIPES, usualStyle } from './cart-style.js';
 import { buildOrnament } from './cart-ornaments.js';
 import { buildFlag } from './flag-on-pole.js';
 import { createNumberPlate } from './cart-number-plates.js';
@@ -21,14 +21,13 @@ import { PUSH_START } from './push-start.js';
 import { sanitizeUpgrades } from './stamp-card.js';
 
 const JOINT_NAMES = ['body', 'frontAxle', 'rearAxle', ...SHOPPER_JOINTS];
-const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
 const HOP_HEIGHT = 0.42;
 const ROCK_METRES = 0.32;
 const BODY_LEAN = 0.17; // rad
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
-  const colors = levels.chromePaint ? CHROME : { mainHex: spec.colorHex, stripeHex: spec.stripeHex ?? USUAL_STRIPES[spec.id] };
+  const colors = levels.chromePaint ? CHROME_INKS : { mainHex: spec.colorHex, stripeHex: spec.stripeHex ?? USUAL_STRIPES[spec.id] };
   return mergePainted(
     [
       ...buildCartBody(colors, levels),

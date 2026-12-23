@@ -8,9 +8,9 @@ import { besideCart, cartPoseAgo, scatter } from './cart-wake.js';
 import { cloudCutout, createCutoutBatch, starCutout } from './paper-cutouts.js';
 
 const PUFF = { every: 0.036, life: 0.55, carried: 0.74, capacity: 200 };
-const SPARK = { every: 0.03, life: 0.45, carried: 0.8, capacity: 160 };
+const SPARK = { every: 0.04, life: 0.45, carried: 0.8, capacity: 160 };
 const TIER_INK = [null, HEX.mustard, HEX.tomato, HEX.teal];
-const SPARK_SIZE = [0, 0.24, 0.34, 0.46];
+const SPARK_SIZE = [0, 0.16, 0.21, 0.27]; // a trail at the wheel: big ones would hide the cart that made them
 const GLOW_SIZE = [0, 0.55, 0.85, 1.15];
 const GLOW_HEART = [null, HEX.paper, HEX.mustard, HEX.paper];
 const TOP_TIER = TIER_INK.length - 1;
@@ -88,7 +88,7 @@ export function createDriftSmokeAndSparks() {
     sparks.catchUp(racer.id, clock, drift.chargeSec - DRIFT.tierTimes[0], (piece, age) => {
       const side = piece.seed % 4 ? outside : -outside;
       leaveWheel(piece, racer, age, side, SPARK.carried);
-      const spread = (scatter(piece.seed) - 0.5) * 5;
+      const spread = (scatter(piece.seed) - 0.5) * 3;
       piece.vx += Math.cos(racer.heading) * (side * 2.5 + spread);
       piece.vz -= Math.sin(racer.heading) * (side * 2.5 + spread);
     });
@@ -130,7 +130,7 @@ export function createDriftSmokeAndSparks() {
       const t = age / SPARK.life;
       if (t >= 1) continue;
       const tier = tierOf(spark);
-      const height = 0.2 + (4.4 + scatter(seed + 0.3) * 3.4 + tier) * age - 11 * age * age;
+      const height = 0.2 + (2.6 + scatter(seed + 0.3) * 2.6 + tier * 0.6) * age - 11 * age * age;
       const size = SPARK_SIZE[tier] * (1.15 - t * 0.7);
       const ink = tier === TOP_TIER && seed % 3 === 0 ? HEX.paper : TIER_INK[tier];
       stars.hold(x + vx * age, Math.max(0.12, height), z + vz * age, size, seed + age * 11, ink, 0.7);

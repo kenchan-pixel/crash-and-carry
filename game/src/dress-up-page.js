@@ -1,6 +1,7 @@
 // The DRESS UP side of the MY CART card: a row of choices for each kind of style. What is still shut says how it opens.
 
-import { CART_STYLES, isOpen, paintInks, readRecords, shopperOf } from './cart-style.js';
+import { ALBUM_PRIZES, listPrizes } from './album-prizes.js';
+import { CART_STYLES, CHROME_INKS, isOpen, paintInks, readRecords, shopperOf } from './cart-style.js';
 import { flagPicture } from './flag-prints.js';
 
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -26,18 +27,28 @@ const PICTURES = {
   ornament: ornamentPicture,
 };
 
+// Chrome is won in the album and lies over the paint, so it stands with the paints and is taken off by picking one.
+function chromeChoice({ isWon, inUse }) {
+  const { id, at } = ALBUM_PRIZES.find((prize) => prize.id === 'chromePaint');
+  return `<button type="button" class="look-choice" data-prize="${id}" aria-pressed="${inUse}"${isWon ? '' : ' disabled'}>
+      ${paintPot(CHROME_INKS)}<b>CHROME</b>${isWon ? '' : `<span>${at} ALBUM STAMPS</span>`}
+    </button>`;
+}
+
 function choice(kind, option, look) {
   const { id, label, opens } = option;
   const canPick = isOpen(option, look.records);
-  return `<button type="button" class="look-choice" data-look="${kind}:${id}" aria-pressed="${look.style[kind] === id}"${canPick ? '' : ' disabled'}>
+  return `<button type="button" class="look-choice" data-look="${kind}:${id}" aria-pressed="${look.style[kind] === id && !(kind === 'paint' && look.chrome.inUse)}"${canPick ? '' : ' disabled'}>
       ${PICTURES[kind](id, look)}<b>${label}</b>${canPick ? '' : `<span>${opens.ask}</span>`}
     </button>`;
 }
 
 export function stylePages(progress) {
   const spec = shopperOf(progress);
-  const look = { spec, style: progress.style, inks: paintInks(progress.style.paint, spec), records: readRecords(progress) };
-  return Object.entries(CART_STYLES)
-    .map(([kind, { label, options }]) => `<section class="look-row" aria-label="${label}"><h3>${label}</h3><div style="--choices:${options.length}">${options.map((option) => choice(kind, option, look)).join('')}</div></section>`)
-    .join('');
+  const look = { spec, style: progress.style, inks: paintInks(progress.style.paint, spec), records: readRecords(progress), chrome: listPrizes(progress).find(({ id }) => id === 'chromePaint') };
+  return Object.entries(CART_STYLES).map(([kind, { label, options }]) => {
+    const choices = options.map((option) => choice(kind, option, look));
+    if (kind === 'paint') choices.push(chromeChoice(look.chrome));
+    return `<section class="look-row" aria-label="${label}"><h3>${label}</h3><div style="--choices:${choices.length}">${choices.join('')}</div></section>`;
+  }).join('');
 }

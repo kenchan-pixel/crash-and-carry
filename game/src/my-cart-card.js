@@ -112,8 +112,14 @@ export const myCartCard = {
       },
       look(choice) {
         const [kind, id] = choice.split(':');
-        shopperProgress.save({ style: { [kind]: id } });
+        const { prizesPutAway } = shopperProgress.load();
+        shopperProgress.save({ style: { [kind]: id }, ...(kind === 'paint' && { prizesPutAway: { ...prizesPutAway, chromePaint: true } }) });
         pop(reprint(`[data-look="${choice}"]`), 1.1);
+        onCartChange('look');
+      },
+      prize(id) {
+        shopperProgress.save({ prizesPutAway: { ...shopperProgress.load().prizesPutAway, [id]: false } });
+        pop(reprint(`[data-prize="${id}"]`), 1.1);
         onCartChange('look');
       },
     };

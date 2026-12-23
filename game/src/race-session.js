@@ -36,7 +36,9 @@ export function createRaceSession(ctx) {
   function fileResult() {
     if (ctx.currentRaceMode === 'first-day') return fileFirstDay(ctx.sim, ui);
     if (ctx.currentRaceMode === 'time-trial') return fileTimeTrial(ctx.sim, bestTimes, ctx.activeCircuitId, ctx.activeReverse);
-    return fileRaceResult(ctx.sim, ui, ctx.currentRaceMode === 'cup');
+    const isGraded = ['quick', 'cup'].includes(ctx.currentRaceMode);
+    const track = isGraded ? { circuitId: ctx.activeCircuitId, reverse: ctx.activeReverse } : null;
+    return fileRaceResult(ctx.sim, ui, ctx.currentRaceMode === 'cup', track);
   }
 
   function handleRaceEvents(events) {
