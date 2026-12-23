@@ -107,6 +107,9 @@ export function createRaceSimulation(circuit, options = {}) {
     RACERS[1], // Coupon Nan P7
     RACERS[0], // Kit (Player) P8
   ];
+  if (options.houseRules?.playerGridIndex !== undefined) {
+    orderedSpecs.splice(options.houseRules.playerGridIndex, 0, orderedSpecs.pop());
+  }
 
   const playerUpgrades = sanitizeUpgrades(options.upgrades);
   const rivalUpgrades = rivalUpgradesFor(playerUpgrades);

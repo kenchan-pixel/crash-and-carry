@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { EXPRESS_LANE } from './tuning.js';
-import { aimSkylightSun, createSkylightSun, setLightsOut, setShadowQuality } from './halftone-print.js';
+import { aimSkylightSun, createSkylightSun, setFarPaper, setLightsOut, setShadowQuality } from './halftone-print.js';
 import { buildDrivenAisle, buildHallFloor, buildKerbsAndPaint } from './scenery/aisle-floor-and-kerbs.js';
 import { buildAisleShelving } from './scenery/aisle-shelving.js';
 import { buildBendChevrons } from './scenery/bend-chevrons.js';
@@ -54,6 +54,7 @@ export function buildStoreScenery(scene, circuit) {
   const group = new THREE.Group();
   group.name = `${circuit.id}_scenery`;
   scene.background = new THREE.Color(theme.ceiling);
+  setFarPaper(theme.ceiling);
   scene.fog = null;
   setLightsOut(0, 0);
 

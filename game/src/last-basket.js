@@ -14,6 +14,7 @@ import { MULTIPLIER } from './tuning.js';
 
 export const LAST_BASKET = Object.freeze({
   laps: 4,
+  playerGridIndex: 3, // fourth away: from the back row the shelves are bare before the first count
   cartsOutPerCount: 2,
   countWaitSec: 12, // after the first cart of a lap crosses, the others have this long to follow
   restockShare: 0.5,
@@ -48,7 +49,11 @@ function parkForGood(racer) {
 }
 
 export function createLastBasket() {
-  const rules = { totalLaps: LAST_BASKET.laps, openRace, afterTick, allRacers, standings, hudFields, receiptFields };
+  const rules = {
+    totalLaps: LAST_BASKET.laps,
+    playerGridIndex: LAST_BASKET.playerGridIndex,
+    openRace, afterTick, allRacers, standings, hudFields, receiptFields,
+  };
 
   function openRace(state) {
     for (const racer of state.racers) if (!racer.isPlayer) racer.spec = hungrier(racer.spec);

@@ -8,9 +8,10 @@ import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 231, ticks: 2694 }),
+  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 458, ticks: 2048 }),
   grid: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
+  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 239, ticks: 2808 }),
   finish: Object.freeze({ circuitId: 'fresh-hall', seed: 551, ticks: 9000 }),
 });
 

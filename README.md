@@ -8,7 +8,7 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard or phone in landscape)
 
-![Kit drifts a full cart through a bend on lap 2](screenshots/01-overflowing-cart.jpg)
+![Kit drifts a full cart past the EXPRESS lane on lap 2, fourth of eight](screenshots/01-drift-past-express-lane.jpg)
 
 ## One rule runs the race
 
@@ -27,7 +27,13 @@ So the leader is slow and rich, the chaser is light and armed, and the EXPRESS l
 3. Hold Space or Shift in a bend to **drift**. Three charge levels, three boost lengths. A hit spins you exactly once, drops part of your load, and you push yourself back in.
 4. Cross the line and the till prints your receipt, line by line.
 
-Four departments (Fresh Hall, Frozen Vault, Loading Bay, Closing Bell), each also raced in reverse, a five-race Cup, stamps that buy cart parts, twelve shopping list goals, and a goods album of 24 stamps with three prizes: chrome paint, an air horn and a gold receipt.
+Four departments, each also raced in reverse: Fresh Hall, Frozen Vault with its ice patches, Loading Bay with forklifts crossing, and Closing Bell where the shutters come down.
+
+- **Quick race** and a **five-race Cup**.
+- **Last Basket**: four laps, and the two lowest baskets go home after each of the first three.
+- **Time Trial**: three laps alone against the ghost of your best run.
+
+Around them: stamps that buy cart parts, twelve shopping list goals, and a goods album of 24 stamps with three prizes: chrome paint, an air horn and a gold receipt.
 
 | Key | Does |
 | --- | --- |
@@ -63,7 +69,7 @@ node tests/race-balance.mjs 20                                   # who wins, ove
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```
 
-The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
+The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `ice` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
 
 ## Credits & Third-Party Licenses
 
