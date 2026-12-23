@@ -96,8 +96,10 @@ function paintPriceStrip(ctx, x, y, base, ticket, prices) {
   });
 }
 
+let printed = null;
+
 export function printGoodsSheet() {
-  return paintTexture(SHEET, SHEET, (ctx) => {
+  printed ??= paintTexture(SHEET, SHEET, (ctx) => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, SHEET, SHEET);
     COLOUR_ROWS.forEach((name, row) => {
@@ -142,4 +144,5 @@ export function printGoodsSheet() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, SHEET - 24, 24, 24);
   });
+  return printed;
 }

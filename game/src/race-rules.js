@@ -199,6 +199,9 @@ export function createRaceSimulation(circuit, options = {}) {
       if (phys.wallHit && !phys.hitBarrier && racer.speed > 6) {
         state.eventsQueue.push({ type: 'wall-bump', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
       }
+      if (phys.jump) {
+        state.eventsQueue.push({ ...phys.jump, racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
+      }
       if (phys.hitBarrier) {
         state.eventsQueue.push({
           type: 'express-blocked',

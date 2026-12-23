@@ -11,7 +11,8 @@ export function fileRaceResult(sim, menus, isCupRace) {
     totalStamps: rec.totalStamps,
     racesCompleted: (prevProg.racesCompleted ?? 0) + 1,
     wins: (prevProg.wins ?? 0) + (rec.rank === 1 && !rec.timedOut ? 1 : 0),
-    bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.totalDue),
+    // Goods that a shopper sent home in LAST BASKET left behind were never rung up
+    bestTotalDue: Math.max(prevProg.bestTotalDue ?? 0, rec.outAfterLap ? 0 : rec.totalDue),
   };
   let cupSummary = null;
   if (isCupRace) {

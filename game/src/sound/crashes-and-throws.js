@@ -135,8 +135,20 @@ export function createCrashesAndThrows({ tone, noise }) {
     if (isOnBeat) tone(out, { type: 'sine', freq: 1175, length: 0.12, gain: 0.14 });
   }
 
+  // Wheels leave the ramp: a rising whoop over rushing air. The landing is a thump with a rattle after it.
+  function takeOff(out) {
+    tone(out, { type: 'sine', freq: 260, to: 980, length: 0.42, gain: 0.16, attack: 0.03 });
+    noise(out, { freq: 600, to: 2600, q: 0.7, length: 0.6, gain: 0.2, attack: 0.08 });
+  }
+
+  function touchDown(out) {
+    tone(out, { type: 'sine', freq: 130, to: 42, length: 0.24, gain: 0.46 });
+    noise(out, { filter: 'lowpass', freq: 2400, to: 300, length: 0.14, gain: 0.36 });
+    for (let i = 0; i < 3; i++) noise(out, { filter: 'highpass', freq: 3000, length: 0.03, gain: 0.14, delay: 0.07 + i * 0.05 });
+  }
+
   const drawInAir = (out) => noise(out, { freq: 380, to: 1500, q: 0.9, length: 0.45, gain: 0.16, attack: 0.2 });
   const setDownGood = (out) => tone(out, { type: 'sine', freq: 420, to: 760, length: 0.07, gain: 0.07 });
 
-  return { popBottle, rollOverArrows, ram, pushCart, drawInAir, setDownGood, splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, honk, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
+  return { takeOff, touchDown, popBottle, rollOverArrows, ram, pushCart, drawInAir, setDownGood, splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, honk, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
 }

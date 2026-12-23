@@ -50,7 +50,7 @@ export function createRaceSession(ctx) {
     // While a knocked-out player waits for the result, the field races on out of sight.
     const seen = ctx.sim.state.phase === 'settling' ? { ...ctx.sim.state, racers: [] } : ctx.sim.state;
     stage.follow(seen, dt, events, { scenery: ctx.scenery, reducedMotion: ui.getSettings().reducedMotion });
-    ghostCart.follow(ctx.sim.state.timeTrial?.ghost?.poseAt(ctx.sim.state.raceElapsedSec), ctx.sim.state.player, dt);
+    ghostCart.follow(ctx.sim.state.timeTrial?.ghost?.poseAt(ctx.sim.state.raceElapsedSec), ctx.sim.state, dt);
   }
 
   function readFirstTip(dt) {

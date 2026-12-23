@@ -11,6 +11,7 @@ import { paceFor, readTheField } from './rival-tactics.js';
 
 const SEES_GOODS = 34; // metres along the lap
 const SHELF_ROOM = 2.2;
+const LANE_STRIP = 1.2;
 
 const clampSide = (side, halfWidth) => Math.max(SHELF_ROOM - halfWidth, Math.min(halfWidth - SHELF_ROOM, side));
 
@@ -48,16 +49,23 @@ function favouriteSide({ spec, gridIndex, lap }) {
   return ((gridIndex % 3) - 1) * 0.9;
 }
 
+// Everyone keeps to their own strip of the lane, so that carts fly side by side and not in single file.
+function besideWaypoint({ x, z, gridIndex }, waypoint) {
+  const [toX, toZ] = [waypoint.x - x, waypoint.z - z];
+  const aside = (((gridIndex % 3) - 1) * LANE_STRIP) / Math.max(1, Math.hypot(toX, toZ));
+  return { x: waypoint.x - toZ * aside, z: waypoint.z + toX * aside, isExpress: true };
+}
+
 // `fieldSide` is where the carts around make this one want to be, or null.
 function chooseTarget(racer, state, circuit, fieldSide) {
   const { spline } = circuit;
   const { spec, trackS, speed } = racer;
   const load = getBasketLoad(racer.basket);
-  const likesExpress = spec.linePref === 'express' || spec.temperament === 'sprinter' || racer.lap >= 3;
+  const likesExpress = spec.linePref === 'express' || spec.temperament === 'sprinter' || racer.lap >= 3 || (racer.lap === 1 && spec.craft >= 0.6);
   const isInside = Math.abs(racer.lateralOffset) > spline.sampleAtS(trackS).halfWidth - 0.8;
   if (load <= EXPRESS_LANE.maxLoad && (likesExpress || isInside)) {
     const waypoint = getExpressWaypoint(racer, circuit);
-    if (waypoint) return { x: waypoint.x, z: waypoint.z, isExpress: true };
+    if (waypoint) return besideWaypoint(racer, waypoint);
   }
 
   const seesStrip = !racer.charge && spec.craft > 0.35 && findStripAhead(racer, circuit);
@@ -76,5 +84,5 @@ export function computeRivalInput(racer, state, circuit, dt) {
   const target = chooseTarget(racer, state, circuit, field.side);
   const drifts = spec.temperament === 'drifter' ? 1.3 : 0.5 + 0.5 * spec.craft;
   const keys = driveToward(target, racer, circuit, racer.hands, { drifts });
-  return { ...keys, ...decideThrow(racer, state, dt), boostTap: field.boostTap };
+  return { ...keys, ...decideThrow(racer, state, dt), boostTap: field.boostTap, hopTap: racer.isFlying && spec.craft >= 0.6 };
 }

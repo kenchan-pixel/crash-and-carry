@@ -1,108 +1,97 @@
-// Weight-gated EXPRESS shortcut corridor (<= 8 load allowed, > 8 blocked by barrier).
+// The EXPRESS lanes: short cuts for carts with a load of 8 or less. A barrier stops anyone heavier, and behind
+// it the lane jumps over the stock, see ramp-jump.js.
 
-import { CART, EXPRESS_LANE } from './physics-tuning.js';
+import { CART, EXPRESS_LANE, RAMP } from './physics-tuning.js';
 import { getBasketLoad } from './cart-load.js';
-
-function distToSegment(px, pz, ax, az, bx, bz) {
-  const abx = bx - ax;
-  const abz = bz - az;
-  const lenSq = abx * abx + abz * abz || 1;
-  const rawT = ((px - ax) * abx + (pz - az) * abz) / lenSq;
-  const t = Math.max(0, Math.min(1, rawT));
-  const cx = ax + abx * t;
-  const cz = az + abz * t;
-  const dx = px - cx;
-  const dz = pz - cz;
-  return { dist: Math.hypot(dx, dz), cx, cz, t, rawT };
-}
+import { endJump, placeInLane, rampOf, stepJump } from './ramp-jump.js';
 
 // Most tracks have one EXPRESS lane, a few have two.
 export function expressLanesOf(circuit) {
   return circuit.expressLanes ?? (circuit.expressLane ? [circuit.expressLane] : []);
 }
 
-export function evaluateExpressLane(racer, circuit) {
-  let result = { inExpress: false, hitBarrier: false, nearGate: false };
+export function evaluateExpressLane(racer, circuit, dt = 1 / 60, input = {}) {
+  const isOnRoad = Math.abs(racer.lateralOffset) < circuit.spline.sampleAtS(racer.trackS).halfWidth - CART.radius;
+  let result = { inExpress: false, hitBarrier: false };
   for (const lane of expressLanesOf(circuit)) {
-    result = evaluateLane(racer, lane, circuit);
+    result = evaluateLane(racer, lane, isOnRoad, dt, input);
     if (result.inExpress || result.hitBarrier) break;
   }
+  if (!result.inExpress) leaveLane(racer);
   return result;
 }
 
-// Where a lane leaves the road at a slant, its guide would pin carts that only want to drive past.
-function isStillOnRoad(racer, { spline, driversReadTheSigns }) {
-  if (!driversReadTheSigns) return false;
-  return Math.abs(racer.lateralOffset) < spline.sampleAtS(racer.trackS).halfWidth - CART.radius;
+function leaveLane(racer) {
+  racer.laneTaken = null;
+  if (racer.height > 0 || racer.isFlying) endJump(racer);
 }
 
 // Leaning on the guide turns the nose along the lane, as a shelf does, instead of holding the cart where it is.
 const GUIDE_TURN = 0.2; // share of the way per tick
+const GUIDE_PUSH = 0.2; // metres per tick
+const BARRIER_PUSH = 0.8;
+const LANE_REACH = 4.2; // metres beside the lane that still count as in it
 
-function turnAlongLane(racer, from, to) {
-  const off = Math.atan2(to.x - from.x, to.z - from.z) - racer.heading;
+function turnAlongLane(racer, heading) {
+  const off = heading - racer.heading;
   racer.heading += Math.atan2(Math.sin(off), Math.cos(off)) * GUIDE_TURN;
 }
 
-function evaluateLane(racer, lane, circuit) {
-  const seg1 = distToSegment(
-    racer.x,
-    racer.z,
-    lane.entryPos.x,
-    lane.entryPos.z,
-    lane.midPos.x,
-    lane.midPos.z
-  );
-  const seg2 = distToSegment(
-    racer.x,
-    racer.z,
-    lane.midPos.x,
-    lane.midPos.z,
-    lane.exitPos.x,
-    lane.exitPos.z
-  );
+// The dropped barrier holds the cart where it touched and shoves it back out towards the road.
+function bounceOffGate(racer, { gatePos }, reach) {
+  const [backX, backZ] = [-Math.sin(gatePos.heading), -Math.cos(gatePos.heading)];
+  const inside = reach - ((racer.x - gatePos.x) * backX + (racer.z - gatePos.z) * backZ);
+  const push = Math.max(0, Math.min(BARRIER_PUSH, inside));
+  racer.x += backX * push;
+  racer.z += backZ * push;
+  racer.shoveX = backX * EXPRESS_LANE.barrierShove;
+  racer.shoveZ = backZ * EXPRESS_LANE.barrierShove;
+}
 
-  // Only treat racer as inside EXPRESS when actually within the interior span of seg1 or seg2
-  const inSpan1 = seg1.rawT > -0.15 && seg1.rawT < 1.15;
-  const inSpan2 = seg2.rawT > -0.15 && seg2.rawT < 1.15;
-  const best = seg1.dist <= seg2.dist ? seg1 : seg2;
-  const inSpan = seg1.dist <= seg2.dist ? inSpan1 : inSpan2;
-
-  const corridorRadius = lane.halfWidth + 4.2;
+function evaluateLane(racer, lane, isOnRoad, dt, input) {
   const load = getBasketLoad(racer.basket);
-
+  const wasTaken = racer.laneTaken === lane;
+  const gateReach = lane.halfWidth + 0.9;
   const gateDist = Math.hypot(racer.x - lane.gatePos.x, racer.z - lane.gatePos.z);
-  const nearGate = gateDist < 16;
-
-  // Overweight cart hitting the dropped EXPRESS barrier
-  if (gateDist < lane.halfWidth + 0.9 && load > EXPRESS_LANE.maxLoad) {
-    // Bounce softly back toward the main track outside the gate
-    const outX = lane.entryPos.x - lane.midPos.x;
-    const outZ = lane.entryPos.z - lane.midPos.z;
-    const outLen = Math.hypot(outX, outZ) || 1;
-    racer.x = lane.gatePos.x + (outX / outLen) * 3.8;
-    racer.z = lane.gatePos.z + (outZ / outLen) * 3.8;
-    return { inExpress: false, hitBarrier: true, nearGate: true };
+  if (gateDist < gateReach && load > EXPRESS_LANE.maxLoad && !wasTaken) {
+    bounceOffGate(racer, lane, gateReach);
+    return { inExpress: false, hitBarrier: true };
   }
 
-  if (inSpan && best.dist <= corridorRadius && load <= EXPRESS_LANE.maxLoad) {
-    // Softly guide lightweight carts along the shortcut without snagging entry/exit portals
-    const portalSafe = best.rawT > 0.14 && best.rawT < 0.86;
-    if (portalSafe && best.dist > lane.halfWidth + 0.8 && !isStillOnRoad(racer, circuit)) {
-      const dx = racer.x - best.cx;
-      const dz = racer.z - best.cz;
-      const d = Math.hypot(dx, dz) || 1;
-      racer.x = best.cx + (dx / d) * (lane.halfWidth + 0.8);
-      racer.z = best.cz + (dz / d) * (lane.halfWidth + 0.8);
-      if (circuit.driversReadTheSigns) {
-        if (best === seg1) turnAlongLane(racer, lane.entryPos, lane.midPos);
-        else turnAlongLane(racer, lane.midPos, lane.exitPos);
-      }
-    }
-    return { inExpress: true, hitBarrier: false, nearGate };
+  const place = placeInLane(lane, racer.x, racer.z);
+  const isBeside = place.share > -0.15 && place.share < 1.15 && place.off <= lane.halfWidth + LANE_REACH;
+  // Whoever is through the gate stays in the lane, whatever lands in the basket on the way
+  if (!isBeside || (load > EXPRESS_LANE.maxLoad && !wasTaken)) return { inExpress: false, hitBarrier: false };
+
+  // Guide light carts along the short cut without snagging them at its mouths or on the road beside it
+  const ramp = rampOf(lane);
+  const isAtJump = wasTaken && place.along > ramp.gateAt && place.along < ramp.landAt;
+  const over = place.off - (isAtJump ? RAMP.sideRoom : lane.halfWidth + 0.8);
+  if (over > 0 && (isAtJump || (place.share > 0.14 && place.share < 0.86 && !isOnRoad))) {
+    const push = Math.min(over, GUIDE_PUSH) / place.off;
+    racer.x += (place.middleX - racer.x) * push;
+    racer.z += (place.middleZ - racer.z) * push;
+    turnAlongLane(racer, place.heading);
   }
 
-  return { inExpress: false, hitBarrier: false, nearGate };
+  const isAtGate = place.along > ramp.gateAt && place.along < ramp.lipAt && place.off < lane.halfWidth + 1.5;
+  if (!wasTaken && isAtGate) racer.laneTaken = lane;
+  const isOverPile = place.along > ramp.lipAt && place.along < ramp.landAt;
+  if (isOverPile && !racer.isFlying && place.along > ramp.lipAt + 2) {
+    // Nobody climbs the pile from the landing side
+    if (!isOnRoad) pushOutOfPile(racer, place);
+    return { inExpress: true, hitBarrier: false };
+  }
+  if (racer.laneTaken !== lane) return { inExpress: true, hitBarrier: false };
+  if (place.along > ramp.footAt && place.along < ramp.landAt) turnAlongLane(racer, place.heading);
+  const jump = stepJump(racer, ramp, place.along, Boolean(input.hopTap), dt);
+  return { inExpress: true, hitBarrier: false, jump };
+}
+
+function pushOutOfPile(racer, { heading }) {
+  racer.x += Math.sin(heading) * BARRIER_PUSH;
+  racer.z += Math.cos(heading) * BARRIER_PUSH;
+  racer.speed *= 0.8;
 }
 
 // Wrap-aware position of s relative to the lane start: negative while approaching,

@@ -55,6 +55,7 @@ function createJointedMesh(geometry, joints, dissolves) {
 export function assembleRig(spec, levels) {
   const group = new THREE.Group();
   group.name = `cart_${spec.id}`;
+  group.rotation.order = 'YXZ';
   const body = new THREE.Group();
   const frontAxle = new THREE.Group();
   const rearAxle = new THREE.Group();
@@ -82,8 +83,9 @@ export function assembleRig(spec, levels) {
     const slip = racer.drift?.visualSlipRad ?? 0;
     const hop = Math.sin(((racer.drift?.hopTimer ?? 0) / DRIFT.hopSec) * Math.PI) * HOP_HEIGHT;
     const rock = Math.sin(((racer.push?.rockTimer ?? 0) / PUSH_START.rockSec) * Math.PI) * ROCK_METRES;
-    group.position.set(racer.x + Math.sin(racer.heading) * rock, hop, racer.z + Math.cos(racer.heading) * rock);
+    group.position.set(racer.x + Math.sin(racer.heading) * rock, hop + (racer.height ?? 0), racer.z + Math.cos(racer.heading) * rock);
     group.rotation.y = racer.heading - slip + (racer.spinVisualAngle ?? 0);
+    group.rotation.x = -(racer.noseUp ?? 0) * Math.cos(racer.spinVisualAngle ?? 0);
 
     const travelled = (racer.speed ?? 0) * step;
     frontAxle.rotation.x += travelled / FRONT_AXLE.radius;

@@ -13,6 +13,7 @@ import { buildCheckoutArch } from './scenery/checkout-arch.js';
 import { stockDepartment } from './scenery/department-set-pieces.js';
 import { themeOf } from './scenery/department-themes.js';
 import { buildExpressLaneGate } from './scenery/express-lane-gate.js';
+import { buildRampAndPile } from './scenery/ramp-and-pile.js';
 import { buildDepartmentBanners, buildPriceBursts } from './scenery/hanging-price-signs.js';
 import { buildMelonPyramid } from './scenery/melon-pyramid.js';
 import { buildRoof } from './scenery/roof-trusses-and-skylights.js';
@@ -90,7 +91,7 @@ export function buildStoreScenery(scene, circuit) {
 
   const expressBarriers = expressLanesOf(circuit).map((lane) => {
     const { expressGroup, expressBarrierMesh } = buildExpressLaneGate(lane);
-    group.add(expressGroup);
+    group.add(expressGroup, buildRampAndPile(lane, circuit.departmentId ?? circuit.id));
     return expressBarrierMesh;
   });
 

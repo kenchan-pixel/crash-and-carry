@@ -89,7 +89,7 @@ export function createBoostFlames() {
       if (racer.slipstream > 0.3 && !calm && !racer.finished) drawSlipstream(racer, clock);
       const left = racer.drift.boostTimer;
       if (left <= 0 || calm || racer.finished || count >= MAX_RIBBONS) continue;
-      cart.makeRotationY(racer.heading - racer.drift.visualSlipRad).setPosition(racer.x, 0, racer.z);
+      cart.makeRotationY(racer.heading - racer.drift.visualSlipRad).setPosition(racer.x, racer.height, racer.z);
       placeFlames(clock, Math.min(1, 0.35 + left * 2), count);
       count += RIBBONS_PER_CART;
       if (racer.isPlayer) drawSpeedLines(racer, clock);

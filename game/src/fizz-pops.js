@@ -1,12 +1,13 @@
 // Popping the bottle: the crown cap shoots up spinning, foam bursts out behind the cart and a FIZZ! star
-// says so. A ram gets a BAM! where the two carts met.
+// says so. A ram gets a BAM! where the two carts met, a jump an AIR! at the ramp and a THUD! at the landing.
 
 import { HEX } from './tuning.js';
 import { scatter } from './cart-wake.js';
 import { createCutoutBatch, starCutout } from './paper-cutouts.js';
 
 const POP_SEC = 0.75;
-const BAM_SEC = 0.45;
+const WORD_SEC = 0.45;
+const WORDS = { ram: ['BAM!', 1.9, 1.15], jump: ['AIR!', 4.4, 1.2], landing: ['THUD!', 1.5, 1.05] }; // word, height, size
 const MOST = 8;
 const FOAM = 9;
 
@@ -30,15 +31,19 @@ export function createFizzPops() {
 
   function update(events, clock, stickers) {
     for (const { type, x, z } of events) {
-      if (type === 'fizz-boost' || type === 'ram') pops.push({ type, x, z, bornAt: clock, seed: x + z });
+      if (type === 'fizz-boost' || WORDS[type]) pops.push({ type, x, z, bornAt: clock, seed: x + z });
     }
-    pops = pops.filter(({ type, bornAt }) => clock - bornAt < (type === 'ram' ? BAM_SEC : POP_SEC)).slice(-MOST);
+    pops = pops.filter(({ type, bornAt }) => clock - bornAt < (WORDS[type] ? WORD_SEC : POP_SEC)).slice(-MOST);
     caps.clear();
     foam.clear();
     for (const pop of pops) {
       const age = clock - pop.bornAt;
-      if (pop.type === 'fizz-boost') drawPop(pop, age, stickers);
-      else stickers.stick('BAM!', pop.x, 1.9, pop.z, 1.15 * Math.min(1, age * 14, (BAM_SEC - age) * 12), -0.1 + Math.sin(age * 40) * 0.05, 2);
+      if (pop.type === 'fizz-boost') {
+        drawPop(pop, age, stickers);
+        continue;
+      }
+      const [word, height, size] = WORDS[pop.type];
+      stickers.stick(word, pop.x, height, pop.z, size * Math.min(1, age * 14, (WORD_SEC - age) * 12), -0.1 + Math.sin(age * 40) * 0.05, 2);
     }
     caps.print();
     foam.print();

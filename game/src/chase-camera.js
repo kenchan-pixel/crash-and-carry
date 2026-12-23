@@ -18,7 +18,7 @@ const wrapAngle = (rad) => Math.atan2(Math.sin(rad), Math.cos(rad));
 function createRide() {
   return {
     x: 0, z: 0, yaw: 0, lateral: 0, tall: 0, shelfX: 0, shelfZ: 0, kick: 0, pullBack: 0, lastBoost: 0,
-    jolt: 0, clock: 0, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
+    jolt: 0, clock: 0, rise: 0, wasFlying: false, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
   };
 }
 
@@ -144,6 +144,7 @@ export function createChaseCamera(camera) {
     ride.kick = ease(ride.kick, 0, 2.6);
     ride.pullBack = ease(ride.pullBack, ride.kick * CAMERA.boostPullBack, 12);
     ride.lateral = ease(ride.lateral, reducedMotion ? 0 : drift.direction * CAMERA.driftLateralShift, 6);
+    ride.rise = ease(ride.rise, racer.height, 9);
     ride.tall = ease(ride.tall, getRacerLoad(racer) >= CAMERA.tallStackThreshold ? CAMERA.tallStackHeightBonus : 0, 4);
 
     const [fwdX, fwdZ] = [Math.sin(ride.yaw), Math.cos(ride.yaw)];
@@ -151,10 +152,10 @@ export function createChaseCamera(camera) {
     // A wide lens shrinks what is close: move in with it, so only the aisle rushes away and the cart stays big.
     const lens = Math.tan((CAMERA.baseFov * Math.PI) / 360) / Math.tan((currentFov * Math.PI) / 360);
     const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack;
-    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall, z - fwdZ * back + rightZ * ride.lateral);
+    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall + ride.rise * CAMERA.riseWithJump, z - fwdZ * back + rightZ * ride.lateral);
     targetLook.set(
       x + fwdX * CAMERA.chaseLookAhead + rightX * ride.lateral * 0.5,
-      CAMERA.lookHeight + ride.tall * 0.45,
+      CAMERA.lookHeight + ride.tall * 0.45 + ride.rise * CAMERA.lookUpInJump,
       z + fwdZ * CAMERA.chaseLookAhead + rightZ * ride.lateral * 0.5
     );
     keepOffShelves(racer, circuit, ease);
@@ -184,6 +185,8 @@ export function createChaseCamera(camera) {
   function shake(racer, pace, boost, dt, calm) {
     const isSpinning = racer.spinTimer > 0;
     const isWobbling = racer.wobbleTimer > 0;
+    if (ride.wasFlying && !racer.isFlying) ride.jolt = Math.max(ride.jolt, 0.8);
+    ride.wasFlying = racer.isFlying;
     if (isSpinning && !ride.wasSpinning) ride.jolt = 1;
     else if (isWobbling && !ride.wasWobbling) ride.jolt = 0.7;
     else if (racer.touchingWall && !ride.wasOnShelf) ride.jolt = Math.max(ride.jolt, 0.3 * pace);

@@ -32,6 +32,7 @@ export const howToPlayCard = {
   html({ settings }) {
     const go = isTouchDevice ? 'PUSH' : keyName(settings.keys.drive[0]);
     const hop = isTouchDevice ? 'HOP ON' : keyName(settings.keys.drift[0]);
+    const stunt = isTouchDevice ? 'DRIFT' : hop;
     const controls = isTouchDevice ? THUMB_PADS : listKeys(settings.keys);
     const keys = controls.map(([key, action]) => `<div><kbd>${key}</kbd><span>${action}</span></div>`);
     return `
@@ -47,7 +48,7 @@ export const howToPlayCard = {
         ${trick('PUSH-START', `TAP ${go} ON THE THREE BEEPS, ${hop} ON GO.`)}
         ${trick('SLIPSTREAM', 'STAY RIGHT BEHIND A CART: IT PULLS YOU ALONG.')}
         ${trick('ARROW PADS', 'DRIVE OVER THEM FOR FREE SPEED.')}
-        ${trick('EXPRESS LANE', `A SHORT CUT FOR CARTS WITH LOAD ${EXPRESS_LANE.maxLoad} OR LESS.`)}
+        ${trick('EXPRESS RAMP', `WITH LOAD ${EXPRESS_LANE.maxLoad} OR LESS YOU FLY OVER THE STOCK. ${stunt} IN THE AIR: STUNT.`)}
       </ul>
       <p class="rule-tip">STEERING TOO QUICK OR TOO SLOW? THERE IS A SLIDER IN SETTINGS.</p>`;
   },

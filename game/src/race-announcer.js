@@ -100,9 +100,14 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'shield-block' && ev.isPlayer) {
         audio.playBeep(90);
         hud.showToast('TV SHIELD BLOCKED!', 'GOODS SAVED', PALETTE.teal);
+      } else if (ev.type === 'jump' && ev.isPlayer) {
+        hud.showToast('BIG AIR!', learned.stunt ? 'LIGHT CARTS FLY' : 'DRIFT BUTTON: STUNT', PALETTE.teal);
+      } else if (ev.type === 'stunt' && ev.isPlayer) {
+        learned.stunt = true;
+        hud.showToast('STUNT!', 'BIGGER BOOST ON LANDING', PALETTE.mustard);
       } else if (ev.type === 'express-blocked' && ev.isPlayer) {
         audio.playKnock();
-        hud.showToast('OVERWEIGHT > 8!', 'EXPRESS LANE CLOSED', PALETTE.tomato);
+        hud.showToast('TOO HEAVY TO FLY!', 'RAMP LANE: LOAD 8 OR LESS', PALETTE.tomato);
       } else if (ev.type === 'lap-advance' && ev.isPlayer) {
         audio.playLapChime(ev.isFinalLap);
         lapClock.crossLine(sim.state.raceElapsedSec);

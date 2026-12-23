@@ -11,7 +11,7 @@ const MOST_TIMES = 2;
 const HEAVY_LOAD = 13;
 
 export const nothingLearned = () => ({
-  pickup: false, drift: false, boost: false, throwItem: false, swap: false, slipstream: false, pad: false, throwBack: false, light: false,
+  pickup: false, drift: false, boost: false, throwItem: false, swap: false, slipstream: false, pad: false, throwBack: false, light: false, stunt: false,
 });
 
 // Is there a cart in a narrow cone ahead (side 1) or behind (side -1) of the player?

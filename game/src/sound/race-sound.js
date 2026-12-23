@@ -52,6 +52,12 @@ export function createRaceSound(ctx) {
     },
     'push-tap': (out, event) => event.isPlayer && crashes.pushCart(out, event.accurate),
     slipstream: (out, event) => event.isPlayer && crashes.drawInAir(out),
+    jump: (out) => crashes.takeOff(out),
+    stunt: (out, event) => event.isPlayer && crashes.boostKick(out, 1),
+    landing(out, event) {
+      crashes.touchDown(out);
+      if (event.isPlayer) crashes.boostKick(out, event.hasStunt ? 2 : 1);
+    },
     restock: (out) => crashes.setDownGood(out),
     'item-used': (out, event) => !event.isPlayer && crashes.throwGood(out, event.goodId),
   };

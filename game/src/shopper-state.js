@@ -76,6 +76,10 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     touchingWall: false,
     timedOut: false, // still in the aisles when the checkout gate closed
     expressStage: 0,
-    expressAbandoned: false,
+    laneTaken: null, // the EXPRESS lane this cart is through the gate of
+    isFlying: false,
+    height: 0, // metres above the floor, on a ramp or in the air
+    noseUp: 0,
+    stuntAt: null,
   };
 }
