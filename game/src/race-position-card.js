@@ -13,12 +13,13 @@ export function createRacePositionCard(row) {
     <div class="gap-tag paper-card" data-part="gap"></div>`;
   const parts = findParts(row);
 
-  function update({ rank, racerCount, lap, totalLaps, gapText }) {
+  function update({ rank, racerCount, lap, totalLaps, gapText, lastBasket }) {
     print(parts.number, rank);
     print(parts.suffix, ordinalSuffix(rank));
     print(parts.field, `/${racerCount}`);
     print(parts.lapNumber, `${lap}/${totalLaps}`);
     print(parts.gap, gapText);
+    parts.gap.classList.toggle('is-danger', Boolean(lastBasket?.playerInDanger));
     parts.place.classList.toggle('is-first', rank === 1);
     parts.lap.classList.toggle('is-final', lap === totalLaps);
   }

@@ -18,10 +18,16 @@ export function times(multiplier) {
   return `×${Number(multiplier.toFixed(2))}`;
 }
 
+// 91.216 -> 1:31.22
+export function stopwatch(seconds, decimals = 2) {
+  const unit = 10 ** decimals;
+  const parts = Math.round(seconds * unit);
+  const minutes = Math.floor(parts / (60 * unit));
+  return `${minutes}:${((parts % (60 * unit)) / unit).toFixed(decimals).padStart(decimals + 3, '0')}`;
+}
+
 export function clockTime(seconds) {
-  const tenths = Math.round(seconds * 10);
-  const minutes = Math.floor(tenths / 600);
-  return `${minutes}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
+  return stopwatch(seconds, 1);
 }
 
 // THE TWINS -> TWINS, COUPON NAN -> NAN: names that fit a narrow column.

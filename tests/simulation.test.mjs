@@ -364,7 +364,7 @@ test('all 4 departments + reversed Fresh Hall run cleanly with goods conservatio
   }
 });
 
-test('5-race Cup progresses through all 5 schedules & Goods Album tracks 21 cards', () => {
+test('5-race Cup progresses through all 5 schedules & Goods Album tracks 24 cards', () => {
   let cup = { ...createCupState(), active: true };
   for (let i = 0; i < CUP_SCHEDULE.length; i++) {
     const ev = getCurrentCupEvent(cup);
@@ -388,7 +388,7 @@ test('5-race Cup progresses through all 5 schedules & Goods Album tracks 21 card
   assert.equal(r2.newlyUnlocked, false);
   let r3 = recordAlbumEvent(r2.album, 'flour', 'hit');
   const sum = getAlbumSummary(r3.album);
-  assert.equal(sum.totalCount, 21);
+  assert.equal(sum.totalCount, 24);
   assert.equal(sum.unlockedCount, 2);
 });
 

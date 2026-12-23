@@ -48,7 +48,7 @@ export function beginStartPush(push, gearMods = {}) {
   push.stepConsumed = false;
   push.perfectSteps = 0;
   push.hopQuality = 'none';
-  push.lastFeedback = 'TAP W ON BEAT!';
+  push.lastFeedback = 'GET READY!';
   push.lastFeedbackTimer = 0.7;
 }
 
@@ -63,7 +63,7 @@ export function beginPostSpinPush(push, gearMods = {}) {
   push.stepConsumed = false;
   push.perfectSteps = 0;
   push.hopQuality = 'none';
-  push.lastFeedback = 'PUSH W → SPACE!';
+  push.lastFeedback = 'BACK ON!';
   push.lastFeedbackTimer = 0.7;
 }
 

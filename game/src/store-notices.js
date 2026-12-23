@@ -35,7 +35,7 @@ export function createStoreNotices(layer) {
   function update({ countdownText, firstTip, pushPrompt }) {
     parts.countdown.hidden = !countdownText;
     print(parts.countdown, countdownText);
-    parts.tip.hidden = !firstTip || Boolean(pushPrompt);
+    parts.tip.hidden = !firstTip || Boolean(pushPrompt || countdownText);
     print(parts.tip, firstTip);
   }
 

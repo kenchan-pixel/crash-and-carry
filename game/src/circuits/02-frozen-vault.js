@@ -56,10 +56,10 @@ function buildGoodsPlacements(spline) {
     });
   };
 
-  // Total load ~115 across track (tv:6, turkey:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
+  // Total load ~115 across track (tv:6, turkey:5, vacuum:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)
   // Early straight (reachable within first 6 seconds)
   addCluster(0.04, -2.6, ['soda', 'flour', 'tp'], -1, 'aisle');          // 6
-  addCluster(0.075, 2.8, ['turkey', 'oil'], -1, 'aisle');                // 7
+  addCluster(0.075, 2.8, ['vacuum', 'oil'], -1, 'aisle');                // 7
   addCluster(0.11, -3.2, ['watermelon', 'soda'], -1, 'value');           // 7
 
   // Curtain Bend outer value line
@@ -81,13 +81,19 @@ function buildGoodsPlacements(spline) {
   addCluster(0.695, 3.0, ['watermelon', 'tp'], -1, 'ice');               // 5
 
   // Corner 5: Peas
-  addCluster(0.765, -3.2, ['turkey', 'oil'], -1, 'aisle');               // 7
+  addCluster(0.765, -3.2, ['vacuum', 'oil'], -1, 'aisle');               // 7
   addCluster(0.83, 3.0, ['soda', 'flour', 'tp'], -1, 'aisle');           // 6
 
   // Corner 6: Thaw into Checkout Straight
   addCluster(0.905, -2.8, ['soda', 'oil'], -1, 'aisle');                 // 5
   return placements;
 }
+
+// [from, to (lap fraction), lateral]: patches alternate sides, so there is always a dry line to weave along.
+const ICE_PATCHES = [
+  [0.25, 0.288, -2.8], [0.302, 0.34, 2.8], [0.354, 0.392, -2.8], [0.406, 0.444, 2.8],
+  [0.58, 0.618, 2.8], [0.632, 0.67, -2.8], [0.684, 0.722, 2.8], [0.736, 0.77, -2.8],
+];
 
 export function createFrozenVaultCircuit() {
   const rawSpline = createTrackSpline(RAW_CONTROL_POINTS, 28);
@@ -174,10 +180,7 @@ export function createFrozenVaultCircuit() {
             Math.hypot(eEnd.x - expressMid.x, eEnd.z - expressMid.z))
       ),
     },
-    iceZones: [
-      { startS: 0.25 * L, endS: 0.44 * L },
-      { startS: 0.58 * L, endS: 0.76 * L },
-    ],
+    iceZones: ICE_PATCHES.map(([from, to, lateral]) => ({ startS: from * L, endS: to * L, lateral, halfWidth: 4.2 })),
     valueZone: {
       startS: 0.48 * L,
       endS: 0.64 * L,

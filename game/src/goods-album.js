@@ -1,24 +1,10 @@
-// Goods Album (Almanac) progress tracking for all 7 supermarket goods × 3 card variants (21 cards).
+// The Goods Album: every good in the catalog has three cards (picked up, picked up in gold, used).
 
 import { GOODS_CATALOG } from './tuning.js';
 
-export const ALBUM_GOOD_IDS = Object.freeze([
-  'tv',
-  'watermelon',
-  'soda',
-  'oil',
-  'tp',
-  'turkey',
-  'flour',
-]);
+export const ALBUM_GOOD_IDS = Object.freeze(Object.keys(GOODS_CATALOG));
 
 export const ALBUM_VARIANTS = Object.freeze(['normal', 'golden', 'hit']);
-
-const ALBUM_MILESTONES = Object.freeze([
-  Object.freeze({ at: 7, label: 'CHROME PAINT' }),
-  Object.freeze({ at: 14, label: 'AIR HORN' }),
-  Object.freeze({ at: 21, label: 'GOLD RECEIPT' }),
-]);
 
 export function createEmptyAlbum() {
   const album = {};
@@ -60,7 +46,7 @@ export function getAlbumSummary(album) {
   const entries = [];
 
   for (const id of ALBUM_GOOD_IDS) {
-    const spec = GOODS_CATALOG[id] || { label: id.toUpperCase(), price: 0, weight: 1 };
+    const spec = GOODS_CATALOG[id];
     const state = clean[id];
     if (state.normal) unlockedCount += 1;
     if (state.golden) unlockedCount += 1;
@@ -76,16 +62,9 @@ export function getAlbumSummary(album) {
     });
   }
 
-  const milestones = ALBUM_MILESTONES.map((m) => ({
-    at: m.at,
-    label: m.label,
-    unlocked: unlockedCount >= m.at,
-  }));
-
   return {
     unlockedCount,
     totalCount: ALBUM_GOOD_IDS.length * ALBUM_VARIANTS.length,
     entries,
-    milestones,
   };
 }

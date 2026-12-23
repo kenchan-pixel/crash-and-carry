@@ -7,9 +7,7 @@ function moodOf(verdict) {
   return /EARLY|OFF|CLUMSY/.test(verdict) ? 'bad' : 'plain';
 }
 
-export function createPushStartPrompt(card, { touch }) {
-  const pushOrder = touch ? 'TAP PUSH ON THE BEAT' : 'TAP W ON THE BEAT';
-  const hopOrder = touch ? 'TAP HOP TO JUMP ON!' : 'SPACE TO JUMP ON!';
+export function createPushStartPrompt(card, { touch, keyFor }) {
   card.innerHTML = `
     <div class="push-words"><span class="push-order" data-part="order"></span><span class="push-verdict" data-part="verdict"></span></div>
     <div class="push-row">
@@ -26,7 +24,8 @@ export function createPushStartPrompt(card, { touch }) {
       parts.steps.innerHTML = boxes.map((label) => `<span class="push-step">${label}</span>`).join('');
     }
     card.classList.toggle('is-hop', push.isHopStep);
-    print(parts.order, push.isHopStep ? hopOrder : pushOrder);
+    const [pushOn, hopOn] = touch ? ['PUSH', 'HOP ON!'] : [keyFor('drive'), `${keyFor('drift')} TO JUMP ON!`];
+    print(parts.order, push.isHopStep ? `TAP ${hopOn}` : `TAP ${pushOn} ON THE BEAT`);
     const verdict = push.autoPush ? 'AUTO PUSH' : push.feedback;
     parts.verdict.hidden = !verdict;
     parts.verdict.dataset.mood = moodOf(verdict);

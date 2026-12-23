@@ -1,10 +1,11 @@
-// A strip of printed floor that follows the lap between two distances: ice sheets and conveyor belts.
+// A strip of printed floor that follows the lap between two distances: ice patches, belts, the red carpet.
 
 import * as THREE from 'three';
 
-const PIECE_LENGTH = 1.6;
+const PIECE_LENGTH = 1.2;
 
-export function buildZoneRibbon(spline, startS, endS, { y, inset, repeatLength, material }) {
+// `outline(t, halfWidth)` gives the strip's middle and half width at t = 0 (start) to 1 (end).
+export function buildZoneRibbon(spline, startS, endS, { y, outline, repeatLength, material }) {
   const span = spline.wrapS(endS - startS);
   const pieces = Math.max(8, Math.ceil(span / PIECE_LENGTH));
   const positions = [];
@@ -12,13 +13,15 @@ export function buildZoneRibbon(spline, startS, endS, { y, inset, repeatLength, 
   const uvs = [];
   const index = [];
   for (let i = 0; i <= pieces; i++) {
-    const along = (i / pieces) * span;
-    const f = spline.sampleAtS(startS + along);
-    const half = f.halfWidth - inset;
+    // Pieces get shorter toward both ends, where rounded outlines curve fastest.
+    const t = 0.5 - 0.5 * Math.cos((i / pieces) * Math.PI);
+    const f = spline.sampleAtS(startS + t * span);
+    const { lateral, half, fullHalf = half } = outline(t, f.halfWidth);
     for (const side of [-1, 1]) {
-      positions.push(f.x + f.rightX * side * half, y, f.z + f.rightZ * side * half);
+      const across = lateral + side * half;
+      positions.push(f.x + f.rightX * across, y, f.z + f.rightZ * across);
       normals.push(0, 1, 0);
-      uvs.push(side < 0 ? 0 : 1, along / repeatLength);
+      uvs.push(0.5 + (side * half) / fullHalf / 2, (t * span) / repeatLength);
     }
     if (i < pieces) {
       const a = i * 2;

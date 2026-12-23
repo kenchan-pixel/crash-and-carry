@@ -7,6 +7,8 @@ import {
   barcodeFooter, cupTable, goodsLines, headLine, multiplierLine,
   shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar,
 } from './receipt-lines.js';
+import { timeTrialPrintout } from './time-trial-receipt.js';
+import { isTouchDevice } from './touch-controls.js';
 
 const LONGEST_GOODS_PRINT_SEC = 2.4;
 
@@ -18,6 +20,7 @@ function elementFrom(html) {
 
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
 function planPrintout(data, onRedeem) {
+  if (data.trial) return timeTrialPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
   const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
   const goods = goodsLines(data.items, isCup ? 3 : 5);
   const goodsWait = Math.min(0.3, LONGEST_GOODS_PRINT_SEC / goods.length);
@@ -45,7 +48,7 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
         <button type="button" class="print-btn print-btn--primary" data-part="next"></button>
         <button type="button" class="print-btn print-btn--teal" data-part="menu">MAIN MENU</button>
       </div>
-      <div class="receipt-hurry" data-part="hurry">SPACE: PRINT FASTER</div>
+      <div class="receipt-hurry" data-part="hurry">${isTouchDevice ? 'TAP' : 'SPACE'}: PRINT FASTER</div>
       <div class="receipt-rank" data-part="rank">${priceBurst({ points: 20, depth: 0.14 })}<b><span data-part="place"></span><small data-part="suffix"></small></b></div>
     </aside>`;
   const parts = findParts(container);
@@ -102,8 +105,10 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     parts.hurry.hidden = false;
     parts.rank.hidden = true;
     parts.rank.classList.toggle('is-first', data.rank === 1);
-    print(parts.place, data.rank);
-    print(parts.suffix, ordinalSuffix(data.rank));
+    parts.receipt.classList.toggle('is-gold', Boolean(data.goldPaper));
+    parts.rank.classList.toggle('is-record', Boolean(data.trial));
+    print(parts.place, data.trial ? 'NEW' : data.rank);
+    print(parts.suffix, data.trial ? 'BEST' : ordinalSuffix(data.rank));
     print(parts.next, nextButtonLabel(data.cupSummary));
     container.hidden = false;
     if (!visible) window.addEventListener('keydown', onKeyDown);

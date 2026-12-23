@@ -1,6 +1,6 @@
 // Basket inventory & physical load penalties (0..20 load cap, stack-order LIFO throw/drop).
 
-import { CART, GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER } from './tuning.js';
+import { CART, GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER, SPIN_AND_DROP } from './tuning.js';
 
 export function getGoodSpec(goodId) {
   const spec = GOODS_CATALOG[goodId];
@@ -58,6 +58,11 @@ export function popTopItem(basket) {
   return basket.items.length > 0 ? basket.items.pop() : null;
 }
 
+// How far a cart reaches for goods: arm's length, or half the aisle while its vacuum is running.
+export function getPickupReach(racer) {
+  return racer.vacuumTimer > 0 ? SPIN_AND_DROP.vacuumRadius : racer.cartMods.pickupReach;
+}
+
 export function popItemsUpToLoad(basket, targetLoad) {
   const dropped = [];
   let droppedLoad = 0;
@@ -70,13 +75,12 @@ export function popItemsUpToLoad(basket, targetLoad) {
 }
 
 export function computeLoadPerformance(load) {
-  const clamped = Math.max(0, Math.min(CART.loadCap, load));
-  const topSpeed = CART.baseTopSpeed * (1 - clamped * CART.speedPenaltyPerLoad);
-  const zeroToTopSec = CART.emptyZeroToTopSec + clamped * CART.accelPenaltyPerLoadSec;
+  const topSpeed = CART.baseTopSpeed * (1 - load * CART.speedPenaltyPerLoad);
+  const zeroToTopSec = CART.emptyZeroToTopSec + load * CART.accelPenaltyPerLoadSec;
   const accelRate = topSpeed / zeroToTopSec;
-  const turnRate = CART.baseTurnRate * (1 - clamped * CART.turnPenaltyPerLoad);
+  const turnRate = CART.baseTurnRate * (1 - load * CART.turnPenaltyPerLoad);
   return {
-    load: clamped,
+    load,
     topSpeed,
     zeroToTopSec,
     accelRate,

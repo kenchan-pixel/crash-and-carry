@@ -1,27 +1,25 @@
 // Loyalty Stamp Card progression: 6 stamps per row unlocks a cart or shopper gear upgrade.
 // Never awards duplicate stamps for the same race receipt; excess stamps roll into the next row.
 
+import { CART_UPGRADE_SPECS } from './cart-upgrades.js';
+import { SHOPPER_GEAR_SPECS } from './shopper-gear.js';
+
 export const STAMPS_PER_ROW = 6;
 export const MAX_UPGRADE_LEVEL = 3;
 
-export function createDefaultUpgrades() {
-  return {
-    wheels: 0,
-    basket: 0,
-    sneakers: 0,
-    gloves: 0,
-  };
+// Every part and piece of gear a shopper can own, in the order the receipt offers them.
+export const UPGRADE_SPECS = Object.freeze({ ...CART_UPGRADE_SPECS, ...SHOPPER_GEAR_SPECS });
+
+// Levels for all slots, each clamped to 0..3 whatever a save slot or caller hands in.
+export function sanitizeUpgrades(raw) {
+  const clamp = (v) => Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(Number(v) || 0)));
+  return Object.fromEntries(Object.keys(UPGRADE_SPECS).map((slot) => [slot, clamp(raw?.[slot])]));
 }
 
-export function sanitizeUpgrades(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const clamp = (v) => Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(Number(v) || 0)));
-  return {
-    wheels: clamp(src.wheels),
-    basket: clamp(src.basket),
-    sneakers: clamp(src.sneakers),
-    gloves: clamp(src.gloves),
-  };
+// Rivals shop too, one level for every three of the player.
+export function rivalUpgradesFor(playerUpgrades) {
+  const levels = Object.entries(sanitizeUpgrades(playerUpgrades));
+  return Object.fromEntries(levels.map(([slot, level]) => [slot, Math.floor(level / 3)]));
 }
 
 export function computeAvailableUpgrades(totalStamps, spentStamps = 0) {

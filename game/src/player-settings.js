@@ -1,5 +1,6 @@
-// Player settings: volumes, print quality, reduced motion and automatic push-start.
+// Player settings: volumes, print quality, reduced motion, automatic push-start and the keys.
 
+import { cleanBindings } from './key-bindings.js';
 import { createSaveSlot } from './save-slot.js';
 
 export const SETTINGS_KEY = 'crash_and_carry_settings_v1';
@@ -19,6 +20,7 @@ export function cleanSettings(raw) {
     reducedMotion: Boolean(saved.reducedMotion),
     quality: QUALITY_LEVELS.includes(saved.quality) ? saved.quality : 'high',
     autoPush: Boolean(saved.autoPush),
+    keys: cleanBindings(saved.keys),
   };
 }
 

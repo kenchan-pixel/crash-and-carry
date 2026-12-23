@@ -6,7 +6,7 @@ import { getAlbumSummary } from './goods-album.js';
 import { goodsPicture } from './goods-pictures.js';
 import { THROW_EFFECTS } from './next-item-card.js';
 import { priceBurst } from './price-burst.js';
-import { dollars, findParts, print } from './price-lettering.js';
+import { dollars, findParts, print, stopwatch } from './price-lettering.js';
 import { GOODS_CATALOG } from './tuning.js';
 
 function offerCard(goodId) {
@@ -33,7 +33,7 @@ const FRONT_PAGE = `
         <button type="button" class="print-btn new-cup-btn" data-part="newCup">NEW<br>CUP</button>
       </div>
       <div class="flyer-departments">
-        <div class="departments-head"><span>QUICK RACE: PICK A DEPARTMENT</span><button type="button" class="reverse-btn" data-part="reverse"></button></div>
+        <div class="departments-head"><span>PICK A DEPARTMENT</span><button type="button" class="reverse-btn" data-part="reverse"></button></div>
         <div class="department-row" data-part="departments">${CIRCUIT_LIST.map(departmentCoupon).join('')}</div>
       </div>
       <div class="flyer-links">
@@ -43,10 +43,14 @@ const FRONT_PAGE = `
         <button type="button" class="print-btn" data-card="credits">CREDITS</button>
       </div>
     </div>
+    <div class="flyer-modes">
+      <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>4 LAPS · LOWEST 2 LEAVE EACH LAP</span></button>
+      <button type="button" class="mode-coupon" data-part="timeTrial"><b>TIME TRIAL</b><span data-part="timeTrialNote"></span></button>
+    </div>
     <div class="flyer-offers torn-top">${Object.keys(GOODS_CATALOG).map(offerCard).join('')}</div>
   </section>`;
 
-export function createTitleScreen(root, { progress, onStart, onCup, onOpenCard }) {
+export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, onOpenCard }) {
   root.innerHTML = FRONT_PAGE;
   const parts = findParts(root);
   const coupons = [...parts.departments.children];
@@ -59,6 +63,8 @@ export function createTitleScreen(root, { progress, onStart, onCup, onOpenCard }
     print(parts.startNote, `${name}${reverse ? ' REVERSE' : ''} · 3 LAPS`);
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);
     parts.reverse.setAttribute('aria-pressed', reverse);
+    const best = bestTimes.get(circuitId, reverse);
+    print(parts.timeTrialNote, `3 LAPS ALONE · ${best ? `BEST ${stopwatch(best.time)}` : 'NO TIME YET'}`);
   }
 
   function showRecords() {
@@ -74,6 +80,8 @@ export function createTitleScreen(root, { progress, onStart, onCup, onOpenCard }
 
   const start = () => onStart({ circuitId, reverse });
   parts.start.addEventListener('click', start);
+  parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
+  parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
   parts.cup.addEventListener('click', () => onCup({ reset: false }));
   parts.newCup.addEventListener('click', () => onCup({ reset: true }));
   parts.reverse.addEventListener('click', () => { reverse = !reverse; showChoice(); });

@@ -3,6 +3,9 @@
 .receipt { position: absolute; top: 0; right: 2.4rem; width: 46rem; max-height: calc(100% - 1.8rem); display: flex; flex-direction: column; background: var(--paper); border: solid var(--ink); border-width: 0 0.3rem; box-shadow: 0.6rem 0 0 var(--ink); font-family: var(--font-mono); font-weight: 600; font-size: 1.6rem; line-height: 1.15; pointer-events: auto; }
 .receipt::after { content: ''; position: absolute; top: calc(100% - 0.1rem); left: -0.3rem; right: -0.3rem; height: 1rem; background: var(--torn-down) 0 0 / 2rem 1rem round no-repeat; }
 .receipt.is-complete { height: calc(100% - 1.8rem); }
+.receipt.is-gold { background: var(--gold); }
+.receipt.is-gold .receipt-head b { color: var(--ink); }
+.receipt.is-gold .is-golden, .receipt.is-gold .is-multiplier, .receipt.is-gold .is-player { background: var(--paper); }
 .receipt-roll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem 1.6rem 0.6rem; overflow: hidden auto; scrollbar-width: none; }
 .receipt-roll > * { flex: none; }
 
@@ -16,6 +19,7 @@
 .receipt-row.is-list-done { padding: 0.2rem 0.5rem; background: var(--avocado); color: var(--paper); }
 .receipt-total { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1.2rem 0.8rem; background: var(--tomato); color: var(--paper); border: 0.4rem solid var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: 1; }
 .receipt-total b { font-weight: 400; font-size: 7.4rem; line-height: 0.85; letter-spacing: -0.02em; }
+.receipt-total.is-time b { font-size: 5.6rem; }
 
 .receipt-standings { width: 100%; border-collapse: collapse; font-size: 1.5rem; white-space: nowrap; }
 .receipt-standings td { padding: 0.25rem 0.4rem; border-top: 0.1rem solid var(--ink); }
@@ -31,9 +35,10 @@
 .loyalty-stamps i { height: 3.4rem; display: flex; align-items: center; justify-content: center; border: 0.2rem dashed var(--ink); background: var(--paper); font-style: normal; font-size: 1.8rem; }
 .loyalty-stamps .is-stamped { border-style: solid; background: var(--orange); color: var(--paper); }
 .loyalty-stamps .is-new { background: var(--tomato); }
-.upgrade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
+.upgrade-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
 .upgrade-btn { appearance: none; cursor: pointer; padding: 0.5rem 0.2rem; background: var(--mustard); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.9rem; line-height: 1; text-transform: uppercase; }
-.upgrade-btn small { display: block; margin-top: 0.2rem; font-size: 1.5rem; }
+.upgrade-btn small { display: block; margin-top: 0.2rem; font-size: 1.4rem; white-space: nowrap; }
+.upgrade-btn small + small { color: var(--tomato); }
 .upgrade-btn:hover { background: var(--gold); }
 .upgrade-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
 .upgrade-btn:disabled { background: var(--paper); border-style: dashed; cursor: default; }
@@ -50,4 +55,6 @@
 .receipt-rank.is-first .burst-star { fill: var(--gold); }
 .receipt-rank b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 400; font-size: 10.4rem; line-height: 1; }
 .receipt-rank small { align-self: center; margin: -3rem 0 0 0.3rem; font-size: 4rem; }
+.receipt-rank.is-record b { flex-direction: column; font-size: 5.4rem; line-height: 0.95; }
+.receipt-rank.is-record small { margin: 0; font-size: 5.4rem; }
 @keyframes stick-on { from { transform: rotate(-9deg) scale(1.7); } }

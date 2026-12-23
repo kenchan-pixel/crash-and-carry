@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
-import { createPrintMaterial } from '../halftone-print.js';
+import { createFlatPrintMaterial } from '../halftone-print.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
 import { css, paintBurst, paintTexture, paintWord } from './sign-painter.js';
 
@@ -184,7 +184,7 @@ export function buildCheckoutArch(circuit) {
   const finishArchSign = buildArchSign(frame, signWidth);
   group.add(
     arch.toMesh(createFlyerMaterial(), { castShadow: true }),
-    floor.toMesh(createPrintMaterial({ color: 0xffffff, vertexColors: true }), { receiveShadow: true }),
+    floor.toMesh(createFlatPrintMaterial({ color: 0xffffff, vertexColors: true }), { receiveShadow: true }),
     buildBulbs(frame, band(0.9, 4.4)),
     finishArchSign
   );

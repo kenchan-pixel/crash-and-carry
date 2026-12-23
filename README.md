@@ -8,14 +8,14 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard or phone in landscape)
 
-![Kit drifts a full cart through a bend on lap 2](screenshots/01-overflowing-cart.jpg)
+![Kit drifts a nearly full cart past the EXPRESS lane on lap 2, fourth of eight](screenshots/01-drift-past-express-lane.jpg)
 
 ## One rule runs the race
 
 Every good in your cart is money, weight and ammunition at once.
 
 - **Grab it** and it stacks up behind you. More load means a lower top speed, slower pickup and wider turns.
-- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour leaves a cloud that slows.
+- **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour leaves a cloud that slows, a vacuum cleaner pulls in goods from half the aisle for three seconds.
 - **Check out** and what is left is multiplied. First across gets x5. Everyone else starts at x3 and loses 0.5 every second.
 
 So the leader is slow and rich, the chaser is light and armed, and the EXPRESS lane only opens for carts carrying 8 or less.
@@ -27,14 +27,23 @@ So the leader is slow and rich, the chaser is light and armed, and the EXPRESS l
 3. Hold Space or Shift in a bend to **drift**. Three charge levels, three boost lengths. A hit spins you exactly once, drops part of your load, and you push yourself back in.
 4. Cross the line and the till prints your receipt, line by line.
 
-Four departments (Fresh Hall, Frozen Vault, Loading Bay, Closing Bell), each also raced in reverse, a five-race Cup, stamps that buy cart parts, shopping lists, and a goods album to fill.
+Four departments, each also raced in reverse: Fresh Hall, Frozen Vault with its ice patches, Loading Bay with forklifts crossing, and Closing Bell where the shutters come down.
+
+- **Quick race** and a **five-race Cup**.
+- **Last Basket**: four laps, and the two lowest baskets go home after each of the first three.
+- **Time Trial**: three laps alone against the ghost of your best run.
+
+Around them: stamps that buy cart parts, twelve shopping list goals, and a goods album of 24 stamps with three prizes: chrome paint, an air horn and a gold receipt.
 
 | Key | Does |
 | --- | --- |
 | W A S D or arrows | drive and steer; tap W on the beat to push off |
 | Space or Shift | hop on at the start, then hold to drift |
 | E, F or click | throw the top good |
-| R, Esc | restart, pause |
+| H | horn |
+| R, Esc | restart, pause; a pause in mid-race ends with a 3-2-1 count |
+
+Every control can be given another key in the settings, and the hints on screen follow. Esc always pauses.
 
 ## Run it
 
@@ -55,19 +64,19 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - Speeds, weights, prices, drift tiers and rivals are all tuned in `tuning.js`.
 
 ```sh
-node --test tests/simulation.test.mjs tests/save-slot.test.mjs   # rules, goods conservation, saves
+node --test "tests/*.test.mjs"                                    # rules, goods conservation, goals, saves
 node tests/race-balance.mjs 20                                   # who wins, over 160 seeded races
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```
 
-The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
+The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `ice` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
 
 ## Credits & Third-Party Licenses
 
-- **Three.js** (`0.170.0`, `game/vendor/three.module.min.js`) — MIT License.
-- **Bowlby One** (`game/fonts/bowlby-one-latin-400.woff2`) — SIL Open Font License 1.1.
-- **Barlow Condensed** (`game/fonts/barlow-condensed-latin-700.woff2`, `800.woff2`) — SIL Open Font License 1.1.
-- **IBM Plex Mono** (`game/fonts/ibm-plex-mono-latin-600.woff2`) — SIL Open Font License 1.1.
+- **Three.js** (`0.170.0`, `game/vendor/three.module.min.js`) — MIT License, [full text](game/licences/three-js-mit.txt).
+- **Bowlby One** (`game/fonts/bowlby-one-latin-400.woff2`) — SIL Open Font License 1.1, [full text](game/licences/bowlby-one-ofl.txt).
+- **Barlow Condensed** (`game/fonts/barlow-condensed-latin-700.woff2`, `800.woff2`) — SIL Open Font License 1.1, [full text](game/licences/barlow-condensed-ofl.txt).
+- **IBM Plex Mono** (`game/fonts/ibm-plex-mono-latin-600.woff2`) — SIL Open Font License 1.1, [full text](game/licences/ibm-plex-mono-ofl.txt).
 - All game code, 3D procedural models, track geometry, 1970s print UI, and synthesized Web Audio are original works created for this competition.
 
 ## Disclosure
