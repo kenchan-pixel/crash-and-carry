@@ -6,12 +6,11 @@ import { createSaveSlot } from './save-slot.js';
 import { isGhostText } from './time-ghost.js';
 
 export const TIMES_KEY = 'crash_and_carry_times_v1';
-const LONGEST_SEC = 3600;
 
 export const trackKey = (circuitId, reverse) => `${circuitId}${reverse ? ':reverse' : ''}`;
 
 const TRACK_KEYS = CIRCUIT_LIST.flatMap(({ id }) => [trackKey(id, false), trackKey(id, true)]);
-const isTime = (value) => typeof value === 'number' && value > 0 && value < LONGEST_SEC;
+const isTime = (value) => Number.isFinite(value) && value > 0;
 
 export function cleanTimes(raw) {
   const saved = raw && typeof raw === 'object' ? raw : {};
@@ -32,6 +31,7 @@ export function createBestTimes(openStorage) {
   }
 
   // Keeps what is faster of this run and the record. The ghost always belongs to the best whole run.
+  // isKept: the record outlives this visit. hasGhost: there is a ghost to race next time.
   function file(circuitId, reverse, { time, lap, ghost }) {
     const before = get(circuitId, reverse);
     const isNewTime = !before || time < before.time;
@@ -40,7 +40,7 @@ export function createBestTimes(openStorage) {
       const run = isNewTime ? { time, ghost } : before;
       slot.store({ ...slot.load(), [trackKey(circuitId, reverse)]: { ...run, lap: isNewLap ? lap : before.lap } });
     }
-    return { before, isNewTime, isNewLap };
+    return { before, isNewTime, isNewLap, isKept: slot.isKeptAfterVisit(), hasGhost: Boolean(get(circuitId, reverse)?.ghost) };
   }
 
   return { get, file };

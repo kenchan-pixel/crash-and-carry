@@ -7,10 +7,17 @@ function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
 
-function verdict({ time, before, isNewTime }) {
-  if (!before) return row('FIRST TIME ON THE BOARD', 'SAVED', 'is-list-done');
+function verdict({ time, before, isNewTime, isKept }) {
+  if (!before) return row('FIRST TIME ON THE BOARD', isKept ? 'SAVED' : 'THIS VISIT ONLY', 'is-list-done');
   const gap = Math.abs(time - before.time).toFixed(2);
-  return isNewTime ? row('NEW BEST TIME', `-${gap}S`, 'is-list-done') : row('SLOWER THAN YOUR BEST', `+${gap}S`);
+  const isHair = gap === '0.00';
+  if (isNewTime) return row('NEW BEST TIME', isHair ? 'BY A HAIR' : `-${gap}S`, 'is-list-done');
+  return isHair ? row('LEVEL WITH YOUR BEST', '') : row('SLOWER THAN YOUR BEST', `+${gap}S`);
+}
+
+function nextTry({ isNewTime, hasGhost }) {
+  if (!hasGhost) return 'NEXT TRY: BEAT THIS TIME';
+  return isNewTime ? 'NEXT TRY: RACE THE GHOST OF THIS RUN' : 'YOUR GHOST IS WAITING';
 }
 
 // Same shape as the lines in checkout-receipt.js: html, how long the till waits, the price it beeps for.
@@ -24,7 +31,7 @@ export function timeTrialPrintout(data) {
     { html: verdict(trial), wait: 0.5 },
     { html: row('BEST TIME', stopwatch(isNewTime ? time : before.time), 'is-subtotal'), wait: 0.15 },
     { html: row('BEST LAP', `${isNewLap && before ? 'NEW ' : ''}${stopwatch(isNewLap ? lap : before.lap)}`), wait: 0.1 },
-    { html: row(isNewTime ? 'NEXT TRY: RACE THE GHOST OF THIS RUN' : 'YOUR GHOST IS WAITING', ''), wait: 0.15 },
+    { html: row(nextTry(trial), ''), wait: 0.15 },
     { html: barcodeFooter(data), wait: 0.05 },
   ];
 }

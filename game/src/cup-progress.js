@@ -12,11 +12,14 @@ export const CUP_SCHEDULE = Object.freeze([
 
 export const CUP_POINTS = Object.freeze([10, 7, 5, 4, 3, 2, 1, 0]);
 
+const SHOPPER_IDS = new Set([...RACERS, MR_STACKLEBY].map(({ id }) => id));
+
+// Only shoppers of this store can hold Cup points, whatever a damaged save says.
 function sanitizeScoreMap(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const [key, val] of Object.entries(raw)) {
-    if (!key) continue;
+    if (!SHOPPER_IDS.has(key)) continue;
     const n = Math.round(Number(val));
     if (Number.isFinite(n) && n >= 0) {
       out[key] = n;

@@ -89,7 +89,7 @@ export const SHOPPING_GOALS = Object.freeze(PADS.flat());
 
 // Four goals to a pad, three pads: neighbouring seeds tear off a different goal and usually another pad.
 export function goalForSeed(seed) {
-  const pad = PADS[(Math.abs(seed) >> 4) % PADS.length];
+  const pad = PADS[Math.floor(Math.abs(seed) / 16) % PADS.length];
   return pad[Math.abs(seed) % pad.length];
 }
 
