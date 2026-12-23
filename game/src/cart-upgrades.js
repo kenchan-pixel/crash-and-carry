@@ -4,8 +4,8 @@
 
 import { CART, SPIN_AND_DROP } from './tuning.js';
 
-const WHEELS = { cornerGrip: [0, 0.01, 0.02, 0.03], extraSpinSec: [0, 0.05, 0.1, 0.15] };
-const BASKET = { extraLoad: [0, 1, 2, 3], straightLoss: [0, 0.0003, 0.0006, 0.001] };
+const WHEELS = { cornerGrip: [0, 0.01, 0.02, 0.03], extraSpinSec: [0, 0.02, 0.04, 0.05] };
+const BASKET = { extraLoad: [0, 1, 2, 3] }; // costs nothing by itself: what is in it slows the cart
 const HANDLEBAR = { extraReach: [0, 0.05, 0.1, 0.15], throwDelaySec: [0, 0.03, 0.06, 0.1] };
 const BUMPER = { softHits: [0, 1, 2, Infinity], straightLoss: [0, 0.0003, 0.0006, 0.001] };
 
@@ -20,7 +20,7 @@ export const CART_UPGRADE_SPECS = Object.freeze({
   basket: Object.freeze({
     label: 'BASKET',
     gives: (level) => `HOLDS ${CART.loadCap + BASKET.extraLoad[level]} LOAD`,
-    costs: (level) => `-${percent(BASKET.straightLoss[level])} SPEED`,
+    costs: () => 'HEAVIER WHEN FULL',
   }),
   handlebar: Object.freeze({
     label: 'HANDLEBAR',
@@ -36,7 +36,7 @@ export const CART_UPGRADE_SPECS = Object.freeze({
 
 export function computeCartUpgradeMods({ wheels = 0, basket = 0, handlebar = 0, bumper = 0 } = {}) {
   return {
-    straightSpeedMult: 1 - BASKET.straightLoss[basket] - BUMPER.straightLoss[bumper],
+    straightSpeedMult: 1 - BUMPER.straightLoss[bumper],
     cornerTurnMult: 1 + WHEELS.cornerGrip[wheels],
     extraSpinSec: WHEELS.extraSpinSec[wheels],
     basketCapacity: CART.loadCap + BASKET.extraLoad[basket],

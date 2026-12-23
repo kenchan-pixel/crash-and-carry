@@ -3,8 +3,8 @@
 
 import { PUSH_TUNING } from './push-start.js';
 
-const KICKS = { extraPush: [0, 0.07, 0.14, 0.2], quickerBeatSec: [0, 0.01, 0.02, 0.03] };
-const GLOVES = { widerHopSec: [0, 0.014, 0.027, 0.04], shorterBoostSec: [0, 0.03, 0.07, 0.1] };
+const KICKS = { extraPush: [0, 0.7, 1.4, 2], quickerBeatSec: [0, 0.01, 0.02, 0.03] };
+const GLOVES = { widerHopSec: [0, 0.02, 0.04, 0.06], shorterBoostSec: [0, 0.01, 0.02, 0.03] };
 
 export const SHOPPER_GEAR_SPECS = Object.freeze({
   sneakers: Object.freeze({
