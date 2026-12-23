@@ -21,6 +21,36 @@ function driftSpeed(bend, grip) {
   return ((DRIFT.turnRate + DRIFT.steerRange) * grip) / Math.max(1e-4, bend);
 }
 
+// A boost is wasted in a bend: is the way ahead straight enough to press the bottle now?
+export function isBoostTime({ drift, speed, trackS, push }, circuit) {
+  if (drift.active || drift.boostBonus > 0 || speed < 14 || push.mode !== 'seated') return false;
+  const line = racingLineOf(circuit.spline);
+  return [20, 40, 60].every((ahead) => Math.abs(line.turnBetween(trackS, 0, ahead)) < 0.45);
+}
+
+// The next boost strip a cart can swing over to without a jerk, as { ahead, side }.
+export function findStripAhead({ trackS, lateralOffset }, { boostPads, spline }, reach = 40) {
+  for (const { s, lateral } of boostPads) {
+    const ahead = spline.signedDeltaS(trackS, s);
+    if (ahead > 2 && ahead < reach && Math.abs(lateral - lateralOffset) < 1.2 + ahead * 0.22) return { ahead, side: lateral };
+  }
+  return null;
+}
+
+// Steers clear of oil and flour that lies where the cart is heading. `side` is where it wants to be.
+export function dodgeSlicks({ trackS, lateralOffset }, side, { itemWorld, circuit: { spline } }) {
+  for (const { s, lateral, radius } of itemWorld.slicks) {
+    const ahead = spline.signedDeltaS(trackS, s);
+    const room = radius + 1.5;
+    if (ahead < 1 || ahead > 26 || (Math.abs(lateral - side) > room && Math.abs(lateral - lateralOffset) > room)) continue;
+    const { halfWidth } = spline.sampleAtS(s);
+    const wayOut = lateralOffset >= lateral ? 1 : -1;
+    const isShut = Math.abs(lateral + wayOut * room) > halfWidth - 1.6;
+    return lateral + (isShut ? -wayOut : wayOut) * (room + 0.4);
+  }
+  return side;
+}
+
 export function createDriverHands() {
   return { drifting: 0 }; // the way the hands hold a drift now, + is right
 }

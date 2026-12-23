@@ -141,7 +141,7 @@ export const BOOST_PAD = Object.freeze({
 });
 
 export const RAM = Object.freeze({
-  leastClosing: 1.5,
+  leastClosing: 3,
   wobbleSec: 0.35,
   shoveSpeed: 7,
   shoveFadePerSec: 7,
@@ -160,6 +160,7 @@ export const SPIN_AND_DROP = Object.freeze({
   dropScatterSpeedMax: 8.5,
   dropPickupDelaySec: 0.55,
   pickupRadius: 1.55,
+  oilLastsSec: 14,
   oilSlowDurationSec: 0.9,
   oilSlowFactor: 0.58,
   tpSlowDurationSec: 1.0,
