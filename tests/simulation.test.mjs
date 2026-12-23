@@ -25,11 +25,10 @@ import {
 import { evaluateExpressLane } from '../game/src/express-lane.js';
 import { createRaceSimulation } from '../game/src/race-rules.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
-import { createPushState, beginStartPush, stepPushMechanic } from '../game/src/push-start.js';
 import { applyStampUpgrade, getStampCardView } from '../game/src/stamp-card.js';
 import { computeCartUpgradeMods } from '../game/src/cart-upgrades.js';
 
-test('basket load enforces 0..20 cap and exact speed/accel penalties', () => {
+test('a basket holds 20 load, and every bit of it costs speed', () => {
   const basket = createBasket(CART.loadCap);
   assert.equal(getBasketLoad(basket), 0);
 
@@ -47,9 +46,10 @@ test('basket load enforces 0..20 cap and exact speed/accel penalties', () => {
 
   const emptyPerf = computeLoadPerformance(0);
   const fullPerf = computeLoadPerformance(20);
-  assert.equal(emptyPerf.zeroToTopSec, 2.4);
-  assert.equal(fullPerf.zeroToTopSec, 3.4);
-  assert.ok(Math.abs(fullPerf.topSpeed / emptyPerf.topSpeed - 0.94) < 1e-6);
+  assert.equal(emptyPerf.zeroToTopSec, 1.6);
+  assert.ok(Math.abs(fullPerf.zeroToTopSec - 3.2) < 1e-9);
+  assert.equal(emptyPerf.topSpeed, 30);
+  assert.ok(Math.abs(fullPerf.topSpeed - 23) < 1e-9);
 });
 
 test('three consecutive watermelons spin target exactly once and TV shield blocks hit', () => {
@@ -146,11 +146,11 @@ test('deterministic 2-run simulation matches identically and conserves every goo
   assert.deepEqual(a, b);
 });
 
-test('full 3-lap headless bot race completes cleanly in ~95-130s with zero stuck carts', () => {
+test('three laps of Fresh Hall are run in one to two minutes, by winners of every kind', () => {
   const circuit = createFreshHallCircuit();
   assert.ok(
-    circuit.totalLength >= 595 && circuit.totalLength <= 635,
-    `Fresh Hall length ${circuit.totalLength} out of expected ~615m range`
+    circuit.totalLength >= 670 && circuit.totalLength <= 710,
+    `Fresh Hall length ${circuit.totalLength} out of expected ~690m range`
   );
 
   const winners = new Set();
@@ -164,7 +164,7 @@ test('full 3-lap headless bot race completes cleanly in ~95-130s with zero stuck
     }
     assert.equal(sim.state.phase, 'finished', `Race seed ${s} did not finish within 180s`);
     assert.ok(
-      sim.state.raceElapsedSec >= 75 && sim.state.raceElapsedSec <= 155,
+      sim.state.raceElapsedSec >= 58 && sim.state.raceElapsedSec <= 120,
       `Race time ${sim.state.raceElapsedSec.toFixed(1)}s out of sane 3-lap bounds`
     );
     const cons = sim.checkConservation();
@@ -180,7 +180,7 @@ test('regression B1: reversing to 67% and returning to start does NOT advance la
   const circuit = createFreshHallCircuit();
   const sim = createRaceSimulation(circuit, { seed: 2026 });
   // Advance past countdown into racing
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 210; i++) {
     sim.step({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
   }
   assert.equal(sim.state.phase, 'racing');
@@ -275,36 +275,6 @@ test('regression I4: Oil slick and TP trail TV shield-block events include isPla
   evs = sim.step({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false }, SIM.fixedDt);
   const tpBlock = evs.find((e) => e.type === 'shield-block' && e.racerId === p.id);
   assert.equal(tpBlock?.isPlayer, true);
-});
-
-test('push-start: perfect rhythmic taps outperform holding W and post-spin push stays invulnerable', () => {
-  const simulatePush = (perfect) => {
-    const r = { id: 'kit', isPlayer: true, speed: 0, push: createPushState() };
-    beginStartPush(r.push);
-    let hopBoost = 0;
-    for (let t = 0; t < 180; t++) {
-      const isHop = r.push.stepIndex === r.push.totalSteps - 1;
-      const onBeat = Math.abs(r.push.beatTimer) < 0.03;
-      const res = stepPushMechanic(r, {
-        dt: SIM.fixedDt,
-        wPressed: perfect && !isHop && onBeat,
-        wHeld: !perfect,
-        spacePressed: perfect && isHop && onBeat,
-        load: 0,
-      });
-      if (res.event?.type === 'push-hop') hopBoost = res.event.boostDuration;
-      if (r.push.mode === 'seated') break;
-    }
-    return { speed: r.speed, mode: r.push.mode, hopBoost, perfectSteps: r.push.perfectSteps };
-  };
-
-  const pro = simulatePush(true);
-  const hold = simulatePush(false);
-  assert.equal(pro.mode, 'seated');
-  assert.equal(hold.mode, 'seated');
-  assert.ok(pro.speed > hold.speed + 2.5, `Perfect push (${pro.speed}) must beat hold-W (${hold.speed})`);
-  assert.ok(pro.hopBoost >= 0.45, 'Perfect vault must award hop boost');
-  assert.equal(hold.hopBoost, 0, 'Holding W without Space hop gets no hop boost');
 });
 
 test('stamp card spends 6 stamps per upgrade and cart upgrades never boost top straight speed', () => {

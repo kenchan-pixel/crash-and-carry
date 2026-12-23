@@ -5,7 +5,7 @@
 // and asks for standings, hudFields and receiptFields when somebody wants to read them.
 
 import { getBasketValue } from './cart-load.js';
-import { cancelDriftCharge } from './drift-boost.js';
+import { createDriftState } from './drift-boost.js';
 import { forceSeatImmediately } from './push-start.js';
 import { createSeededRandom } from './seeded-random.js';
 import { restockShelves } from './shelf-stock.js';
@@ -43,14 +43,14 @@ function parkForGood(racer) {
   racer.spinTimer = 0;
   racer.spinVisualAngle = 0;
   racer.shieldActive = false;
-  racer.drift.boostTimer = 0;
-  cancelDriftCharge(racer.drift);
+  racer.drift = createDriftState();
   forceSeatImmediately(racer.push);
 }
 
 export function createLastBasket() {
   const rules = {
     totalLaps: LAST_BASKET.laps,
+    fillsShelvesItself: true,
     playerGridIndex: LAST_BASKET.playerGridIndex,
     openRace, afterTick, allRacers, standings, hudFields, receiptFields,
   };

@@ -3,8 +3,8 @@
 
 import { getBasketValue } from './cart-load.js';
 import { cartsInDanger, lowestBaskets } from './last-basket.js';
-import { dollars, findParts, print, shortName } from './price-lettering.js';
-import { inkOf } from './standings-strip.js';
+import { findParts, print } from './price-lettering.js';
+import { createSlidingRows } from './sliding-rows.js';
 import { SIM } from './tuning.js';
 
 function headline({ isShowdown, countingSecLeft }, cartsLeft) {
@@ -13,30 +13,22 @@ function headline({ isShowdown, countingSecLeft }, cartsLeft) {
 }
 
 export function createLastBasketStrip(card) {
-  card.innerHTML = `<div class="basket-count-head" data-part="head"></div>${`<div class="order-row">
-      <span data-part="place"></span><i class="order-chip" data-part="chip"></i>
-      <span class="order-name" data-part="name"></span><span class="order-value" data-part="value"></span>
-    </div>`.repeat(SIM.racerCount)}`;
-  const head = findParts(card).head;
-  const rows = [...card.querySelectorAll('.order-row')].map((row) => ({ row, ...findParts(row) }));
+  card.innerHTML = '<div class="basket-count-head" data-part="head"></div><div data-part="rows"></div>';
+  const parts = findParts(card);
+  const rows = createSlidingRows(parts.rows, SIM.racerCount);
 
-  function update({ lastBasket, racers }) {
-    print(head, headline(lastBasket, racers.length));
-    head.classList.toggle('is-counting', lastBasket.countingSecLeft !== null);
-    const order = lowestBaskets(racers).reverse();
+  function update({ lastBasket, racers }, dt) {
+    print(parts.head, headline(lastBasket, racers.length));
+    parts.head.classList.toggle('is-counting', lastBasket.countingSecLeft !== null);
     const inDanger = cartsInDanger(racers);
-    rows.forEach(({ row, place, chip, name, value }, i) => {
-      const racer = order[i];
-      row.hidden = !racer;
-      if (!racer) return;
-      row.classList.toggle('is-player', racer.isPlayer);
-      row.classList.toggle('is-danger', inDanger.includes(racer));
-      print(place, i + 1);
-      print(name, shortName(racer.name));
-      print(value, dollars(getBasketValue(racer.basket)));
-      chip.style.background = inkOf(racer);
-    });
+    card.style.setProperty('--rows', racers.length);
+    rows.show(
+      lowestBaskets(racers).reverse().map((racer, i) => ({
+        racer, place: i + 1, value: getBasketValue(racer.basket), isDanger: inDanger.includes(racer),
+      })),
+      dt
+    );
   }
 
-  return { update };
+  return { update, reset: rows.reset };
 }

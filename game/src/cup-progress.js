@@ -1,5 +1,7 @@
-// 5-Race Championship Cup schedule, scoring, and persistence helpers.
+// The Cups: five races each, one through the whole store and one per department. Schedules, points and saved state.
 
+import { DEPARTMENTS } from './circuits/departments.js';
+import { CIRCUIT_LIST } from './circuits/index.js';
 import { MR_STACKLEBY, RACERS } from './tuning.js';
 
 export const CUP_SCHEDULE = Object.freeze([
@@ -8,6 +10,19 @@ export const CUP_SCHEDULE = Object.freeze([
   Object.freeze({ index: 2, circuitId: 'loading-bay', reverse: false, label: 'RACE 3 · LOADING BAY' }),
   Object.freeze({ index: 3, circuitId: 'fresh-hall', reverse: true, label: 'RACE 4 · FRESH HALL REV' }),
   Object.freeze({ index: 4, circuitId: 'closing-bell', reverse: false, label: 'RACE 5 · CLOSING BELL', managerBoss: true }),
+]);
+
+export const STORE_CUP = 'store';
+
+// A department's Cup runs through its five tracks, and Mr Stackleby drives in the last race there too.
+const SCHEDULES = new Map([
+  [STORE_CUP, CUP_SCHEDULE],
+  ...DEPARTMENTS.map(({ id }) => [
+    id,
+    CIRCUIT_LIST.filter(({ departmentId }) => departmentId === id).map((track, index) => ({
+      index, circuitId: track.id, reverse: false, label: `RACE ${index + 1} · ${track.name}`, managerBoss: index === CUP_SCHEDULE.length - 1,
+    })),
+  ]),
 ]);
 
 export const CUP_POINTS = Object.freeze([10, 7, 5, 4, 3, 2, 1, 0]);
@@ -28,8 +43,9 @@ function sanitizeScoreMap(raw) {
   return out;
 }
 
-export function createCupState() {
+export function createCupState(cupId = STORE_CUP) {
   return {
+    cupId,
     active: false,
     raceIndex: 0,
     points: {},
@@ -47,6 +63,7 @@ export function sanitizeCupState(raw) {
   const rawIdx = Math.floor(Number(src.raceIndex) || 0);
   const raceIndex = Math.max(0, Math.min(totalRaces - 1, rawIdx));
   return {
+    cupId: SCHEDULES.has(src.cupId) ? src.cupId : STORE_CUP,
     active: Boolean(src.active),
     raceIndex,
     points: sanitizeScoreMap(src.points),
@@ -59,7 +76,7 @@ export function sanitizeCupState(raw) {
 export function getCurrentCupEvent(cupState) {
   const state = sanitizeCupState(cupState);
   const idx = Math.max(0, Math.min(CUP_SCHEDULE.length - 1, state.raceIndex));
-  return CUP_SCHEDULE[idx];
+  return SCHEDULES.get(state.cupId)[idx];
 }
 
 export function getCupStandings(cupState, roster) {
@@ -169,6 +186,7 @@ export function recordCupRaceResult(cupState, standings) {
     : Math.min(CUP_SCHEDULE.length - 1, completedRaces);
 
   const nextState = sanitizeCupState({
+    cupId: prev.cupId,
     active: true,
     raceIndex,
     points: nextPoints,

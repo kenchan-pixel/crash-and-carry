@@ -6,8 +6,10 @@ export const CONTROLS = Object.freeze([
   { id: 'brake', label: 'BRAKE', usualKeys: ['KeyS', 'ArrowDown'] },
   { id: 'left', label: 'STEER LEFT', usualKeys: ['KeyA', 'ArrowLeft'] },
   { id: 'right', label: 'STEER RIGHT', usualKeys: ['KeyD', 'ArrowRight'] },
-  { id: 'drift', label: 'HOP ON / DRIFT', usualKeys: ['Space', 'ShiftLeft', 'ShiftRight'] },
-  { id: 'throw', label: 'THROW', usualKeys: ['KeyE', 'KeyF'] },
+  { id: 'drift', label: 'HOP ON / DRIFT', usualKeys: ['Space'] },
+  { id: 'boost', label: 'BOOST', usualKeys: ['KeyF', 'ShiftLeft', 'ShiftRight'] },
+  { id: 'throw', label: 'THROW', usualKeys: ['KeyE'] },
+  { id: 'swap', label: 'SWAP', usualKeys: ['KeyQ', 'KeyC'] },
   { id: 'horn', label: 'HORN', usualKeys: ['KeyH'] },
   { id: 'pause', label: 'PAUSE', usualKeys: ['Escape', 'KeyP'] },
   { id: 'restart', label: 'RESTART', usualKeys: ['KeyR'] },
@@ -33,10 +35,23 @@ export function usualBindings() {
   return Object.fromEntries(CONTROLS.map(({ id, usualKeys }) => [id, [...usualKeys]]));
 }
 
-// Saved bindings are used only when every control has a key and no key is used twice.
+// Keys for a control that did not exist yet when the save was made: its usual keys, also where another control
+// only has them as a spare, or else the first letter nobody uses.
+function keysForNewControl({ usualKeys }, bindings) {
+  const isPrinted = (code) => Object.values(bindings).some(([first]) => first === code);
+  const wanted = usualKeys.filter((code) => !isPrinted(code));
+  for (const keys of Object.values(bindings)) {
+    for (const code of wanted) if (keys.includes(code)) keys.splice(keys.indexOf(code), 1);
+  }
+  if (wanted.length > 0) return wanted;
+  const taken = new Set(Object.values(bindings).flat());
+  return [[...'FQCVXZGTBNM'].map((letter) => `Key${letter}`).find((code) => !taken.has(code))];
+}
+
+// Saved bindings are used only when every key is allowed, none is used twice and Escape still pauses.
 export function cleanBindings(raw) {
   const seen = new Set();
-  const bindings = {};
+  const saved = {};
   for (const { id } of CONTROLS) {
     const keys = Array.isArray(raw?.[id]) ? raw[id] : [];
     for (const code of keys) {
@@ -44,10 +59,11 @@ export function cleanBindings(raw) {
       if (!isAllowed || seen.has(code)) return usualBindings();
       seen.add(code);
     }
-    if (keys.length === 0) return usualBindings();
-    bindings[id] = [...keys];
+    if (keys.length > 0) saved[id] = [...keys];
   }
-  return seen.has('Escape') ? bindings : usualBindings();
+  if (!seen.has('Escape')) return usualBindings();
+  for (const control of CONTROLS) if (!saved[control.id]) saved[control.id] = keysForNewControl(control, saved);
+  return Object.fromEntries(CONTROLS.map(({ id }) => [id, saved[id]]));
 }
 
 export function controlOfKey(bindings, code) {

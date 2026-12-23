@@ -6,7 +6,7 @@ function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
 }
 
-const MODE_HEADS = { 'last-basket': 'LAST BASKET · ', 'time-trial': 'TIME TRIAL · ' };
+const MODE_HEADS = { 'last-basket': 'LAST BASKET · ', 'time-trial': 'TIME TRIAL · ', 'first-day': 'FIRST DAY · ' };
 
 export function headLine({ circuitName, racerName, mode }) {
   return `<div class="receipt-head"><b>CRASH &amp; CARRY</b><span>${MODE_HEADS[mode] ?? ''}${circuitName} · SHOPPER ${racerName}</span></div>`;
@@ -47,8 +47,8 @@ export function multiplierLine({ finishOrder, multiplier, standings, timedOut, o
   const player = standings.find((shopper) => shopper.isPlayer);
   const chaser = standings.find((shopper) => shopper.finishOrder === 2);
   const label = finishOrder === 1
-    ? `FIRST ACROSS${chaser ? ` BY ${(chaser.finishTime - winner.finishTime).toFixed(1)}S` : ''}`
-    : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;
+    ? `FIRST ACROSS${chaser ? ` BY ${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : ''}`
+    : `${(player.finishTime - winner.finishTime).toFixed(2)}S AFTER FIRST`;
   return row(label, times(multiplier), 'is-multiplier');
 }
 

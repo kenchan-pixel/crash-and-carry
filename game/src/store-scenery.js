@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { EXPRESS_LANE } from './tuning.js';
+import { expressLanesOf } from './express-lane.js';
 import { aimSkylightSun, createSkylightSun, setFarPaper, setLightsOut, setShadowQuality } from './halftone-print.js';
 import { buildDrivenAisle, buildHallFloor, buildKerbsAndPaint } from './scenery/aisle-floor-and-kerbs.js';
 import { buildAisleShelving } from './scenery/aisle-shelving.js';
@@ -87,12 +88,11 @@ export function buildStoreScenery(scene, circuit) {
     ...department.parts
   );
 
-  let expressBarrierMesh = null;
-  if (circuit.expressLane) {
-    const express = buildExpressLaneGate(circuit.expressLane);
-    expressBarrierMesh = express.expressBarrierMesh;
-    group.add(express.expressGroup);
-  }
+  const expressBarriers = expressLanesOf(circuit).map((lane) => {
+    const { expressGroup, expressBarrierMesh } = buildExpressLaneGate(lane);
+    group.add(expressGroup);
+    return expressBarrierMesh;
+  });
 
   let pyramidGroup = null;
   if (circuit.watermelonPyramid) {
@@ -117,14 +117,12 @@ export function buildStoreScenery(scene, circuit) {
     aimSkylightSun(sun, player.x + Math.sin(player.heading) * SHADOW_LEAD, player.z + Math.cos(player.heading) * SHADOW_LEAD);
     finishArchSign.userData.setMultiplier(raceState.firstFinished ? 3 : 5);
 
-    if (expressBarrierMesh) {
-      const target = raceState.playerLoad > EXPRESS_LANE.maxLoad ? 0 : BARRIER_OPEN;
-      barrierAngle += (target - barrierAngle) * Math.min(1, dt * 10);
-      expressBarrierMesh.rotation.z = barrierAngle;
-    }
+    const target = raceState.playerLoad > EXPRESS_LANE.maxLoad ? 0 : BARRIER_OPEN;
+    barrierAngle += (target - barrierAngle) * Math.min(1, dt * 10);
+    for (const barrier of expressBarriers) barrier.rotation.z = barrierAngle;
     if (pyramidGroup) pyramidGroup.userData.melonsStack.visible = !raceState.pyramidCollapsed;
     department.update(raceState, dt);
   }
 
-  return { group, root: group, pyramidGroup, expressBarrierMesh, finishArchSign, updateScenery, setQuality };
+  return { group, root: group, pyramidGroup, finishArchSign, updateScenery, setQuality };
 }

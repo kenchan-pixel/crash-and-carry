@@ -1,29 +1,34 @@
 // The rules of one race, stepped 60 times a second from a seed with no graphics in it: countdown, laps, the order
 // things happen in within a tick, the checkout gate, and settling the field once the player is through.
 
-import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
+import { stepPushRun, tapAlong } from './push-start.js';
+import { stepSlipstream } from './slipstream.js';
+import { creditFizz, stepFizz } from './fizz-boost.js';
+import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings } from './checkout-gate.js';
 import { evaluateExpressLane } from './express-lane.js';
-import { computeCheckoutMultiplier, computeTotalDue } from './time-multiplier.js';
-import { computeRivalInput } from './rival-shoppers.js';
-import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
-import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
-import { beginStartPush, stepPushMechanic } from './push-start.js';
-import { applyBoost } from './drift-boost.js';
-import { followLap } from './lap-checkpoints.js';
-import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
+import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
+import { ramCarts } from './ram.js';
+import { stepGridCountdown } from './countdown-grid.js';
+import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { createShoppingList } from './shopping-list.js';
 import { writeBill } from './checkout-bill.js';
+import { computeRivalInput } from './rival-shoppers.js';
+import { layBoostPads, stepBoostPads } from './boost-pads.js';
+import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
+import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
+import { followLap } from './lap-checkpoints.js';
+import { createShelfStock, refillEmptySpots, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { readHud } from './hud-readout.js';
 import { createRacerState } from './shopper-state.js';
-import { getBasketLoad, getBasketValue } from './cart-load.js';
+import { getBasketLoad, moveTopToBottom, peekTopItem } from './cart-load.js';
 import { createSeededRandom } from './seeded-random.js';
-import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
-import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER } from './tuning.js';
+import { RACERS, MR_STACKLEBY, SIM } from './tuning.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
 
 export function createRaceSimulation(circuit, options = {}) {
+  circuit.boostPads ??= layBoostPads(circuit);
   const seed = options.seed ?? 1977;
   // House rules turn a race into another mode (last-basket.js, time-trial.js). A normal race has none.
   const houseRules = options.houseRules ?? null;
@@ -70,7 +75,7 @@ export function createRaceSimulation(circuit, options = {}) {
     rng,
     phase: options.startInTitle ? 'title' : 'grid',
     tick: 0,
-    gridTimer: SIM.countdownBeeps * SIM.countdownBeepInterval,
+    gridTimer: SIM.countdownLeadInSec + SIM.countdownBeeps * SIM.countdownBeepInterval,
     lastBeepStep: SIM.countdownBeeps + 1,
     raceElapsedSec: 0,
     firstFinishTime: null,
@@ -82,7 +87,7 @@ export function createRaceSimulation(circuit, options = {}) {
     itemWorld,
     droppedGoods,
     shoppingList,
-    playerLaunchBoostUsed: false,
+
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
     fastForwardTicks: 0,
@@ -91,58 +96,6 @@ export function createRaceSimulation(circuit, options = {}) {
   houseRules?.openRace?.(state);
   // Everyone who started, also those a house rule has taken off the track.
   const allRacers = () => houseRules?.allRacers?.(state) ?? state.racers;
-
-  function updateRankings() {
-    const sorted = [...state.racers].sort((a, b) => {
-      if (a.finished && b.finished) return a.finishOrder - b.finishOrder;
-      if (a.finished) return -1;
-      if (b.finished) return 1;
-      return b.totalProgress - a.totalProgress;
-    });
-    sorted.forEach((r, idx) => {
-      r.liveRank = idx + 1;
-    });
-  }
-
-  function finishRacer(racer, atTime) {
-    if (racer.finished) return;
-    state.finishCount += 1;
-    const isFirst = state.firstFinishTime === null;
-    if (isFirst) state.firstFinishTime = atTime;
-    const elapsedSinceFirst = atTime - state.firstFinishTime;
-
-    racer.finished = true;
-    racer.finishTime = atTime;
-    racer.finishOrder = state.finishCount;
-    racer.finishMultiplier = computeCheckoutMultiplier(elapsedSinceFirst, isFirst);
-    racer.finalGoodsValue = getBasketValue(racer.basket);
-    racer.finalTotalDue = computeTotalDue(racer.finalGoodsValue, racer.finishMultiplier);
-
-    state.eventsQueue.push({
-      type: 'racer-finish',
-      racerId: racer.id,
-      isPlayer: racer.isPlayer,
-      finishOrder: racer.finishOrder,
-      multiplier: racer.finishMultiplier,
-      goodsValue: racer.finalGoodsValue,
-      totalDue: racer.finalTotalDue,
-    });
-  }
-
-  // Once the player has crossed, the rest of the field is settled by running the very same
-  // simulation forward (player parked, finished carts untouchable) until everyone is through
-  // or the checkout gate closes. Deterministic, uses the shared seeded rng, conserves goods.
-  const PARKED_INPUT = Object.freeze({ throttle: 0, brake: 0, steer: 0, drift: false, useItem: false });
-  function fastForwardToCheckout(dt, maxTicks = Math.ceil((MULTIPLIER.gateCloseSec + 2) / dt)) {
-    let guard = 0;
-    while (!state.gateClosed && state.racers.some((r) => !r.finished) && guard < maxTicks) {
-      state.eventsQueue = [];
-      state.tick += 1;
-      state.fastForwardTicks += 1;
-      simulateRacingTick(PARKED_INPUT, dt);
-      guard += 1;
-    }
-  }
 
   function step(playerInput, dt = SIM.fixedDt) {
     state.eventsQueue = [];
@@ -154,7 +107,7 @@ export function createRaceSimulation(circuit, options = {}) {
 
     // A player taken off the track early leaves whole laps to settle: a slice per step, so no frame hangs.
     if (state.phase === 'settling') {
-      fastForwardToCheckout(dt, SETTLING_TICKS_PER_STEP);
+      fastForwardToCheckout(state, simulateRacingTick, dt, SETTLING_TICKS_PER_STEP);
       const settled = state.gateClosed || state.racers.every((r) => r.finished);
       state.eventsQueue = settled ? [{ type: 'race-complete' }] : [];
       if (settled) state.phase = 'finished';
@@ -167,9 +120,9 @@ export function createRaceSimulation(circuit, options = {}) {
         state.phase = 'settling';
       } else if (state.player.finished) {
         const visibleEvents = state.eventsQueue;
-        fastForwardToCheckout(dt);
+        fastForwardToCheckout(state, simulateRacingTick, dt);
         state.eventsQueue = visibleEvents;
-        updateRankings();
+        updateRankings(state);
         state.phase = 'finished';
         state.eventsQueue.push({ type: 'race-complete' });
       }
@@ -178,19 +131,7 @@ export function createRaceSimulation(circuit, options = {}) {
 
     // Countdown grid phase (3 chimes then GO!)
     if (state.phase === 'grid') {
-      state.gridTimer -= dt;
-      const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
-      if (stepNum < state.lastBeepStep && stepNum > 0) {
-        state.lastBeepStep = stepNum;
-        state.eventsQueue.push({ type: 'countdown-beep', step: stepNum, isGo: false });
-      }
-      if (state.gridTimer <= 0) {
-        state.phase = 'racing';
-        state.eventsQueue.push({ type: 'countdown-beep', step: 0, isGo: true });
-        for (const r of state.racers) {
-          beginStartPush(r.push, r.gearMods);
-        }
-      }
+      stepGridCountdown(state, playerInput, dt);
       return state.eventsQueue;
     }
     return state.eventsQueue;
@@ -214,28 +155,30 @@ export function createRaceSimulation(circuit, options = {}) {
           ? { throttle: 0.2, brake: 0, steer: 0, drift: false, useItem: false }
           : computeRivalInput(racer, state, circuit, dt);
 
-      // Step push-start / post-spin push-back-on for both player and AI rivals identically
-      const pushRes = stepPushMechanic(racer, {
+      if (racer.isPlayer && racer.push.mode !== 'seated') {
+        state.eventsQueue.push(...tapAlong(racer, -state.raceElapsedSec, input, racer.gearMods));
+      }
+      const pushEvent = stepPushRun(racer, {
         dt,
-        wPressed: racer.isPlayer ? Boolean(input.pushTap) : false,
-        wHeld: racer.isPlayer ? input.throttle > 0.2 : true,
-        spacePressed: racer.isPlayer ? Boolean(input.hopTap) : false,
-        autoPush: racer.isPlayer ? Boolean(input.autoPush) : false,
-        aiTimingError: racer.isPlayer ? null : state.rng.range(-racer.aiPushJitter, racer.aiPushJitter),
+        isHolding: !racer.isPlayer || input.throttle > 0.2,
+        hopTap: Boolean(input.hopTap),
+        driftHeld: input.drift,
         load: getBasketLoad(racer.basket),
         gearMods: racer.gearMods,
       });
-      if (pushRes.event) {
-        state.eventsQueue.push(pushRes.event);
-        if (pushRes.event.type === 'push-hop' && pushRes.event.boostDuration > 0) {
-          applyBoost(racer.drift, pushRes.event.boostDuration, pushRes.event.boostSpeed);
-        }
-      }
+      if (pushEvent) state.eventsQueue.push(pushEvent);
 
-      const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
-      const handsFree = !racer.finished && !isPushingNow;
+      const handsFree = !racer.finished && racer.push.mode === 'seated';
+      const pull = stepSlipstream(racer, state.racers, dt);
+      if (pull) state.eventsQueue.push(pull);
+      const pop = stepFizz(racer, { wantsBoost: input.boostTap, handsFree, racerCount: state.racers.length, dt });
+      if (pop) state.eventsQueue.push(pop);
+      if (input.swapTap && handsFree && moveTopToBottom(racer.basket)) {
+        state.eventsQueue.push({ type: 'goods-swapped', racerId: racer.id, isPlayer: racer.isPlayer, goodId: peekTopItem(racer.basket).goodId });
+      }
+      if (input.useItem) racer.throwsBack = Boolean(input.aimBack);
       if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
-        const useEv = useTopGoodAsItem(racer, state.itemWorld);
+        const useEv = useTopGoodAsItem(racer, state.itemWorld, { backwards: racer.throwsBack });
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
           racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
@@ -271,13 +214,16 @@ export function createRaceSimulation(circuit, options = {}) {
 
     if (tickFinishers.length > 0) {
       tickFinishers.sort((a, b) => a.finishTime - b.finishTime || a.distToLine - b.distToLine);
-      for (const { racer, finishTime } of tickFinishers) finishRacer(racer, finishTime);
+      for (const { racer, finishTime } of tickFinishers) finishRacer(state, racer, finishTime);
     }
 
-    // 2. Cart-to-cart bumps (push apart only, never spin!)
-    resolveCartToCartBumps(state.racers);
+    state.eventsQueue.push(...stepBoostPads(circuit.boostPads, state.racers, circuit.spline));
+
+    // 2. Carts that touch push each other apart; one on a boost rams the other
+    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers), state.droppedGoods));
 
     // 3. Shelf pickups & watermelon pyramid collapse
+    if (!houseRules?.fillsShelvesItself) state.eventsQueue.push(...refillEmptySpots(state.stock, state.racers, dt));
     const shelfEvs = resolveShelfPickups(state.stock, state.racers);
     state.eventsQueue.push(...shelfEvs);
 
@@ -310,29 +256,14 @@ export function createRaceSimulation(circuit, options = {}) {
     );
     state.eventsQueue.push(...dropEvs);
 
+    creditFizz(state.eventsQueue, state.racers);
     houseRules?.afterTick?.(state);
-    updateRankings();
+    updateRankings(state);
     const listSwap = state.shoppingList.follow(state.eventsQueue, state);
     if (listSwap) state.eventsQueue.push(listSwap);
 
     // 6. Checkout gate close 30s after 1st place crosses (or immediately when player finishes)
-    if (
-      state.firstFinishTime !== null &&
-      state.raceElapsedSec - state.firstFinishTime >= MULTIPLIER.gateCloseSec
-    ) {
-      state.gateClosed = true;
-      for (const r of state.racers) {
-        if (!r.finished) {
-          r.finished = true;
-          r.timedOut = true;
-          r.finishTime = state.raceElapsedSec;
-          r.finishOrder = ++state.finishCount;
-          r.finishMultiplier = MULTIPLIER.floor;
-          r.finalGoodsValue = getBasketValue(r.basket);
-          r.finalTotalDue = computeTotalDue(r.finalGoodsValue, r.finishMultiplier);
-        }
-      }
-    }
+    closeCheckoutGate(state);
 
   }
 

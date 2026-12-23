@@ -1,7 +1,8 @@
 // Signature TOTAL DUE scoring: remaining goods value x checkout time multiplier.
 // 1st across = x5; once 1st crosses, everyone else starts at x3 and drops 0.5/sec down to x1.
+// What the race shows before that is worked out in live-totals.js with the same rule.
 
-import { MULTIPLIER } from './tuning.js';
+import { MULTIPLIER } from './physics-tuning.js';
 
 export function computeCheckoutMultiplier(elapsedSinceFirstSec, isFirstAcross) {
   if (isFirstAcross) return MULTIPLIER.firstAcross;
@@ -14,24 +15,9 @@ export function computeCheckoutMultiplier(elapsedSinceFirstSec, isFirstAcross) {
   return Math.max(MULTIPLIER.floor, Number(value.toFixed(2)));
 }
 
-export function computeLiveMultiplierForRacer(racer, firstFinishTime, raceElapsedSec) {
-  if (racer.finished) {
-    return racer.finishMultiplier;
-  }
-  if (firstFinishTime === null) {
-    // Until the first shopper crosses, the x5 is still open to everyone.
-    return MULTIPLIER.firstAcross;
-  }
-  return computeCheckoutMultiplier(Math.max(0, raceElapsedSec - firstFinishTime), false);
-}
-
 export function computeTotalDue(goodsValue, multiplier) {
   if (goodsValue <= 0) return 0;
   return Math.round(goodsValue * multiplier);
-}
-
-export function formatMultiplier(mult) {
-  return Number.isInteger(mult) ? `×${mult}` : `×${mult.toFixed(2).replace(/0$/, '')}`;
 }
 
 export function sortFinalStandings(entries) {

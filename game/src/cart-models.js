@@ -2,7 +2,7 @@
 // so a whole racer costs one draw for the ink, one for the outline and one for the shadow.
 
 import * as THREE from 'three';
-import { DRIFT, HEX } from './tuning.js';
+import { DRIFT, HEX, RAM } from './tuning.js';
 import { addInkOutline, castBigShapesOnly, getToyMaterial } from './ink-outline.js';
 import { mergePainted } from './toy-shapes.js';
 import { BASKET, buildCartBody } from './cart-body-models.js';
@@ -14,6 +14,7 @@ import { SHOPPER_JOINTS, createAnimatedShopperRig } from './shopper-animation.js
 import { createBasketPile } from './basket-pile.js';
 import { createHazardMesh } from './goods-models.js';
 import { buildSpareGear } from './spare-kicks-and-gloves.js';
+import { PUSH_START } from './push-start.js';
 import { sanitizeUpgrades } from './stamp-card.js';
 
 const JOINT_NAMES = ['body', 'frontAxle', 'rearAxle', ...SHOPPER_JOINTS];
@@ -22,6 +23,8 @@ const STRIPES = {
   ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
 };
 const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
+const HOP_HEIGHT = 0.42;
+const ROCK_METRES = 0.32;
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
@@ -77,7 +80,9 @@ export function assembleRig(spec, levels) {
     const step = Math.min(0.1, Math.max(0, dt));
     clock += step;
     const slip = racer.drift?.visualSlipRad ?? 0;
-    group.position.set(racer.x, 0, racer.z);
+    const hop = Math.sin(((racer.drift?.hopTimer ?? 0) / DRIFT.hopSec) * Math.PI) * HOP_HEIGHT;
+    const rock = Math.sin(((racer.push?.rockTimer ?? 0) / PUSH_START.rockSec) * Math.PI) * ROCK_METRES;
+    group.position.set(racer.x + Math.sin(racer.heading) * rock, hop, racer.z + Math.cos(racer.heading) * rock);
     group.rotation.y = racer.heading - slip + (racer.spinVisualAngle ?? 0);
 
     const travelled = (racer.speed ?? 0) * step;
@@ -85,8 +90,9 @@ export function assembleRig(spec, levels) {
     rearAxle.rotation.x += travelled / REAR_AXLE.radius;
 
     // The cart rolls out of the bend while the shopper hangs into it
-    const lean = slip / DRIFT.visualSlipAngleRad;
-    body.rotation.z = -lean * 0.07;
+    const lean = slip / DRIFT.slipRad;
+    const wobble = ((racer.wobbleTimer ?? 0) / RAM.wobbleSec) * Math.sin(clock * 38) * 0.24;
+    body.rotation.z = -lean * 0.07 + wobble;
     body.position.y = Math.abs(Math.sin(clock * 17)) * Math.min(0.025, (racer.speed ?? 0) * 0.0012);
     shopper.updatePose(racer, step, lean * 0.6);
     pile.update(racer.basket?.items ?? [], step);

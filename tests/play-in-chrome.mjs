@@ -87,11 +87,10 @@ const handsFor = (style) => `(async () => {
     if (sim.state.phase === 'finished') { for (const c of [...down]) key(c, false); stats.done = true; return; }
     const want = think(sim);
     key('KeyA', want.steer < -0.3); key('KeyD', want.steer > 0.3);
-    if (sim.state.player.push.mode === 'pushing') {
-      const tap = Math.abs(sim.state.player.push.beatTimer) < 0.05;
-      const hop = sim.state.player.push.stepIndex === sim.state.player.push.totalSteps - 1;
-      key('KeyW', tap && !hop); key('Space', tap && hop);
+    if (sim.state.phase === 'grid' || (sim.state.player.push.mode !== 'seated' && want.hopTap)) {
+      key('KeyW', want.pushTap); key('Space', want.hopTap);
     } else { key('KeyW', true); key('Space', want.drift); }
+    if (sim.state.player.fizz >= 1 && !want.steer && now - lastUse > 900) { lastUse = now; key('KeyF', true); key('KeyF', false); }
     if (want.useItem && now - lastUse > 400) { lastUse = now; key('KeyE', true); key('KeyE', false); }
     requestAnimationFrame(loop);
   };
@@ -117,11 +116,16 @@ function printHotFunctions({ nodes, samples, timeDeltas }) {
 let failed = false;
 for (const [index, department] of departments.entries()) {
   if (index > 0) { await send('Page.reload'); await sleep(4000); }
-  // The START button names the chosen department too, so look only at the department coupons.
+  // The START button names the chosen track too, so look only at the printed maps, one department after another.
   const picked = await run(`(() => {
-    const coupon = [...document.querySelectorAll('[data-department]')].find((el) => el.textContent.toUpperCase().includes(${JSON.stringify(department)}));
-    coupon?.click(); return Boolean(coupon); })()`);
-  await clickButton(process.env.START ?? 'START');
+    for (const tab of document.querySelectorAll('[data-department]')) {
+      tab.click();
+      const map = [...document.querySelectorAll('.map-card')].find((el) => el.textContent.toUpperCase().includes(${JSON.stringify(department)}));
+      if (map) { map.click(); return true; }
+    }
+    return false; })()`);
+  // On a first visit the race button says QUICK RACE and FIRST DAY is the big one
+  if (!(await clickButton(process.env.START ?? 'START'))) await clickButton('QUICK RACE');
   await sleep(600);
   await run(handsFor((process.env.STYLES ?? '').split(',')[index] || 'finish'));
   const repeats = departments.slice(0, index).filter((name) => name === department).length;

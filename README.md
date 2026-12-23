@@ -27,9 +27,9 @@ So the leader is slow and rich, the chaser is light and armed, and the EXPRESS l
 3. Hold Space or Shift in a bend to **drift**. Three charge levels, three boost lengths. A hit spins you exactly once, drops part of your load, and you push yourself back in.
 4. Cross the line and the till prints your receipt, line by line.
 
-Four departments, each also raced in reverse: Fresh Hall, Frozen Vault with its ice patches, Loading Bay with forklifts crossing, and Closing Bell where the shutters come down.
+Four departments with five tracks each, all twenty also raced in reverse: Fresh Hall, Frozen Vault with its ice patches, Loading Bay with forklifts crossing, and Closing Bell where the shutters come down. The new tracks are drawn as things from the store: a fish, a fork, a door key. The STORE DIRECTORY on the title page shows them all.
 
-- **Quick race** and a **five-race Cup**.
+- **Quick race**, a **five-race Cup** through the whole store, and one Cup per department.
 - **Last Basket**: four laps, and the two lowest baskets go home after each of the first three.
 - **Time Trial**: three laps alone against the ghost of your best run.
 
@@ -60,7 +60,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ## How it is built
 
 - `game/src/race-rules.js` steps the whole race 60 times a second from a seed, with no graphics in it. `cart-handling.js`, `drift-boost.js`, `goods-as-items.js`, `bump-and-spin.js` and `rival-shoppers.js` each own one part. Rivals use the same handling as the player.
-- `game/src/circuits/` holds one file per department, `game/src/scenery/` what each is dressed with, `cart-models.js` and `goods-models.js` the toys. `halftone-print.js` prints every lit surface in two inks.
+- `game/src/circuits/` holds the tracks, sixteen of them as short plans that `track-factory.js` builds, and `tests/track-gate.test.mjs` races every one both ways; `game/src/scenery/` what each is dressed with, `cart-models.js` and `goods-models.js` the toys. `halftone-print.js` prints every lit surface in two inks.
 - Speeds, weights, prices, drift tiers and rivals are all tuned in `tuning.js`.
 
 ```sh

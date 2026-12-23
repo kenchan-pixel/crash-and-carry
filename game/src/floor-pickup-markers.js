@@ -52,12 +52,12 @@ export function createFloorPickupMarkers() {
     },
     mark({ goodId, golden }, x, z, topY, spin, viewDistance) {
       if (count >= CAPACITY) return;
-      const size = golden ? 1.05 : 0.9;
+      const size = golden ? 1.24 : 1.06;
       matrix.makeRotationY(spin).scale(discSize.set(size, 1, size)).setPosition(x, 0.035, z);
       discs.setMatrixAt(count, matrix);
       discs.setColorAt(count, paint.setHex(golden ? HEX.gold : DISC_INK[GOODS_CATALOG[goodId].tier]));
       count += 1;
-      const tagSize = (golden ? 0.42 : 0.34) * (1 + Math.min(28, viewDistance) * FAR_TAG_GROWTH);
+      const tagSize = (golden ? 0.50 : 0.41) * (1 + Math.min(28, viewDistance) * FAR_TAG_GROWTH);
       tags.stick(priceSticker(goodId, golden), x, topY + 0.12 + tagSize, z, tagSize, 0, 0.4);
     },
     print() {

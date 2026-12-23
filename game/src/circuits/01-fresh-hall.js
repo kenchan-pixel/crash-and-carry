@@ -1,4 +1,4 @@
-// Fresh Hall (Aisle 1 Produce Run) ~615m circuit with 6 named corners, EXPRESS shortcut,
+// Fresh Hall (Aisle 1 Produce Run) ~690m circuit with 6 named corners, EXPRESS shortcut,
 // Value Bakery lane, watermelon pyramid hazard, and ~110-load non-restocking goods layout.
 
 import { FRESH_HALL, HEX } from '../tuning.js';
@@ -8,18 +8,18 @@ import { createTrackSpline } from '../track-spline.js';
 // Turn 1 Big Bend sweeps RIGHT (-X), with EXPRESS shortcut cutting cleanly on the inside (-X).
 const RAW_CONTROL_POINTS = [
   { x: 0, z: 0, w: 8.2 },        // Checkout finish arch (s=0)
-  { x: 0, z: 48, w: 8.4 },       // Straight into Turn 1 Big Bend
-  { x: -24, z: 96, w: 8.8 },     // Turn 1 Big Bend entry (EXPRESS splits inside right)
-  { x: -76, z: 108, w: 8.6 },    // Turn 1 Big Bend apex (long sweeping right bend)
-  { x: -118, z: 82, w: 7.8 },    // Turn 2 Apple Kink (EXPRESS rejoins here)
-  { x: -128, z: 30, w: 7.4 },    // Produce aisle straight past Watermelon Pyramid
-  { x: -106, z: -16, w: 7.6 },   // Turn 3 Juice Corner (tight left-then-right, Golden Melon inside)
-  { x: -146, z: -56, w: 7.8 },   // Turn 4 Bakery Sweep entry (Value lane branches wide)
-  { x: -132, z: -108, w: 8.0 },  // Turn 4 Bakery Sweep wide arc
-  { x: -74, z: -116, w: 7.8 },   // Turn 5 Flower Hairpin entry
-  { x: -34, z: -92, w: 7.6 },    // Turn 5 Flower Hairpin apex
-  { x: -48, z: -48, w: 7.6 },    // Turn 6 Door Ess left flick
-  { x: -10, z: -38, w: 7.8 },    // Turn 6 Door Ess right flick back to Checkout straight
+  { x: 0, z: 70, w: 8.4 },       // Straight into Turn 1 Big Bend
+  { x: -30, z: 106, w: 8.8 },     // Turn 1 Big Bend entry (EXPRESS splits inside right)
+  { x: -72, z: 92, w: 8.6 },    // Turn 1 Big Bend apex (long sweeping right bend)
+  { x: -92, z: 58, w: 7.8 },    // Turn 2 Apple Kink (EXPRESS rejoins here)
+  { x: -116, z: 24, w: 7.4 },    // Produce aisle straight past Watermelon Pyramid
+  { x: -108, z: -20, w: 7.6 },   // Turn 3 Juice Corner (tight left-then-right, Golden Melon inside)
+  { x: -144, z: -58, w: 7.8 },   // Turn 4 Bakery Sweep entry (Value lane branches wide)
+  { x: -138, z: -112, w: 8.0 },  // Turn 4 Bakery Sweep wide arc
+  { x: -82, z: -126, w: 7.8 },   // Turn 5 Flower Hairpin entry
+  { x: -36, z: -106, w: 7.6 },    // Turn 5 Flower Hairpin apex
+  { x: -40, z: -62, w: 7.6 },    // Turn 6 Door Ess left flick
+  { x: -10, z: -30, w: 7.8 },    // Turn 6 Door Ess right flick back to Checkout straight
 ];
 
 export const NAMED_CORNERS = Object.freeze([
@@ -91,9 +91,9 @@ function buildGoodsPlacements(spline) {
 }
 
 export function createFreshHallCircuit() {
-  // Scale raw control points so total perimeter hits ~615m cleanly.
+  // Scale raw control points so total perimeter hits ~690m cleanly.
   const rawSpline = createTrackSpline(RAW_CONTROL_POINTS, 28);
-  const scale = 615 / rawSpline.totalLength;
+  const scale = 690 / rawSpline.totalLength;
   const scaledPoints = RAW_CONTROL_POINTS.map((p) => ({
     x: p.x * scale,
     y: 0,
@@ -143,6 +143,7 @@ export function createFreshHallCircuit() {
 
   return {
     id: FRESH_HALL.id,
+    departmentId: FRESH_HALL.id,
     name: FRESH_HALL.name,
     subtitle: FRESH_HALL.subtitle,
     targetLapSec: FRESH_HALL.targetLapSec,

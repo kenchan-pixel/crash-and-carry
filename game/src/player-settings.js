@@ -1,7 +1,8 @@
-// Player settings: volumes, print quality, reduced motion, automatic push-start and the keys.
+// Player settings: volumes, steering, print quality, reduced motion, automatic push-start and the keys.
 
 import { cleanBindings } from './key-bindings.js';
 import { createSaveSlot } from './save-slot.js';
+import { cleanSteering } from './steering-feel.js';
 
 export const SETTINGS_KEY = 'crash_and_carry_settings_v1';
 export const QUALITY_LEVELS = Object.freeze(['low', 'medium', 'high']);
@@ -17,6 +18,7 @@ export function cleanSettings(raw) {
     musicVolume: cleanVolume(saved.musicVolume, 0.55),
     sfxVolume: cleanVolume(saved.sfxVolume, 0.8),
     announceVolume: cleanVolume(saved.announceVolume, 0.85),
+    steering: cleanSteering(saved.steering),
     reducedMotion: Boolean(saved.reducedMotion),
     quality: QUALITY_LEVELS.includes(saved.quality) ? saved.quality : 'high',
     autoPush: Boolean(saved.autoPush),

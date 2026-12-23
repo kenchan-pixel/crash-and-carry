@@ -1,6 +1,6 @@
 // Weight-gated EXPRESS shortcut corridor (<= 8 load allowed, > 8 blocked by barrier).
 
-import { EXPRESS_LANE } from './tuning.js';
+import { CART, EXPRESS_LANE } from './physics-tuning.js';
 import { getBasketLoad } from './cart-load.js';
 
 function distToSegment(px, pz, ax, az, bx, bz) {
@@ -16,10 +16,35 @@ function distToSegment(px, pz, ax, az, bx, bz) {
   return { dist: Math.hypot(dx, dz), cx, cz, t, rawT };
 }
 
-export function evaluateExpressLane(racer, circuit) {
-  const lane = circuit.expressLane;
-  if (!lane) return { inExpress: false, hitBarrier: false, nearGate: false };
+// Most tracks have one EXPRESS lane, a few have two.
+export function expressLanesOf(circuit) {
+  return circuit.expressLanes ?? (circuit.expressLane ? [circuit.expressLane] : []);
+}
 
+export function evaluateExpressLane(racer, circuit) {
+  let result = { inExpress: false, hitBarrier: false, nearGate: false };
+  for (const lane of expressLanesOf(circuit)) {
+    result = evaluateLane(racer, lane, circuit);
+    if (result.inExpress || result.hitBarrier) break;
+  }
+  return result;
+}
+
+// Where a lane leaves the road at a slant, its guide would pin carts that only want to drive past.
+function isStillOnRoad(racer, { spline, driversReadTheSigns }) {
+  if (!driversReadTheSigns) return false;
+  return Math.abs(racer.lateralOffset) < spline.sampleAtS(racer.trackS).halfWidth - CART.radius;
+}
+
+// Leaning on the guide turns the nose along the lane, as a shelf does, instead of holding the cart where it is.
+const GUIDE_TURN = 0.2; // share of the way per tick
+
+function turnAlongLane(racer, from, to) {
+  const off = Math.atan2(to.x - from.x, to.z - from.z) - racer.heading;
+  racer.heading += Math.atan2(Math.sin(off), Math.cos(off)) * GUIDE_TURN;
+}
+
+function evaluateLane(racer, lane, circuit) {
   const seg1 = distToSegment(
     racer.x,
     racer.z,
@@ -63,12 +88,16 @@ export function evaluateExpressLane(racer, circuit) {
   if (inSpan && best.dist <= corridorRadius && load <= EXPRESS_LANE.maxLoad) {
     // Softly guide lightweight carts along the shortcut without snagging entry/exit portals
     const portalSafe = best.rawT > 0.14 && best.rawT < 0.86;
-    if (portalSafe && best.dist > lane.halfWidth + 0.8) {
+    if (portalSafe && best.dist > lane.halfWidth + 0.8 && !isStillOnRoad(racer, circuit)) {
       const dx = racer.x - best.cx;
       const dz = racer.z - best.cz;
       const d = Math.hypot(dx, dz) || 1;
       racer.x = best.cx + (dx / d) * (lane.halfWidth + 0.8);
       racer.z = best.cz + (dz / d) * (lane.halfWidth + 0.8);
+      if (circuit.driversReadTheSigns) {
+        if (best === seg1) turnAlongLane(racer, lane.entryPos, lane.midPos);
+        else turnAlongLane(racer, lane.midPos, lane.exitPos);
+      }
     }
     return { inExpress: true, hitBarrier: false, nearGate };
   }
@@ -93,15 +122,15 @@ export function getExpressMidpointS(lane, spline) {
 // Waypoint stages only ever advance (entry -> mid -> exit) while a racer is inside the
 // shortcut window, so a rival can never turn back toward an earlier waypoint and loop.
 export function getExpressWaypoint(racer, circuit) {
-  const lane = circuit.expressLane;
-  if (!lane) return null;
-  const { rel, span } = getExpressProgress(racer.trackS, lane, circuit.spline);
-  const inApproach = rel >= -24 && rel <= span;
-  if (!inApproach) {
-    racer.expressStage = 0;
-    return null;
+  for (const lane of expressLanesOf(circuit)) {
+    const { rel, span } = getExpressProgress(racer.trackS, lane, circuit.spline);
+    if (rel >= -24 && rel <= span) return nextWaypoint(racer, lane, rel, span);
   }
+  racer.expressStage = 0;
+  return null;
+}
 
+function nextWaypoint(racer, lane, rel, span) {
   let stage = racer.expressStage ?? 0;
   const dEntry = Math.hypot(racer.x - lane.entryPos.x, racer.z - lane.entryPos.z);
   const dMid = Math.hypot(racer.x - lane.midPos.x, racer.z - lane.midPos.z);

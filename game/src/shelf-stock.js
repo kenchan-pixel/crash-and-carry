@@ -1,9 +1,10 @@
-// Supermarket shelf stock (never refilled in a normal race), pickup resolution, watermelon pyramid hazard,
-// and strict total-item conservation tracking.
+// Shelf stock: who picks up what, empty spots that are filled again, the watermelon pyramid, and the count
+// that proves no good was ever lost or made up.
 
-import { SPIN_AND_DROP } from './tuning.js';
+import { SHELF_REFILL_SEC, SPIN_AND_DROP } from './tuning.js';
 import { canFitItem, getGoodPrice, getPickupReach, pushBasketItem } from './cart-load.js';
 
+const REFILL_CLEARANCE = 6;
 const GOLD_ROTATION = Object.freeze(['tv', 'watermelon', 'soda', 'oil', 'tp', 'turkey', 'flour']);
 
 // Besides the circuit's fixed golden apex good, every race gilds one more good. The kind rotates
@@ -44,21 +45,39 @@ export function createShelfStock(circuit, seed = 1977) {
   };
 }
 
-// Puts a new good on a share of the empty shelf spots, the same kind as was there. Each one is a new good with
-// its own uid, because the old one is still in a cart, on the floor or used up. Returns how many were added.
+// A new good of the same kind for an empty spot. It has its own uid, because the old one is still in a cart,
+// on the floor or used up.
+function fillSpot(stock, spot) {
+  spot.spotUid ??= spot.uid;
+  spot.timesRefilled = (spot.timesRefilled ?? 0) + 1;
+  spot.uid = `${spot.spotUid}-refill-${spot.timesRefilled}`;
+  spot.taken = false;
+  spot.takenBy = null;
+  stock.restockedCount = (stock.restockedCount ?? 0) + 1;
+}
+
+// LAST BASKET fills a share of the empty spots at every count. Returns how many were filled.
 export function restockShelves(stock, share, rng) {
   const empty = stock.items.filter((item) => item.taken);
   const refill = Math.ceil(empty.length * share);
-  for (let i = 0; i < refill; i++) {
-    const [spot] = empty.splice(rng.int(0, empty.length - 1), 1);
-    spot.spotUid ??= spot.uid;
-    spot.timesRefilled = (spot.timesRefilled ?? 0) + 1;
-    spot.uid = `${spot.spotUid}-refill-${spot.timesRefilled}`;
-    spot.taken = false;
-    spot.takenBy = null;
-  }
-  stock.restockedCount = (stock.restockedCount ?? 0) + refill;
+  for (let i = 0; i < refill; i++) fillSpot(stock, empty.splice(rng.int(0, empty.length - 1), 1)[0]);
   return refill;
+}
+
+// In every other race an emptied spot is filled again after a while, once no cart stands on it. Only the first
+// good of a golden spot is golden.
+export function refillEmptySpots(stock, racers, dt) {
+  const events = [];
+  for (const spot of stock.items) {
+    if (!spot.taken) continue;
+    spot.emptySec = (spot.emptySec ?? 0) + dt;
+    if (spot.emptySec < SHELF_REFILL_SEC || racers.some(({ x, z }) => Math.hypot(x - spot.x, z - spot.z) < REFILL_CLEARANCE)) continue;
+    spot.emptySec = 0;
+    spot.golden = false;
+    fillSpot(stock, spot);
+    events.push({ type: 'restock', uid: spot.uid, goodId: spot.goodId, x: spot.x, z: spot.z });
+  }
+  return events;
 }
 
 export function resolveShelfPickups(stock, racers) {

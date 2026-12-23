@@ -3,56 +3,35 @@
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
 //   ...&rules=last-basket    the same under another mode's house rules
+//   ?replay=directory        the title screen with the STORE DIRECTORY open
 
-import { DRIFT, SIM } from './tuning.js';
+import { EXPRESS_LANE, SIM } from './tuning.js';
+import { createDriverHands, dodgeSlicks, driveToward, findStripAhead, isBoostTime } from './cart-driver.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
+import { getExpressWaypoint } from './express-lane.js';
+import { readPushPrompt } from './push-start.js';
+import { racingLineOf } from './racing-line.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 458, ticks: 2048 }),
+  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 406, ticks: 2481 }),
   grid: Object.freeze({ circuitId: 'loading-bay', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
-  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 239, ticks: 2808 }),
-  finish: Object.freeze({ circuitId: 'closing-bell', seed: 22, ticks: 9000 }),
+  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 210, ticks: 2586 }),
+  finish: Object.freeze({ circuitId: 'closing-bell', seed: 12, ticks: 9000 }),
 });
 
 const LONGEST_REPLAY_TICKS = 36000; // ten minutes
 
-// How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
+// How the replayed shopper plays: how much to carry, whether to dive into EXPRESS or bowl melons, and whether to
+// drift, pop the bottle and aim for the boost strips.
 const DRIVER_STYLES = Object.freeze({
-  cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false }),
-  express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false }),
-  finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true }),
+  cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false, drifts: 1, boosts: true }),
+  express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false, drifts: 1, boosts: true }),
+  finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 1, boosts: true }),
+  // Drives a clean line and never drifts; the beginner does not press boost either.
+  beginner: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: false }),
+  novice: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: true }),
 });
-
-function wrapAngle(rad) {
-  let a = rad;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
-const clampUnit = (v) => Math.max(-1, Math.min(1, v));
-
-function findGoodAhead(player, state, reach) {
-  const fwdX = Math.sin(player.heading);
-  const fwdZ = Math.cos(player.heading);
-  let best = null;
-  let bestScore = 0;
-  const consider = (good, bonus) => {
-    const dx = good.x - player.x;
-    const dz = good.z - player.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > reach || dist < 1.2 || (dx * fwdX + dz * fwdZ) / dist < 0.82) return;
-    const score = ((getGoodPrice(good) + 14) * bonus) / (dist + 6);
-    if (score > bestScore) {
-      bestScore = score;
-      best = good;
-    }
-  };
-  for (const item of state.stock.items) if (!item.taken) consider(item, 1);
-  for (const good of state.droppedGoods) consider(good, 1.2);
-  return best;
-}
 
 function rivalInMelonLane(player, racers) {
   const fwdX = Math.sin(player.heading);
@@ -66,66 +45,44 @@ function rivalInMelonLane(player, racers) {
   });
 }
 
-function pushRhythmKeys(push) {
-  const onBeat = push.mode === 'pushing' && Math.abs(push.beatTimer) < 0.035;
-  const lastStep = push.stepIndex === push.totalSteps - 1;
-  return { pushTap: onBeat && !lastStep, hopTap: onBeat && lastStep };
+function findGoodAhead(player, state, reach) {
+  const { spline } = state.circuit;
+  let best = null;
+  let bestScore = 0;
+  const consider = (good, bonus) => {
+    const ahead = spline.signedDeltaS(player.trackS, good.s);
+    if (ahead < 3 || ahead > reach || Math.abs(good.lateral - player.lateralOffset) > 1 + ahead * 0.28) return;
+    const score = ((getGoodPrice(good) + 14) * bonus) / (ahead + 6);
+    if (score > bestScore) [best, bestScore] = [{ ahead, side: good.lateral }, score];
+  };
+  for (const item of state.stock.items) if (!item.taken) consider(item, 1);
+  for (const good of state.droppedGoods) if (good.s !== undefined) consider(good, 1.2);
+  return best;
+}
+
+// Taps on every beat of the countdown, a little after it as a person would.
+function countdownTaps(state) {
+  const prompt = readPushPrompt(state);
+  const isTime = Boolean(prompt) && prompt.done[prompt.current] === null && Math.abs(prompt.toNextBeatSec + 0.05) < 0.03;
+  return { pushTap: isTime && !prompt.isHopStep, hopTap: isTime && prompt.isHopStep };
 }
 
 export function createScriptedInputProvider(mode) {
   const style = Object.hasOwn(DRIVER_STYLES, mode) ? DRIVER_STYLES[mode] : DRIVER_STYLES.finish;
-  let driftTurn = 0;
+  const hands = createDriverHands();
 
   return function pressKeys(sim) {
     const { state } = sim;
-    const player = state.player;
-    const { spline, expressLane } = state.circuit;
+    const { circuit, player } = state;
+    const { spline } = circuit;
     const load = getBasketLoad(player.basket);
-    const bendBetween = (from, to) =>
-      wrapAngle(spline.sampleAtS(player.trackS + to).heading - spline.sampleAtS(player.trackS + from).heading);
-
-    // Racing line: hug the inside of the bend that is coming, a car length ahead of the wheels.
-    const lookAhead = 8 + player.speed * 0.42;
-    const bend = bendBetween(0, 34);
-    let target = spline.pointAt(player.trackS + lookAhead, Math.max(-3.6, Math.min(3.6, -bend * 5)));
-    let inExpress = false;
-
-    if (style.takesExpress && load <= 8 && expressLane) {
-      const toEntry = spline.signedDeltaS(player.trackS, expressLane.startS);
-      const toExit = spline.signedDeltaS(player.trackS, expressLane.endS);
-      if (toEntry < 26 && toExit > 0) {
-        const span = expressLane.endS - expressLane.startS;
-        const progress = 1 - toExit / span;
-        target = toEntry > 1 ? expressLane.entryPos : progress < 0.46 ? expressLane.midPos : expressLane.exitPos;
-        inExpress = true;
-      }
-    }
-    if (!inExpress && load < style.targetLoad) {
-      const good = findGoodAhead(player, state, 24);
-      if (good) target = good;
-    }
-
-    const aim = wrapAngle(Math.atan2(target.x - player.x, target.z - player.z) - player.heading);
-
-    // Drift: hold through a real bend, let go once charged or when the bend runs out.
-    const sharpBend = bendBetween(4, 38);
-    if (!driftTurn && !inExpress && player.speed > 15 && Math.abs(sharpBend) > 0.55) {
-      driftTurn = sharpBend < 0 ? 1 : -1;
-    }
-    if (driftTurn) {
-      const bendOver = bendBetween(0, 14) * -driftTurn < 0.1;
-      if (player.drift.tier >= 3 || (bendOver && player.drift.tier >= 1) || player.speed < 10 || inExpress) {
-        driftTurn = 0;
-      }
-    }
-
-    let steer = clampUnit(-aim * 2.4);
-    let drift = false;
-    if (driftTurn) {
-      drift = true;
-      // A drifting cart already turns toward the bend, so steer only for the difference.
-      steer = player.drift.active ? clampUnit((-aim * 2.2 - driftTurn * DRIFT.baseSteer) / DRIFT.steerRange) : driftTurn * 0.6;
-    }
+    const waypoint = style.takesExpress && load <= EXPRESS_LANE.maxLoad && getExpressWaypoint(player, circuit);
+    const good = (style.boosts && style.drifts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
+    const lookAhead = 7 + player.speed * 0.42;
+    const s = player.trackS + (good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead);
+    const side = dodgeSlicks(player, good ? good.side : racingLineOf(spline).sideAt(s), state);
+    const target = waypoint ? { x: waypoint.x, z: waypoint.z, isExpress: true } : spline.pointAt(s, side);
+    const keys = driveToward(target, player, circuit, hands, { drifts: style.drifts });
 
     const top = peekTopItem(player.basket);
     const seated = player.push.mode === 'seated' && player.spinTimer <= 0;
@@ -134,14 +91,17 @@ export function createScriptedInputProvider(mode) {
       ((style.bowlsMelons && top?.goodId === 'watermelon' && rivalInMelonLane(player, state.racers)) ||
         (style.sodaWhenBehind && top?.goodId === 'soda' && player.liveRank > 1 && player.lap === 3 && player.drift.boostTimer <= 0));
 
-    return { throttle: 1, brake: 0, steer, drift, useItem: Boolean(useItem), ...pushRhythmKeys(player.push) };
+    const boostTap = style.boosts && player.fizz >= 1 && isBoostTime(player, circuit);
+    return { ...keys, useItem: Boolean(useItem), boostTap, ...countdownTaps(state) };
   };
 }
+
+export const asksForDirectory = (search = '') => new URLSearchParams(search).get('replay') === 'directory';
 
 export function parseReplayQuery(search = '') {
   const params = new URLSearchParams(search);
   const mode = params.get('replay');
-  if (!mode) return null;
+  if (!mode || mode === 'directory') return null;
   const preset = Object.hasOwn(SHOT_REPLAYS, mode) ? SHOT_REPLAYS[mode] : SHOT_REPLAYS.cover;
   const wholeOr = (key, most, fallback) => {
     const value = Number(params.get(key));

@@ -1,17 +1,18 @@
 // Everything the rules remember about one shopper and their cart during a race.
 
+import { createDriverHands } from './cart-driver.js';
 import { createBasket } from './cart-load.js';
 import { computeCartUpgradeMods } from './cart-upgrades.js';
 import { createDriftState } from './drift-boost.js';
 import { createPushState } from './push-start.js';
 import { computeShopperGearMods } from './shopper-gear.js';
-import { MULTIPLIER } from './tuning.js';
+import { FIZZ, MULTIPLIER } from './tuning.js';
 
 export function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
   const gearMods = computeShopperGearMods(upgrades);
   const aiPushJitter =
-    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.skill >= 0.96 ? 0.07 : 0.10;
+    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.craft >= 0.6 ? 0.07 : 0.10;
   return {
     id: spec.id,
     name: spec.name,
@@ -38,6 +39,16 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     gearMods,
     throwWindup: 0,
     aiPushJitter,
+    fizz: FIZZ.atStart, // 0..3 in the soda bottle
+    slipstream: 0, // 0..1, how hard the cart in front pulls this one along
+    feltSlipstream: false,
+    onPad: null,
+    ramRest: 0,
+    wobbleTimer: 0,
+    shoveX: 0,
+    shoveZ: 0,
+    pace: 1, // rivals ease off or push on a little, see rival-shoppers.js
+    throwsBack: false,
     shieldActive: false,
     spinTimer: 0,
     spinVisualAngle: 0,
@@ -49,6 +60,7 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     pickupBounce: 0,
     fullAlertCooldown: 0,
     aiThrowCooldown: 2.5 + gridIndex * 0.4,
+    hands: createDriverHands(),
     finished: false,
     finishTime: null,
     finishOrder: null,
@@ -56,7 +68,7 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     finalGoodsValue: 0,
     finalTotalDue: 0,
     timesSpun: 0,
-    melonHitsLanded: 0,
+
     itemsPickedCount: 0,
     itemsUsedCount: 0,
     itemUseByGood: {},

@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { createBoostFlames } from './boost-flames.js';
 import { createCrashBursts } from './crash-bursts.js';
 import { createDriftSmokeAndSparks } from './drift-smoke-and-sparks.js';
+import { createEdgeStreaks } from './edge-streaks.js';
 import { createFinishConfetti } from './finish-confetti.js';
+import { createFizzPops } from './fizz-pops.js';
 import { createGoodsCrowd } from './goods-crowd.js';
 import { createPickupPops } from './pickup-pops.js';
 import { createSkidMarks } from './skid-marks.js';
@@ -18,14 +20,16 @@ export function createEffectsManager(scene) {
   const flames = createBoostFlames();
   const crashBursts = createCrashBursts();
   const pickupPops = createPickupPops();
+  const fizzPops = createFizzPops();
   const wallScrapes = createWallScrapePuffs();
   const confetti = createFinishConfetti();
+  const edgeStreaks = createEdgeStreaks();
   const comicWords = createStickerBatch(48);
   const goods = createGoodsCrowd();
 
   const group = new THREE.Group();
   group.name = 'race_effects';
-  for (const effect of [smokeAndSparks, skidMarks, flames, crashBursts, pickupPops, wallScrapes, confetti, goods]) {
+  for (const effect of [smokeAndSparks, skidMarks, flames, crashBursts, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
     group.add(effect.group);
   }
   group.add(comicWords.mesh);
@@ -37,21 +41,24 @@ export function createEffectsManager(scene) {
   let clock = 0;
 
   function update(racers, events, dt, reducedMotion = false) {
-    clock += Math.min(0.1, Math.max(0, dt));
+    const step = Math.min(0.1, Math.max(0, dt));
+    clock += step;
     comicWords.clear();
     smokeAndSparks.update(racers, clock, reducedMotion);
     skidMarks.update(racers, clock);
     flames.update(racers, clock, reducedMotion);
     pickupPops.update(events, clock, comicWords);
+    fizzPops.update(events, clock, comicWords);
     wallScrapes.update(events, clock);
     goods.setCrashes(crashBursts.update(racers, events, clock, comicWords));
     confetti.update(racers, clock, reducedMotion);
+    edgeStreaks.update(racers.find((racer) => racer.isPlayer), clock, step, reducedMotion);
     comicWords.print();
   }
 
   function reset() {
     clock = 0;
-    for (const effect of [smokeAndSparks, skidMarks, crashBursts, pickupPops, wallScrapes]) effect.reset();
+    for (const effect of [smokeAndSparks, skidMarks, crashBursts, pickupPops, fizzPops, wallScrapes, edgeStreaks]) effect.reset();
   }
 
   return { update, reset };

@@ -108,5 +108,35 @@ export function createCrashesAndThrows({ tone, noise }) {
     noise(out, { freq: 500, to: 1900, length: 0.24, gain: 0.2, attack: 0.03 });
   }
 
-  return { splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, honk, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
+  // The cap comes off with a pop, the bottle hisses, and the cart kicks forward
+  function popBottle(out) {
+    noise(out, { filter: 'highpass', freq: 1400, length: 0.035, gain: 0.5 });
+    tone(out, { type: 'sine', freq: 240, to: 720, length: 0.07, gain: 0.34 });
+    noise(out, { freq: 4200, to: 1800, q: 0.6, length: 0.55, gain: 0.2, attack: 0.02, delay: 0.03 });
+    tone(out, { type: 'sine', freq: 120, to: 48, length: 0.26, gain: 0.34, delay: 0.02 });
+    tone(out, { freq: 392, to: 880, length: 0.28, gain: 0.08, delay: 0.05 });
+  }
+
+  // Four arrows rattle by under the wheels, each a step higher
+  function rollOverArrows(out) {
+    [523, 659, 784, 1047].forEach((freq, i) => tone(out, { freq, to: freq * 1.06, length: 0.09, gain: 0.09, delay: i * 0.045 }));
+    noise(out, { freq: 700, to: 2400, length: 0.26, gain: 0.18, attack: 0.04 });
+  }
+
+  function ram(out) {
+    tone(out, { type: 'sine', freq: 150, to: 44, length: 0.24, gain: 0.5 });
+    noise(out, { filter: 'lowpass', freq: 3200, to: 400, length: 0.16, gain: 0.42 });
+    tone(out, { type: 'square', freq: 640, to: 520, length: 0.1, gain: 0.05, delay: 0.02 });
+  }
+
+  // A shove at the handlebar on the countdown: a creak, and a bright click when it was on the beat
+  function pushCart(out, isOnBeat) {
+    noise(out, { freq: 420, to: 260, q: 2, length: 0.1, gain: 0.26 });
+    if (isOnBeat) tone(out, { type: 'sine', freq: 1175, length: 0.12, gain: 0.14 });
+  }
+
+  const drawInAir = (out) => noise(out, { freq: 380, to: 1500, q: 0.9, length: 0.45, gain: 0.16, attack: 0.2 });
+  const setDownGood = (out) => tone(out, { type: 'sine', freq: 420, to: 760, length: 0.07, gain: 0.07 });
+
+  return { popBottle, rollOverArrows, ram, pushCart, drawInAir, setDownGood, splat, spin, goodsClatter, scrape, clang, knock, slither, poof, avalanche, honk, boostKick, throwGood: (out, goodId) => (THROWS[goodId] ?? heave)(out) };
 }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { createFlatPrintMaterial } from '../halftone-print.js';
-import { outerSideOf, traceAisleEdge } from './aisle-edges.js';
+import { insideBendNear, outerSideOf, traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle, frameFacingShoppers, placeInFrame } from './flyer-mesh.js';
 import { cellOf, css, paintTexture, paintWord } from './sign-painter.js';
@@ -126,7 +126,8 @@ export function buildLoadingBayProps(circuit, theme) {
 
   traceAisleEdge(circuit, outer, 5.4, 80).forEach((point, i) => {
     const besideLorry = Math.abs(spline.signedDeltaS(point.s, landmarks.truckS)) < 12;
-    if (point.clear && !besideLorry) addPalletStack(props, frameFacingAisle(spline, point.s, outer, 5.4), i);
+    const insideHairpin = insideBendNear(spline, point.s, outer, 24) > 1 / 26; // they would fill the picture there
+    if (point.clear && !besideLorry && !insideHairpin) addPalletStack(props, frameFacingAisle(spline, point.s, outer, 5.4), i);
   });
   traceAisleEdge(circuit, outer, theme.wallOffset - 0.35, 39).forEach((point, i) => {
     if (!point.clear) return;
