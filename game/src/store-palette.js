@@ -37,6 +37,7 @@ export const HEX = Object.freeze({
   mustard: 0xf6b52e,
   tomato: 0xd9322b,
   teal: 0x1c8c84,
+  tealBright: 0x2fc7ba,
   avocado: 0x7c9234,
   wood: 0x7a4527,
   floorA: 0xfce7c3,
