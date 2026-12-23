@@ -14,7 +14,7 @@
 .receipt-row { display: flex; justify-content: space-between; gap: 1rem; white-space: nowrap; }
 .receipt-row.is-golden { background: var(--gold); }
 .receipt-row.is-subtotal { padding-top: 0.6rem; border-top: 0.2rem dashed var(--ink); }
-.receipt-row.is-multiplier { align-items: center; padding: 0.3rem 0.8rem; background: var(--mustard); border: 0.3rem solid var(--ink); font-size: 1.8rem; }
+.receipt-row.is-multiplier { align-items: center; padding: 0.35rem 0.9rem; background: var(--mustard); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 2.05rem; letter-spacing: 0.02em; }
 .receipt-row.is-multiplier span:last-child { font-family: var(--font-display); font-weight: 400; font-size: 3rem; line-height: 1; }
 .receipt-row.is-list-done { padding: 0.2rem 0.5rem; background: var(--avocado); color: var(--paper); }
 .receipt-total { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1.2rem 0.8rem; background: var(--tomato); color: var(--paper); border: 0.4rem solid var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: 1; }

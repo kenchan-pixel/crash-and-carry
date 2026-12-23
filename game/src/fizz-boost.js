@@ -11,7 +11,7 @@ export function addFizz(racer, amount) {
 }
 
 function trickle({ liveRank }, racerCount) {
-  const howFarBack = racerCount > 1 ? (liveRank - 1) / (racerCount - 1) : 0;
+  const howFarBack = racerCount > 1 ? Math.max(0, Math.min(1, (liveRank - 1) / (racerCount - 1))) : 0;
   return FIZZ.leaderPerSec + (FIZZ.lastPerSec - FIZZ.leaderPerSec) * howFarBack;
 }
 

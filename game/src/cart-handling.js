@@ -32,7 +32,10 @@ function pushRateOf(accelRate, boostBonus) {
   return accelRate + Math.max(0, DRIFT.boostKick - accelRate) * Math.min(1, boostBonus / DRIFT.boostSpeeds[0]);
 }
 
-export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
+export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) {
+  const throttle = input.throttle || 0;
+  const brake = input.brake || 0;
+  const steer = input.steer || 0;
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
   const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
@@ -65,7 +68,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const driftRes = stepDrift(racer.drift, {
     dt,
     speed: racer.speed,
-    steerInput: input.steer,
+    steerInput: steer,
     driftHeld: allowDrift,
     spinning,
     chargeRateMult: onIce ? SURFACE.iceDriftChargeBonus : 1.0,
@@ -84,7 +87,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     racer.spinVisualAngle = 0;
     // On foot the speed comes from push-start.js
     const speedFactor = Math.min(1, Math.abs(racer.speed) / 5.0);
-    racer.drift.turnRate = input.steer * computeTurnRate(racer.speed, grip) * 0.65 * speedFactor;
+    racer.drift.turnRate = steer * computeTurnRate(racer.speed, grip) * 0.65 * speedFactor;
     racer.heading = normalizeAngle(racer.heading - racer.drift.turnRate * dt);
   } else {
     racer.spinVisualAngle = 0;
@@ -94,20 +97,20 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     const pull = (onConveyor ? SURFACE.conveyorBoostSpeed : 0) + (racer.slipstream ?? 0) * SLIPSTREAM.speed;
     const maxForward = (effectiveTopSpeed + boostBonus + pull) * activeSlow;
 
-    if (input.throttle > 0 || (boostBonus > 0 && !(input.brake > 0))) {
+    if (throttle > 0 || (boostBonus > 0 && !(brake > 0))) {
       if (racer.speed <= maxForward) {
-        racer.speed = Math.min(maxForward, racer.speed + pushRateOf(perf.accelRate * input.throttle, boostBonus) * dt);
+        racer.speed = Math.min(maxForward, racer.speed + pushRateOf(perf.accelRate * throttle, boostBonus) * dt);
       } else {
         const ease = activeSlow < 1 ? CART.slowedEase : CART.overspeedEase;
         racer.speed += (maxForward - racer.speed) * Math.min(1, dt * ease);
       }
-    } else if (input.brake > 0) {
+    } else if (brake > 0) {
       if (racer.speed > 0.5) {
-        racer.speed = Math.max(0, racer.speed - CART.brakeDecel * input.brake * dt);
+        racer.speed = Math.max(0, racer.speed - CART.brakeDecel * brake * dt);
       } else {
         racer.speed = Math.max(
           -CART.reverseMaxSpeed,
-          racer.speed - perf.accelRate * 0.7 * input.brake * dt
+          racer.speed - perf.accelRate * 0.7 * brake * dt
         );
       }
     } else {
@@ -118,11 +121,11 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
 
     const { drift } = racer;
     if (drift.active) {
-      drift.turnRate = (drift.direction * DRIFT.turnRate + input.steer * DRIFT.steerRange) * grip;
+      drift.turnRate = (drift.direction * DRIFT.turnRate + steer * DRIFT.steerRange) * grip;
     } else {
       const speedFactor = Math.min(1, Math.abs(racer.speed) / 4.2);
       const reverseSign = racer.speed < -0.1 ? -1 : 1;
-      drift.turnRate = input.steer * computeTurnRate(racer.speed, grip) * speedFactor * reverseSign;
+      drift.turnRate = steer * computeTurnRate(racer.speed, grip) * speedFactor * reverseSign;
     }
     racer.heading = normalizeAngle(racer.heading - drift.turnRate * dt);
   }

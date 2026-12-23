@@ -13,11 +13,11 @@ import { readPushPrompt } from './push-start.js';
 import { racingLineOf } from './racing-line.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 458, ticks: 2048 }),
+  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 406, ticks: 2481 }),
   grid: Object.freeze({ circuitId: 'loading-bay', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
-  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 239, ticks: 2808 }),
-  finish: Object.freeze({ circuitId: 'closing-bell', seed: 22, ticks: 9000 }),
+  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 210, ticks: 2586 }),
+  finish: Object.freeze({ circuitId: 'closing-bell', seed: 12, ticks: 9000 }),
 });
 
 const LONGEST_REPLAY_TICKS = 36000; // ten minutes

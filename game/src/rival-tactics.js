@@ -12,6 +12,7 @@ const SWING_OUT = 2.6; // metres to the side of the cart in front once the pull 
 export function paceFor(racer, { player, racers }) {
   if (!racers.includes(player)) return 1;
   const lead = racer.totalProgress - player.totalProgress;
+  if (!Number.isFinite(lead)) return 1;
   const share = Math.max(0, Math.min(1, (Math.abs(lead) - PACE.from) / (PACE.full - PACE.from)));
   return lead > 0 ? 1 - PACE.easesOff * share : 1 + PACE.pushesOn * share;
 }

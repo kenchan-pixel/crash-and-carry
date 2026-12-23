@@ -67,7 +67,7 @@ export function createGoodsCrowd() {
     const flight = flightHeight(x, z);
     standIn.matrixWorld.decompose(lift, turn, scale);
     scale.multiplyScalar(FLOOR_SCALE);
-    lift.y = y + FLOAT_HEIGHT + flight;
+    lift.y = y + FLOAT_HEIGHT + flight + (flight > 0 ? 0 : Math.sin(standIn.rotation.y * 2) * 0.06);
     // Tumbling through the air, or swaying gently with the best side towards the shopper
     if (flight > 0) tumble.set(flight * 2.2, x + z, flight * 1.4);
     else tumble.set(0, Math.atan2(eye.x - x, eye.z - z) + Math.sin(standIn.rotation.y) * 0.5, 0);

@@ -131,15 +131,34 @@ function driveCleanLap(circuit) {
   const pressKeys = createScriptedInputProvider('finish');
   const { player } = sim.state;
   let [flatOut, straights, slowest, recovering] = [0, 0, Infinity, 0];
+  let lapTwoEnded = false;
+  let countingWrap = false;
   while (sim.state.phase !== 'finished' && sim.state.tick < 60 * 200) {
     const keys = pressKeys(sim);
     sim.step(keys, SIM.fixedDt);
-    if (player.lap !== 2) continue;
-    flatOut = keys.throttle > 0 && !keys.brake && !player.drift.active ? flatOut + SIM.fixedDt : 0;
-    if (flatOut >= LIMITS.flatOutSec) [flatOut, straights] = [0, straights + 1];
-    if (player.spinTimer > 0 || player.slowTimer > 0 || player.push.mode !== 'seated') recovering = 1.5;
-    else recovering -= SIM.fixedDt;
-    if (recovering <= 0) slowest = Math.min(slowest, player.speed);
+    if (player.lap === 2) {
+      countingWrap = true;
+    } else if (player.lap === 3 && !lapTwoEnded) {
+      lapTwoEnded = true;
+      if (flatOut <= 0) countingWrap = false;
+    }
+    if (!countingWrap) continue;
+    const isStraight = keys.throttle > 0 && !keys.brake && !player.drift.active;
+    if (player.lap === 3 && !isStraight) break;
+    flatOut = isStraight ? flatOut + SIM.fixedDt : 0;
+    if (flatOut >= LIMITS.flatOutSec) {
+      straights += 1;
+      flatOut = 0;
+      if (player.lap === 3) break;
+    }
+    if (player.lap === 2) {
+      if (player.spinTimer > 0 || player.slowTimer > 0 || player.push.mode !== 'seated') recovering = 1.5;
+      else recovering -= SIM.fixedDt;
+      if (recovering <= 0) slowest = Math.min(slowest, player.speed);
+    }
+  }
+  while (sim.state.phase !== 'finished' && sim.state.tick < 60 * 200) {
+    sim.step(pressKeys(sim), SIM.fixedDt);
   }
   return { straights, slowest, lapSec: sim.getReceiptData().trial.lapTimes[1] };
 }
