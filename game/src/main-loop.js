@@ -23,6 +23,7 @@ import { stampAlbumCard } from './race-results.js';
 import { createFirstTips, nothingLearned } from './first-tips.js';
 import { createResumeCount } from './resume-count.js';
 import { createShopperControls } from './shopper-controls.js';
+import { createGamepadWiring } from './gamepad-wiring.js';
 import { createChaseCamera } from './chase-camera.js';
 import { createFramePace } from './frame-pace.js';
 import { drawAhead, flowOfTime } from './between-ticks.js';
@@ -137,6 +138,7 @@ const ctx = {
 session = createRaceSession(ctx);
 session.openDepartment('fresh-hall', false);
 bindRaceInputs(ctx, session);
+const gamepad = createGamepadWiring(ctx, session, { titleRoot, pauseRoot, settingsRoot, receiptRoot });
 
 window.__CRASH_CARRY_SIM__ = () => ctx.sim;
 window.__CRASH_CARRY_MEM__ = () => ({
@@ -163,6 +165,7 @@ if (replayReq) {
     const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000)) * flow;
     lastFrameMs = nowMs;
 
+    gamepad.poll(nowMs);
     let frameEvents = [];
 
     if (!ctx.paused && ctx.sim && ['grid', 'racing', 'settling'].includes(ctx.sim.state.phase)) {
@@ -184,6 +187,7 @@ if (replayReq) {
     }
     touchControls?.update({ ...ctx.sim.getHudSnapshot(), isRunning: session.isRaceRunning() || resumeCount.isRunning() });
 
+    gamepad.rumbleFor(frameEvents);
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(ctx.paused ? null : ctx.sim.state, frameEvents);
 
