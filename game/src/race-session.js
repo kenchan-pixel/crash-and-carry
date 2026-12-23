@@ -2,6 +2,7 @@
 
 import { createRaceSimulation } from './race-rules.js';
 import { createLastBasket } from './last-basket.js';
+import { createSpree } from './ninety-second-spree.js';
 import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
 import { FIRST_DAY, createFirstDay } from './first-day.js';
 import { createGhostRun } from './time-ghost.js';
@@ -41,7 +42,7 @@ export function createRaceSession(ctx) {
     audio.stopMusic();
     audio.playFinishFanfare();
     const result = fileResult();
-    if (!result.timedOut && !result.outAfterLap) lapClock.crossLine(ctx.sim.state.player.finishTime);
+    if (!result.timedOut && !result.outAfterLap && !result.spree) lapClock.crossLine(ctx.sim.state.player.finishTime);
     hud.hide();
     receipt.show({ ...result, bestLap: lapClock.best() });
   }
@@ -91,6 +92,7 @@ export function createRaceSession(ctx) {
   function houseRulesFor(mode) {
     if (mode === 'first-day') return createFirstDay();
     if (mode === 'last-basket') return createLastBasket();
+    if (mode === 'spree') return createSpree();
     if (mode !== 'time-trial') return null;
     const best = bestTimes.get(ctx.activeCircuitId, ctx.activeReverse);
     return createTimeTrial({ best, ghost: best && createGhostRun(best.ghost, ctx.circuit.spline) });

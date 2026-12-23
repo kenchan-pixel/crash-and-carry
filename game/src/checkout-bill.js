@@ -8,6 +8,15 @@ export function rankStandings(state, houseRules, toRow) {
   return houseRules?.standings?.(state, toRow) ?? sortFinalStandings(state.racers.map(toRow));
 }
 
+export function printedGoods(items) {
+  return items.map((it) => ({
+    goodId: it.goodId,
+    label: it.golden ? `GOLD ${getGoodSpec(it.goodId).label}` : getGoodSpec(it.goodId).label,
+    golden: it.golden,
+    price: getGoodPrice(it),
+  }));
+}
+
 export function writeBill(state, circuit, houseRules, progressBefore = { totalStamps: 0 }) {
   const sorted = rankStandings(state, houseRules, (r) => ({
     id: r.id,
@@ -44,12 +53,7 @@ export function writeBill(state, circuit, houseRules, progressBefore = { totalSt
     finishOrder: state.player.finishOrder ?? 1,
     racerName: state.player.name,
     circuitName: circuit.name,
-    items: state.player.basket.items.map((it) => ({
-      goodId: it.goodId,
-      label: it.golden ? `GOLD ${getGoodSpec(it.goodId).label}` : getGoodSpec(it.goodId).label,
-      golden: it.golden,
-      price: getGoodPrice(it),
-    })),
+    items: printedGoods(state.player.basket.items),
     goodsValue: playerStanding.goodsValue,
     multiplier: playerStanding.multiplier,
     multiplierLabel:

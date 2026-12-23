@@ -38,6 +38,11 @@
 .order-row.is-danger.is-player { box-shadow: inset 0 0 0 0.3rem var(--gold); }
 .order-row.is-danger .order-chip { border-color: var(--paper); }
 
+/* 90 SECOND SPREE: the money in the till is the big figure. */
+.spree-till .sum-part { min-width: 15rem; }
+.spree-till .sum-goods { color: var(--teal); }
+.spree-till .sum-equals { color: var(--ink); }
+
 /* TIME TRIAL: no places and no till, only the clock. */
 .is-time-trial .place-card, .is-time-trial .gap-tag, .is-time-trial .shopping-list { display: none; }
 .is-time-trial .aisle-map { border-top: 0.3rem solid var(--ink); }

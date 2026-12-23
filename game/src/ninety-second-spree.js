@@ -5,6 +5,7 @@
 // These are house rules for race-rules.js, like last-basket.js. Whoever of the eight has the most money wins.
 
 import { getBasketValue } from './cart-load.js';
+import { printedGoods } from './checkout-bill.js';
 
 export const SPREE = Object.freeze({
   seconds: 90,
@@ -83,7 +84,7 @@ export function createSpree() {
 
   // finishOrder is already the order of the money
   function standings(state, toRow) {
-    return state.racers.map(toRow).sort((a, b) => a.finishOrder - b.finishOrder);
+    return state.racers.map((racer) => ({ ...toRow(racer), tillTrips: racer.tillTrips })).sort((a, b) => a.finishOrder - b.finishOrder);
   }
 
   function hudFields({ racers, player, raceElapsedSec }) {
@@ -106,7 +107,8 @@ export function createSpree() {
   }
 
   function receiptFields({ player }) {
-    return { mode: 'spree', spree: { trips: player.tillTrips, rungUp: player.rungUp, leftInCart: getBasketValue(player.basket) } };
+    const spree = { trips: player.tillTrips, rungUp: player.rungUp, leftInCart: getBasketValue(player.basket) };
+    return { mode: 'spree', spree, items: printedGoods([...player.soldGoods, ...player.basket.items]) };
   }
 
   return { totalLaps: NO_FINAL_LAP, emptiesAtTill: true, openRace, afterTick, standings, hudFields, receiptFields };

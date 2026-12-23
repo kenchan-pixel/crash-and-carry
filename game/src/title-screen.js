@@ -47,7 +47,8 @@ const FRONT_PAGE = `
       </div>
     </div>
     <div class="flyer-modes">
-      <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>4 LAPS · LOWEST 2 LEAVE EACH LAP</span></button>
+      <button type="button" class="mode-coupon mode-coupon--teal" data-part="lastBasket"><b>LAST BASKET</b><span>LOWEST 2 LEAVE EACH LAP</span></button>
+      <button type="button" class="mode-coupon mode-coupon--orange" data-part="spree"><b>90 SEC SPREE</b><span data-part="spreeNote"></span></button>
       <button type="button" class="mode-coupon" data-part="timeTrial"><b>TIME TRIAL</b><span data-part="timeTrialNote"></span></button>
     </div>
     <div class="flyer-offers torn-top">${Object.keys(GOODS_CATALOG).map(offerCard).join('')}</div>
@@ -72,7 +73,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);
     parts.reverse.setAttribute('aria-pressed', reverse);
     const best = bestTimes.get(circuitId, reverse);
-    print(parts.timeTrialNote, `3 LAPS ALONE · ${best ? `BEST ${stopwatch(best.time)}` : 'NO TIME YET'}`);
+    print(parts.timeTrialNote, best ? `BEST ${stopwatch(best.time)}` : '3 LAPS ALONE, NO TIME YET');
   }
 
   function isCupRunning() {
@@ -81,13 +82,14 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   function showRecords() {
-    const { cup, album, bestTotalDue } = progress.load();
+    const { cup, album, bestTotalDue, bestSpree } = progress.load();
     const cupRunning = isCupRunning();
     const cupName = cup.cupId === STORE_CUP ? 'CONTINUE' : departmentOf(cup.cupId).name;
     print(parts.cupNote, cupRunning ? `${cupName} RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
     parts.newCup.hidden = !cupRunning;
     const { unlockedCount, totalCount } = getAlbumSummary(album);
     print(parts.album, `${unlockedCount}/${totalCount}`);
+    print(parts.spreeNote, bestSpree > 0 ? `BEST $${bestSpree}` : 'RING UP ALL YOU CAN CARRY');
     const record = bestTotalDue > 0 ? `BEST TOTAL ${bestTotalDue}` : 'WEEKLY SPECIAL 1978';
     print(parts.record, progress.isKeptAfterVisit() ? record : 'NOT SAVED: THIS VISIT ONLY');
   }
@@ -108,6 +110,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   parts.trainAgain.addEventListener('click', train);
   parts.start.addEventListener('click', start);
   parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
+  parts.spree.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'spree' }));
   parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
   parts.cup.addEventListener('click', () => onCup({ cupId: isCupRunning() ? null : STORE_CUP }));
   parts.newCup.addEventListener('click', () => onCup({ reset: true }));

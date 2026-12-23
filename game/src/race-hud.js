@@ -10,6 +10,7 @@ import { createNextItemCard } from './next-item-card.js';
 import { findParts, print } from './price-lettering.js';
 import { createPushStartPrompt } from './push-start-prompt.js';
 import { createRacePositionCard } from './race-position-card.js';
+import { createSpreeCards } from './spree-cards.js';
 import { createStandingsStrip } from './standings-strip.js';
 import { createStoreNotices } from './store-notices.js';
 import { createTimeTrialCards } from './time-trial-cards.js';
@@ -27,6 +28,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
       <div class="position-row" data-part="position"></div>
       <div class="running-order paper-card" data-part="standings"></div>
       <div class="running-order paper-card" data-part="baskets" hidden></div>
+      <div class="running-order paper-card" data-part="spreeOrder" hidden></div>
       <div class="running-order paper-card" data-part="trialTimes" hidden></div>
       <div class="coach-card paper-card" data-part="coach" hidden></div>
     </div>
@@ -36,6 +38,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     </div>
     <div class="load-corner" data-part="load"></div>
     <div class="till-corner" data-part="till"></div>
+    <div class="till-corner" data-part="spreeTill" hidden></div>
     <div class="till-corner" data-part="trialClock" hidden></div>
     <div class="drift-meter paper-card" data-part="drift" hidden></div>
     <div class="push-start paper-card torn-top" data-part="push" hidden></div>
@@ -47,6 +50,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   const position = createRacePositionCard(parts.position);
   const standings = createStandingsStrip(parts.standings);
   const lastBasket = createLastBasketStrip(parts.baskets);
+  const spree = createSpreeCards({ orderCard: parts.spreeOrder, tillCorner: parts.spreeTill });
   const timeTrial = createTimeTrialCards({ clockCorner: parts.trialClock, timesCard: parts.trialTimes });
   const coach = createCoachCard(parts.coach, { touch, keyFor });
   const minimap = createAisleMinimap(parts.map);
@@ -62,7 +66,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   if (touch) parts.next.addEventListener('pointerdown', onSwap);
 
   function startOver() {
-    for (const card of [position, standings, lastBasket, totalDue]) card.reset();
+    for (const card of [position, standings, lastBasket, spree, totalDue]) card.reset();
   }
 
   function update(race) {
@@ -76,11 +80,14 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     container.classList.toggle('is-time-trial', Boolean(race.timeTrial));
     container.classList.toggle('is-first-day', Boolean(race.firstDay));
     parts.coach.hidden = !race.firstDay;
-    parts.standings.hidden = Boolean(race.lastBasket || race.timeTrial || race.firstDay);
+    parts.standings.hidden = Boolean(race.lastBasket || race.spree || race.timeTrial || race.firstDay);
     parts.baskets.hidden = !race.lastBasket;
+    parts.spreeOrder.hidden = !race.spree;
+    parts.spreeTill.hidden = !race.spree || Boolean(race.pushPrompt);
     parts.trialTimes.hidden = !race.timeTrial;
     parts.trialClock.hidden = !race.timeTrial || Boolean(race.pushPrompt);
     if (race.lastBasket) lastBasket.update(race, dt);
+    else if (race.spree) spree.update(race, dt);
     else if (race.timeTrial) timeTrial.update(race.timeTrial);
     else if (race.firstDay) coach.update(race.firstDay);
     else standings.update(totals, dt);
@@ -88,7 +95,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     totalDue.update(totals.find(({ racer }) => racer.isPlayer), race, dt);
     drift.update(race.drift);
     pushStart.update(race.pushPrompt);
-    parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial);
+    parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial || race.spree);
     nextItem.update(race, dt);
     notices.update(race, dt);
     parts.list.classList.toggle('is-done', race.shoppingList.done);

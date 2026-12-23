@@ -37,6 +37,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         if (ev.isGo) {
           audio.startMusic(1);
           if (sim.state.lastBasket) hud.showToast('LAST BASKET!', 'EVERY LAP THE LOWEST 2 BASKETS LEAVE', PALETTE.tomato);
+          else if (sim.state.spree) hud.showToast('90 SECOND SPREE!', 'EVERY TRIP PAST THE TILL IS RUNG UP', PALETTE.tomato);
           else hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
@@ -108,6 +109,16 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'express-blocked' && ev.isPlayer) {
         audio.playKnock();
         hud.showToast('TOO HEAVY TO FLY!', 'RAMP LANE: LOAD 8 OR LESS', PALETTE.tomato);
+      } else if (ev.type === 'lap-advance' && ev.isPlayer && sim.state.spree) {
+        lapClock.crossLine(sim.state.raceElapsedSec); // the till has its own notice: 'rung-up'
+      } else if (ev.type === 'rung-up' && ev.isPlayer) {
+        audio.playBeep(ev.value > 0 ? 90 : 6);
+        if (ev.value > 0) hud.showToast(`RUNG UP $${ev.value}!`, 'EMPTY CART: GO AGAIN, FASTER', PALETTE.gold);
+        else hud.showToast('NOTHING TO RING UP', 'FILL YOUR CART THIS TIME', PALETTE.teal);
+      } else if (ev.type === 'last-call') {
+        audio.playLapChime(true);
+        audio.startMusic(3); // the fast tune of a last lap
+        hud.showToast(`LAST CALL: ${ev.secLeft} SECONDS!`, 'GOODS STILL IN THE CART COUNT HALF', PALETTE.tomato);
       } else if (ev.type === 'lap-advance' && ev.isPlayer) {
         audio.playLapChime(ev.isFinalLap);
         lapClock.crossLine(sim.state.raceElapsedSec);

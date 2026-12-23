@@ -15,6 +15,7 @@ export function cleanProgress(raw) {
   const saved = raw && typeof raw === 'object' ? raw : {};
   return {
     bestTotalDue: wholeNumber(saved.bestTotalDue),
+    bestSpree: wholeNumber(saved.bestSpree),
     racesCompleted: wholeNumber(saved.racesCompleted),
     wins: wholeNumber(saved.wins),
     firstDay: FIRST_DAY_STATES.includes(saved.firstDay) ? saved.firstDay : '',

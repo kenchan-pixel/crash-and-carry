@@ -45,6 +45,7 @@
 .mode-coupon { appearance: none; cursor: pointer; flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.5rem; padding: 0.9rem 1.2rem; background: var(--paper); color: var(--ink); border: 0.3rem dashed var(--ink); box-shadow: 0 0 0 0.5rem var(--paper), 0.4rem 0.4rem 0 0.5rem var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; text-transform: uppercase; white-space: nowrap; }
 .mode-coupon b { font-family: var(--font-display); font-weight: 400; font-size: 2.7rem; line-height: 0.95; color: var(--tomato); }
 .mode-coupon--teal b { color: var(--teal); }
+.mode-coupon--orange b { color: var(--orange); }
 .mode-coupon:hover { background: var(--gold); }
 .mode-coupon:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.5rem; }
 
