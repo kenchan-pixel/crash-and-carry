@@ -86,7 +86,7 @@ function printSheet() {
 function createStickerMaterial() {
   const material = new THREE.MeshBasicMaterial({ map: printSheet(), alphaTest: 0.4 });
   material.onBeforeCompile = (shader) => {
-    turnTowardsEye(shader);
+    turnTowardsEye(shader, 0.14);
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'attribute vec2 sheetCell;\nvoid main() {')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (uv + sheetCell) / vec2(${COLUMNS}.0, ${ROWS}.0);`);

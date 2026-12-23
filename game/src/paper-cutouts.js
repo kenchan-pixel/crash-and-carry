@@ -8,14 +8,15 @@ const LAYER_GAP = 0.03;
 
 // Rewrites a basic material so instances stand upright to the eye at `placement` (x, y, z, size).
 // `rollAndPull` turns the shape in the picture and lifts it towards the eye without resizing it.
-export function turnTowardsEye(shader) {
+// `sizeLimit` keeps a cutout from filling the view: its radius never passes that share of its distance.
+export function turnTowardsEye(shader, sizeLimit = 100) {
   shader.vertexShader = shader.vertexShader
     .replace('void main() {', 'attribute vec4 placement;\nattribute vec2 rollAndPull;\nvoid main() {')
     .replace(
       '#include <project_vertex>',
       `vec4 mvPosition = viewMatrix * vec4(placement.xyz, 1.0);
       float c = cos(rollAndPull.x), s = sin(rollAndPull.x);
-      mvPosition.xy += mat2(c, s, -s, c) * position.xy * placement.w;
+      mvPosition.xy += mat2(c, s, -s, c) * position.xy * min(placement.w, max(0.0, -mvPosition.z) * ${sizeLimit.toFixed(2)});
       mvPosition.xyz *= 1.0 - min(0.6, (rollAndPull.y + position.z) / max(1.0, -mvPosition.z));
       gl_Position = projectionMatrix * mvPosition;`
     );
