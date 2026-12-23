@@ -73,7 +73,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);
     parts.reverse.setAttribute('aria-pressed', reverse);
     const best = bestTimes.get(circuitId, reverse);
-    print(parts.timeTrialNote, best ? `BEST ${stopwatch(best.time)}` : '3 LAPS ALONE, NO TIME YET');
+    print(parts.timeTrialNote, best ? `BEST ${stopwatch(best.time)}` : '3 LAPS, NO TIME YET');
   }
 
   function isCupRunning() {
@@ -89,7 +89,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     parts.newCup.hidden = !cupRunning;
     const { unlockedCount, totalCount } = getAlbumSummary(album);
     print(parts.album, `${unlockedCount}/${totalCount}`);
-    print(parts.spreeNote, bestSpree > 0 ? `BEST $${bestSpree}` : 'RING UP ALL YOU CAN CARRY');
+    print(parts.spreeNote, bestSpree > 0 ? `BEST $${bestSpree}` : 'RING UP ALL YOU CAN');
     const record = bestTotalDue > 0 ? `BEST TOTAL ${bestTotalDue}` : 'WEEKLY SPECIAL 1978';
     print(parts.record, progress.isKeptAfterVisit() ? record : 'NOT SAVED: THIS VISIT ONLY');
   }
