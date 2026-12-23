@@ -60,11 +60,9 @@ export const SIM = Object.freeze({
   fixedDt: 1 / 60,
   totalLaps: 3,
   racerCount: 8,
-  countdownBeepInterval: 0.75,
+  countdownLeadInSec: 1.0,
+  countdownBeepInterval: 0.8,
   countdownBeeps: 3,
-  launchWindowSec: 0.28,
-  launchBoostSpeed: 5.5,
-  launchBoostDuration: 0.65,
 });
 
 export const CART = Object.freeze({
@@ -94,7 +92,6 @@ export const CART = Object.freeze({
   stuckSpeedThreshold: 1.4,
   stuckResetSec: 2.0,
   cartBumpSeparation: 2.15,
-  cartBumpImpulse: 5.2,
 });
 
 export const DRIFT = Object.freeze({
@@ -111,6 +108,49 @@ export const DRIFT = Object.freeze({
   slipRad: (30 * Math.PI) / 180,
   slipSteerRad: (5 * Math.PI) / 180,
 });
+
+// The soda bottle: 1 is one boost.
+export const FIZZ = Object.freeze({
+  most: 3,
+  atStart: 1,
+  perDriftTier: [0.25, 0.5, 0.8],
+  slipstreamPerSec: 0.35,
+  soda: 0.5,
+  landedHit: 0.5,
+  leaderPerSec: 0.02,
+  lastPerSec: 0.09,
+  boostSpeed: 9,
+  boostSec: 1.3,
+});
+
+export const SLIPSTREAM = Object.freeze({
+  nearest: 2.2, // metres to the cart in front, middle to middle
+  farthest: 12,
+  sideways: 1.8,
+  buildSec: 0.5,
+  leastSpeed: 10,
+  speed: 3,
+});
+
+export const BOOST_PAD = Object.freeze({
+  length: 7,
+  width: 3.4,
+  offLine: 2, // metres its middle keeps from the fast line
+  boostSpeed: 7,
+  boostSec: 0.9,
+});
+
+export const RAM = Object.freeze({
+  leastClosing: 1.5,
+  wobbleSec: 0.35,
+  shoveSpeed: 7,
+  shoveFadePerSec: 7,
+  restSec: 1.5,
+  goodFlies: 5,
+  ownerWaitsSec: 0.9,
+});
+
+export const SHELF_REFILL_SEC = 10;
 
 export const SPIN_AND_DROP = Object.freeze({
   spinDurationSec: 0.9,

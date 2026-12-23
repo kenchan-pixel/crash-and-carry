@@ -8,6 +8,7 @@ export const FIRST_DAY = Object.freeze({ circuitId: 'fresh-hall', laps: 2, seed:
 
 const GAP_AHEAD = 15; // metres MR STACKLEBY keeps in front, so there is somebody to follow and to throw at
 const GAP_AT_CHECKOUT = -14; // and then he lets the new shopper win
+const TIME_TO_READ_SEC = 2.5; // before the first beep
 const MANAGER_SPEED = Object.freeze({ slowest: 2, fastest: 31 });
 
 function keepNear(manager, player, wantedGap) {
@@ -41,7 +42,7 @@ export function createFirstDay() {
     if (state.phase === 'finished' && !player.finished) return;
     book.watch({ input, events, player, dt });
     const { index, order, stamp } = book.read();
-    if (index > 0 && state.gridTimer === Infinity) state.gridTimer = usualCountdown;
+    if (index > 0 && state.gridTimer === Infinity) state.gridTimer = usualCountdown + TIME_TO_READ_SEC;
     if (order.id === 'boost' && !stamp && !(player.fizz >= 1)) player.fizz = 1;
     if (state.phase !== 'racing') return;
     const isLastOrder = order.id === 'checkout';

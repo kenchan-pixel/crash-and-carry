@@ -66,7 +66,7 @@ export const ORDERS = Object.freeze([
   },
 ]);
 
-const freshlySeen = () => ({ left: false, right: false, taps: 0, isSeated: false, goodsInCart: 0, metres: 0, isFinished: false, events: new Set() });
+const freshlySeen = () => ({ left: false, right: false, hitBeat: false, isSeated: false, goodsInCart: 0, metres: 0, isFinished: false, events: new Set() });
 
 // Works through the orders. watch() is called once per tick; order() is the one on the card now.
 export function createOrderBook(orders = ORDERS) {
@@ -79,7 +79,7 @@ export function createOrderBook(orders = ORDERS) {
   function look({ input, events, player, dt }) {
     if (input.steer < -0.4) seen.left = true;
     if (input.steer > 0.4) seen.right = true;
-    if (input.pushTap || input.hopTap) seen.taps += 1;
+    if (player.push.marks.includes('good')) seen.hitBeat = true;
     seen.isSeated = player.push.mode === 'seated';
     seen.goodsInCart = player.basket.items.length;
     seen.metres += Math.max(0, player.speed) * dt;
@@ -100,7 +100,7 @@ export function createOrderBook(orders = ORDERS) {
     look(tick);
     const order = orders[index];
     if (!order.done(seen)) return;
-    marks.push(order.id === 'push' && seen.taps === 0 ? 'missed' : 'done');
+    marks.push(order.id === 'push' && !seen.hitBeat ? 'missed' : 'done');
     stampSec = STAMP_SEC;
   }
 

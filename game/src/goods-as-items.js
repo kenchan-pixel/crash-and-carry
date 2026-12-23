@@ -7,6 +7,8 @@ import { CART, GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
 import { popTopItem, getGoodPrice } from './cart-load.js';
 import { applyBoost } from './drift-boost.js';
 
+const BOWLED_BACK_SPEED = 14; // over the floor; the carts behind come at it with 30
+
 export function createItemWorld() {
   return {
     projectiles: [], // { uid, kind: 'watermelon', ownerId, x, z, vx, vz, ttl }
@@ -32,7 +34,8 @@ export function stepThrowWindup(racer, handsFree, wantsThrow, dt) {
   return Boolean(wantsThrow) && racer.throwWindup === 0;
 }
 
-export function useTopGoodAsItem(racer, itemWorld) {
+// `backwards` bowls a melon or a turkey at whoever is behind; every other good works the way it always does.
+export function useTopGoodAsItem(racer, itemWorld, { backwards = false } = {}) {
   if (racer.finished || racer.spinTimer > 0) return null;
 
   const item = popTopItem(racer.basket);
@@ -91,14 +94,15 @@ export function useTopGoodAsItem(racer, itemWorld) {
 
   if (item.goodId === 'watermelon' || item.goodId === 'turkey') {
     const isTurkey = item.goodId === 'turkey';
-    const launchSpeed = Math.max(isTurkey ? 27 : 24, racer.speed + (isTurkey ? 21 : 18));
+    const way = backwards ? -1 : 1;
+    const launchSpeed = way * (backwards ? BOWLED_BACK_SPEED : Math.max(isTurkey ? 27 : 24, racer.speed + (isTurkey ? 21 : 18)));
     itemWorld.projectiles.push({
       uid: `proj-${itemWorld.nextHazardSeq++}`,
       kind: isTurkey ? 'turkey' : 'watermelon',
       golden: item.golden,
       ownerId: racer.id,
-      x: racer.x + fwdX * 2.1,
-      z: racer.z + fwdZ * 2.1,
+      x: racer.x + fwdX * 2.1 * way,
+      z: racer.z + fwdZ * 2.1 * way,
       vx: fwdX * launchSpeed,
       vz: fwdZ * launchSpeed,
       ttl: isTurkey ? 4.8 : 4.2,
@@ -112,6 +116,7 @@ export function useTopGoodAsItem(racer, itemWorld) {
       racerId: racer.id,
       isPlayer: racer.isPlayer,
       lostPrice,
+      behind: backwards,
       label: isTurkey ? 'FROZEN TURKEY SLIDE!' : 'MELON BOWLED!',
       x: racer.x,
       z: racer.z,

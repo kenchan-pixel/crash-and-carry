@@ -3,6 +3,7 @@
 import { getBasketLoad } from './cart-load.js';
 import { rankStandings } from './checkout-bill.js';
 import { GAP_SPEED } from './live-totals.js';
+import { readPushPrompt } from './push-start.js';
 import { SIM } from './tuning.js';
 
 const KMH_PER_MS = 3.6;
@@ -23,8 +24,9 @@ export function readHud(state, circuit, houseRules) {
   }
 
   let countdownText = '';
-  if (state.phase === 'grid' && Number.isFinite(state.gridTimer)) {
-    const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
+  const isCounting = state.phase === 'grid' && Number.isFinite(state.gridTimer); // FIRST DAY holds the doors shut
+  if (isCounting) {
+    const stepNum = Math.min(SIM.countdownBeeps, Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval));
     countdownText = stepNum > 0 ? `DOORS OPEN IN ${stepNum}` : 'DOORS OPEN!';
   }
 
@@ -40,19 +42,6 @@ export function readHud(state, circuit, houseRules) {
     if (idx >= 0) displayRank = idx + 1;
   }
 
-  let pushPrompt = null;
-  if (state.phase === 'racing' && (p.push.mode === 'pushing' || p.push.mode === 'vaulting')) {
-    const { stepIndex, totalSteps, stepInterval, beatTimer, stepConsumed } = p.push;
-    pushPrompt = {
-      beats: totalSteps - 1,
-      done: Array.from({ length: totalSteps }, (_, i) => (i < stepIndex || (i === stepIndex && stepConsumed) ? 'good' : null)),
-      current: stepIndex,
-      toNextBeatSec: beatTimer,
-      beatGapSec: stepInterval,
-      isHopStep: stepIndex === totalSteps - 1,
-      verdict: p.push.lastFeedbackTimer > 0 ? p.push.lastFeedback : '',
-    };
-  }
 
   return {
     lap: p.lap,
@@ -72,7 +61,7 @@ export function readHud(state, circuit, houseRules) {
     fizz: p.fizz ?? 0,
     phase: state.phase,
     countdownText,
-    pushPrompt,
+    pushPrompt: isCounting || state.phase === 'racing' ? readPushPrompt(state) : null,
     shoppingList: {
       label: state.shoppingList.label,
       done: state.shoppingList.isDone(p),

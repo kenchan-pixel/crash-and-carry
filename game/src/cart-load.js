@@ -58,6 +58,13 @@ export function popTopItem(basket) {
   return basket.items.length > 0 ? basket.items.pop() : null;
 }
 
+// The good on top goes to the bottom, so the next one is ready to throw.
+export function moveTopToBottom(basket) {
+  if (basket.items.length < 2) return false;
+  basket.items.unshift(basket.items.pop());
+  return true;
+}
+
 // How far a cart reaches for goods: arm's length, or half the aisle while its vacuum is running.
 export function getPickupReach(racer) {
   return racer.vacuumTimer > 0 ? SPIN_AND_DROP.vacuumRadius : racer.cartMods.pickupReach;
