@@ -14,7 +14,7 @@ import { isTouchDevice } from './touch-controls.js';
 
 const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
 
-export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage }) {
+export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage, bestTimes }) {
   const settings = createPlayerSettings({ onChange: callbacks.onSettingsChange });
   const progress = createShopperProgress(openProgressStorage);
   let openMenu = null; // null | 'title' | 'pause'
@@ -22,6 +22,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
 
   const title = createTitleScreen(titleRoot, {
     progress,
+    bestTimes,
     onStart: (choice) => leaveMenu(() => callbacks.onPlayRace(choice)),
     onCup: (choice) => leaveMenu(() => callbacks.onPlayCup(choice)),
     onOpenCard: openCard,

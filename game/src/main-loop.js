@@ -28,6 +28,11 @@ import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 import { createForgetfulStorage } from './save-slot.js';
 import { parseReplayQuery, playReplay } from './shot-replays.js';
+import { createLastBasket } from './last-basket.js';
+import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
+import { createBestTimes } from './best-times.js';
+import { createGhostRun } from './time-ghost.js';
+import { createGhostCart } from './ghost-cart.js';
 
 // Signs, price tags and number plates are drawn to canvas, so the typefaces must be in first.
 await Promise.all(
@@ -60,10 +65,11 @@ scene.fog = new THREE.Fog(HEX.paper, 95, 240);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
 const chaseCamera = createChaseCamera(camera);
 
+let printQuality = 'high';
 let activeCircuitKey = '';
 let circuit = null;
 let scenery = null;
-let currentRaceMode = 'quick'; // 'quick' | 'cup'
+let currentRaceMode = 'quick'; // 'quick' | 'cup' | 'last-basket' | 'time-trial'
 let activeCircuitId = 'fresh-hall';
 let activeReverse = false;
 let activeManagerBoss = false;
@@ -101,6 +107,7 @@ function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
   scene.fog = new THREE.Fog(HEX.paper, 95, 240);
   circuit = createCircuit(circuitId, { reverse });
   scenery = buildStoreScenery(scene, circuit);
+  scenery.setQuality(printQuality);
   activeCircuitKey = key;
   activeCircuitId = circuitId;
   activeReverse = Boolean(reverse);
@@ -109,6 +116,7 @@ function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
 loadCircuitScenery('fresh-hall', false);
 const effects = createEffectsManager(scene);
 const stage = createRaceStage(scene, camera, effects);
+const ghostCart = createGhostCart(scene);
 
 let sim = null;
 let paused = false;
@@ -123,7 +131,9 @@ const controls = createShopperControls(() => ui.getSettings().keys);
 const { taps } = controls;
 const hud = createRaceHud(hudRoot, { touch: isTouchDevice, keyFor: (control) => ui.keyFor(control) });
 const lapClock = createLapClock();
+const bestTimes = createBestTimes(replayReq ? createForgetfulStorage() : undefined);
 const ui = createStoreMenus({
+  bestTimes,
   openProgressStorage: replayReq ? createForgetfulStorage() : undefined,
   titleRoot,
   pauseRoot,
@@ -182,8 +192,10 @@ const receipt = createCheckoutReceipt(receiptRoot, {
 const framePace = createFramePace(() => applyRendererSettings(ui.getSettings()));
 
 function applyRendererSettings(settings) {
-  const capDpr = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, capDpr) * framePace.scale());
+  printQuality = settings.quality;
+  const sharpness = printQuality === 'low' ? 0.75 : printQuality === 'medium' ? 1.25 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpness) * framePace.scale());
+  scenery.setQuality(printQuality);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -196,20 +208,25 @@ function handleRaceEvents(events) {
   if (!events.some((ev) => ev.type === 'race-complete')) return;
   audio.stopMusic();
   audio.playFinishFanfare();
-  const result = fileRaceResult(sim, ui, currentRaceMode === 'cup');
-  if (!sim.state.player.timedOut) lapClock.crossLine(sim.state.player.finishTime);
+  const result = currentRaceMode === 'time-trial'
+    ? fileTimeTrial(sim, bestTimes, activeCircuitId, activeReverse)
+    : fileRaceResult(sim, ui, currentRaceMode === 'cup');
+  if (!result.timedOut && !result.outAfterLap) lapClock.crossLine(sim.state.player.finishTime);
   hud.hide();
   receipt.show({ ...result, bestLap: lapClock.best() });
 }
 
 function showRace(dt, events) {
-  stage.follow(sim.state, dt, events, { scenery, reducedMotion: ui.getSettings().reducedMotion });
+  // While a knocked-out player waits for the result, the field races on out of sight.
+  const seen = sim.state.phase === 'settling' ? { ...sim.state, racers: [] } : sim.state;
+  stage.follow(seen, dt, events, { scenery, reducedMotion: ui.getSettings().reducedMotion });
+  ghostCart.follow(sim.state.timeTrial?.ghost?.poseAt(sim.state.raceElapsedSec), sim.state.player, dt);
 }
 
 function buildHudPayload() {
   const snap = sim.getHudSnapshot();
   let firstTip = '';
-  if (raceSessionCount === 1 && !isTouchDevice && sim.state.phase === 'racing') {
+  if (raceSessionCount === 1 && !snap.timeTrial && !isTouchDevice && sim.state.phase === 'racing') {
     if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
     else if (!firstTipsDone.drift) firstTip = `HOLD ${ui.keyFor('drift')} IN A BEND TO DRIFT FOR BOOST`;
     else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = `PRESS ${ui.keyFor('throw')} OR CLICK TO THROW TOP ITEM`;
@@ -229,16 +246,28 @@ function buildHudPayload() {
   };
 }
 
+// A player who has been sent home keeps the last cards on screen until the receipt covers them.
+function refreshHud() {
+  if (sim.state.racers.includes(sim.state.player)) hud.update(buildHudPayload());
+}
+
 function getCameraMode(reducedMotion) {
   const { phase, player, raceElapsedSec } = sim.state;
   if (phase === 'title') return 'title';
-  if (phase === 'finished') return 'finish';
+  if (phase === 'finished' || phase === 'settling') return 'finish';
   const onFootAtStart = raceElapsedSec < 2.2 && player.push?.mode !== 'seated' && !reducedMotion;
   return phase === 'grid' || onFootAtStart ? 'grid' : 'race';
 }
 
+function houseRulesFor(mode) {
+  if (mode === 'last-basket') return createLastBasket();
+  if (mode !== 'time-trial') return null;
+  const best = bestTimes.get(activeCircuitId, activeReverse);
+  return createTimeTrial({ best, ghost: best && createGhostRun(best.ghost, circuit.spline) });
+}
+
 function startQuickRace(opts = {}) {
-  currentRaceMode = 'quick';
+  currentRaceMode = opts?.mode ?? 'quick';
   activeManagerBoss = false;
   const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
   const targetRev = Boolean(opts?.reverse);
@@ -277,7 +306,8 @@ function isRaceRunning() {
 
 function startFreshRace(seedOverride = null) {
   raceSessionCount += 1;
-  currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
+  const isTimeTrial = currentRaceMode === 'time-trial';
+  currentSeed = isTimeTrial ? TIME_TRIAL.seed : seedOverride ?? 1977 + raceSessionCount * 17;
   paused = false;
   resumeCount.stop();
   accumulator = 0;
@@ -286,10 +316,12 @@ function startFreshRace(seedOverride = null) {
   sim = createRaceSimulation(circuit, {
     seed: currentSeed,
     startInTitle: false,
-    upgrades: prog.upgrades,
+    upgrades: isTimeTrial ? {} : prog.upgrades,
     managerBoss: activeManagerBoss,
+    houseRules: houseRulesFor(currentRaceMode),
   });
   stage.setTheField(sim, prizesInUse(prog));
+  ghostCart.prepare(Boolean(sim.state.timeTrial?.ghost));
   renderer.compile(scene, camera); // build every shader behind the menu, not on the first corner
   lapClock.reset();
   ui.hideMenus();
@@ -407,7 +439,8 @@ applyRendererSettings(ui.getSettings());
 
 if (replayReq) {
   loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
-  sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false });
+  currentRaceMode = replayReq.rules;
+  sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false, houseRules: houseRulesFor(currentRaceMode) });
   stage.setTheField(sim, { chromePaint: false });
   ui.hideMenus();
   hud.show();
@@ -429,7 +462,7 @@ if (replayReq) {
       showReplayTick([], SIM.fixedDt);
     }
   }
-  hud.update(buildHudPayload());
+  refreshHud();
   renderer.render(scene, camera);
 
   window.__CRASH_CARRY_DEBUG__ = () => ({
@@ -456,7 +489,7 @@ if (replayReq) {
     const settings = ui.getSettings();
     let frameEvents = [];
 
-    if (!paused && sim && (sim.state.phase === 'grid' || sim.state.phase === 'racing')) {
+    if (!paused && sim && ['grid', 'racing', 'settling'].includes(sim.state.phase)) {
       accumulator += rawDt;
       while (accumulator >= SIM.fixedDt) {
         const evs = sim.step(controls.read(ui.getSettings().autoPush), SIM.fixedDt);
@@ -466,10 +499,10 @@ if (replayReq) {
         }
         accumulator -= SIM.fixedDt;
       }
-      hud.update(buildHudPayload());
+      refreshHud();
     } else if (resumeCount.isRunning()) {
       resumeCount.update(rawDt);
-      hud.update(buildHudPayload());
+      refreshHud();
     }
     touchControls?.update({ isRunning: isRaceRunning() || resumeCount.isRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
 

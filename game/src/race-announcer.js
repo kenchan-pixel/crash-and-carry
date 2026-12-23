@@ -2,10 +2,26 @@
 
 import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
+import { ordinal, shortName, stopwatch } from './price-lettering.js';
 
 // learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card
 // and returns the album prize it won, if any. honk() sounds the shopper's horn.
 export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum, honk }) {
+  function announceCount({ out, cartsLeft }) {
+    const playerAt = out.findIndex((cart) => cart.isPlayer);
+    if (playerAt >= 0) {
+      audio.playHitSpin();
+      hud.showToast(`${ordinal(cartsLeft + out.length - playerAt)}: YOU ARE OUT!`, 'YOUR BASKET WAS TOO LIGHT', PALETTE.tomato);
+      return;
+    }
+    audio.playBeep(90);
+    hud.showToast(
+      `${out.map((cart) => shortName(cart.name)).join(' + ')} OUT!`,
+      cartsLeft === 2 ? 'LAST 2: HIGHEST TOTAL DUE WINS' : `${cartsLeft} LEFT · SHELVES REFILLED`,
+      PALETTE.orange
+    );
+  }
+
   return function announce(events, sim) {
     let prize = null;
     for (const ev of events) {
@@ -13,7 +29,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         audio.playCountdown(ev.step, ev.isGo);
         if (ev.isGo) {
           audio.startMusic(1);
-          hud.showToast('DOORS OPEN!', 'GRAB GOODS & DRIFT!', PALETTE.orange);
+          hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
       } else if (ev.type === 'push-step' && ev.isPlayer) {
         audio.playBeep(ev.accurate ? 45 : 12);
@@ -80,12 +96,16 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
               : sim.state.circuit.id === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
+        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
+        const lapTime = sim.state.timeTrial?.lapTimes.at(-1);
         hud.showToast(
-          ev.isFinalLap ? 'FINAL LAP 3/3!' : `LAP ${ev.lap}/3`,
-          ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note,
+          ev.isFinalLap ? `FINAL LAP ${ev.lap}/${sim.state.totalLaps}!` : `LAP ${ev.lap}/${sim.state.totalLaps}`,
+          lapTime ? `LAP TIME ${stopwatch(lapTime)}` : lapNote,
           ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
         );
-      } else if (ev.type === 'shopping-list-swap') {
+      } else if (ev.type === 'baskets-counted') {
+        announceCount(ev);
+      } else if (ev.type === 'shopping-list-swap' && !sim.state.timeTrial) {
         hud.showToast('SOLD OUT: NEW LIST!', ev.label, PALETTE.mustard);
       } else if (ev.type === 'pyramid-collapse') {
         hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);

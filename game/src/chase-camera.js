@@ -124,8 +124,10 @@ export function createChaseCamera(camera) {
     let camX = px - fwdX * backDist + rightX * smoothLateral;
     let camZ = pz - fwdZ * backDist + rightZ * smoothLateral;
 
-    // Gently pull camera in & inside wall margin so it never clips behind shelves
-    if (circuit?.spline) {
+    // Gently pull camera in & inside wall margin so it never clips behind shelves. In the EXPRESS lane
+    // the cart itself is past the shelves, so the camera follows it there.
+    const offAisle = Math.abs(playerRacer?.lateralOffset ?? 0) > (circuit?.spline?.sampleAtS(playerRacer.trackS).halfWidth ?? Infinity);
+    if (circuit?.spline && !offAisle) {
       const proj = circuit.spline.projectPoint(camX, camZ, playerRacer?.trackS ?? null);
       const safeHalf = Math.max(2.6, proj.frame.halfWidth - 1.15);
       if (Math.abs(proj.lateral) > safeHalf) {

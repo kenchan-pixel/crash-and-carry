@@ -49,7 +49,7 @@ function createJointedMesh(geometry, joints, dissolves) {
   return mesh;
 }
 
-function assembleRig(spec, levels) {
+export function assembleRig(spec, levels) {
   const group = new THREE.Group();
   group.name = `cart_${spec.id}`;
   const body = new THREE.Group();
