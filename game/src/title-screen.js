@@ -34,7 +34,7 @@ const FRONT_PAGE = `
       </div>
       <div class="flyer-tracks">
         <div class="tracks-head"><p data-part="question"></p>
-          <button type="button" class="reverse-btn" data-card="directory">STORE DIRECTORY: ALL ${CIRCUIT_LIST.length}</button>
+          <button type="button" class="reverse-btn" data-card="directory">STORE DIRECTORY: ALL ${CIRCUIT_LIST.length} TRACKS</button>
           <button type="button" class="reverse-btn" data-part="reverse"></button></div>
         ${TRACK_PICKER}
       </div>

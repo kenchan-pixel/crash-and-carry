@@ -43,13 +43,16 @@
 .diploma-seal b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 2.6rem; line-height: 1.2; color: var(--tomato); }
 .diploma-seal i { display: block; margin-top: 0.6rem; padding-top: 0.4rem; border-top: 0.2rem solid var(--ink); font-style: italic; }
 
-/* On a first visit the title's big button is the training, with the race and the Cup beside it. */
-.is-newcomer .start-btn b { font-size: 3.8rem; }
-.is-newcomer .start-btn[data-part='start'] { flex: 1; background: var(--teal); color: var(--paper); }
-.is-newcomer .start-btn[data-part='start'] b { font-size: 2.7rem; white-space: nowrap; }
-.is-newcomer .cup-btn { flex: 0 0 auto; background: var(--paper); color: var(--ink); }
-.is-newcomer .cup-btn b { font-size: 1.7rem; line-height: 1.15; width: min-content; }
-.is-newcomer .cup-btn span { display: none; }
+/* A first visit offers two buttons, the training and a race; tabs, maps and the Cup come with the second visit. */
+.is-newcomer .flyer-start .start-btn { flex: 1.5; gap: 0.9rem; padding: 2.4rem 0; }
+.is-newcomer .start-btn b { font-size: 5rem; }
+.is-newcomer .flyer-start .start-btn[data-part='start'] { flex: 1; background: var(--teal); color: var(--paper); }
+.is-newcomer .start-btn[data-part='start'] b { font-size: 2.9rem; white-space: nowrap; }
+.is-newcomer .flyer-start .cup-btn, .is-newcomer .flyer-start .new-cup-btn, .is-newcomer .department-tabs, .is-newcomer .map-tray, .is-newcomer .tracks-head p, .is-newcomer .tracks-head [data-part='reverse'] { display: none; }
+.is-newcomer .tracks-head { margin: 0.4rem 0; }
+.is-newcomer .tracks-head .reverse-btn { flex: 1; padding: 1.1rem; font-size: 2rem; }
+.flyer-start .start-btn { flex: 1.7; }
+.flyer-start .cup-btn { font-size: 2.6rem; }
 
 /* Only what the lesson needs is on screen; the card in question hops. */
 .is-first-day .gap-tag, .is-first-day .shopping-list { display: none; }
