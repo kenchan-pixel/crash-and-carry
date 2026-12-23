@@ -33,7 +33,8 @@ export function fileRaceResult(sim, menus, isCupRace) {
       topStandings: cupRes.standings.slice(0, 4),
     };
   }
-  const newAtMyCart = newlyOpened(prevProg, menus.saveProgress(savePatch));
+  menus.saveProgress(savePatch);
+  const newAtMyCart = newlyOpened(prevProg, menus.loadProgress());
   return { ...rec, cupSummary, newAtMyCart, goldPaper: prizesInUse(prevProg).goldReceipt };
 }
 

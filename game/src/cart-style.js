@@ -61,7 +61,7 @@ export function usualStyle(cartId) {
 }
 
 // The records that open things up. Stamps count over all carts together, spent or not.
-export function readRecords({ racesCompleted, wins: won, bestTotalDue, carts }) {
+export function readRecords({ racesCompleted, wins: won, bestTotalDue, carts = {} }) {
   const stampsEarned = Object.values(carts).reduce((sum, { totalStamps }) => sum + totalStamps, 0);
   return { racesCompleted, wins: won, bestTotalDue, stampsEarned };
 }
