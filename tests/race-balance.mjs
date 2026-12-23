@@ -6,11 +6,12 @@
 //        node tests/race-balance.mjs [seedCount] --players      a novice, a good driver, and one who is last after lap 1
 //        node tests/race-balance.mjs [seedCount] --upgrades [--brief]   win rate stock vs fully upgraded,
 //        and (without --brief) with each part alone
+//        --all   on all twenty tracks instead of the first one of every department
 
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { SIM } from '../game/src/tuning.js';
-import { createCircuit } from '../game/src/circuits/index.js';
+import { CIRCUIT_LIST, createCircuit } from '../game/src/circuits/index.js';
 import { createRaceSimulation } from '../game/src/race-rules.js';
 import { createSeededRandom } from '../game/src/seeded-random.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
@@ -20,7 +21,9 @@ const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const asJson = process.argv.includes('--json');
 const SEED_COUNT = Number(args[0] ?? 20);
 const FIRST_SEED = Number(args[1] ?? 1977);
-const CIRCUITS = ['fresh-hall', 'frozen-vault', 'loading-bay', 'closing-bell'];
+const CIRCUITS = process.argv.includes('--all')
+  ? CIRCUIT_LIST.map(({ id }) => id)
+  : ['fresh-hall', 'frozen-vault', 'loading-bay', 'closing-bell'];
 
 // The scripted driver takes the same line every time, so one lucky pickup would count in every race.
 // These hands wander off the line like a person's: a slow steering drift and a push tap that is a bit off.
@@ -107,6 +110,7 @@ export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = '
     playerFinishSec,
     playerRank: receipt.rank,
     playerAcross: sim.state.player.finishOrder,
+    field: sim.state.racers.map(({ id, finalGoodsValue, finishTime }) => ({ id, goods: finalGoodsValue, behind: finishTime - sim.state.firstFinishTime })),
     met,
     playerLapSec: playerFinishSec ? playerFinishSec / sim.state.totalLaps : null,
     unsticks,
@@ -179,6 +183,13 @@ async function reportPlayers() {
   }
   console.table(rows);
   for (const name of Object.keys(players)) {
+    const races = results.filter((_, i) => jobs[i].name === name);
+    const about = (id, key) => (races.reduce((sum, { field }) => sum + field.find((cart) => cart.id === id)[key], 0) / races.length).toFixed(1);
+    const winsOf = (id) => pct(races.filter(({ winner }) => winner === id).length, races.length);
+    console.log(name.padEnd(40), races[0].field.map(({ id }) => `${id} wins ${winsOf(id)} goods $${about(id, 'goods')} +${about(id, 'behind')}s`).join(' | '));
+  }
+  for (const name of Object.keys(players)) {
+    if (CIRCUITS.length > 4) break;
     console.log(name.padEnd(40), CIRCUITS.flatMap((circuitId) => [false, true].map((reverse) => {
       const wins = results.filter((race, i) => jobs[i].name === name && race.circuitId === circuitId && race.reverse === reverse && race.playerRank === 1);
       return `${circuitId}${reverse ? ' REV' : ''} ${pct(wins.length, SEED_COUNT)}`;
