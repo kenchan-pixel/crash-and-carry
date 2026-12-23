@@ -215,7 +215,7 @@ export function createRaceSimulation(circuit, options = {}) {
       const crossing = followLap(racer, prevS, circuit, state, dt);
       if (crossing?.finishTime !== undefined) tickFinishers.push(crossing);
       else if (crossing) {
-        const thawLoss = circuit.departmentId === 'frozen-vault' ? thawBasket(racer.basket) : 0;
+        const thawLoss = circuit.departmentId === 'frozen-vault' && !houseRules?.emptiesAtTill ? thawBasket(racer.basket) : 0;
         state.eventsQueue.push({ ...crossing.event, thawLoss });
       }
     }
