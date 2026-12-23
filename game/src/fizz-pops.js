@@ -19,10 +19,10 @@ export function createFizzPops() {
 
   function drawPop({ x, z, seed }, age, stickers) {
     const t = age / POP_SEC;
-    caps.hold(x + Math.sin(seed) * age * 2.4, 1.6 + age * 11 - age * age * 14, z + Math.cos(seed) * age * 2.4, 0.42 * Math.min(1, (1 - t) * 4), age * 17, HEX.tomato, 1);
+    caps.hold(x + Math.sin(seed) * age * 2.4, 1.6 + age * 11 - age * age * 14, z + Math.cos(seed) * age * 2.4, 0.26 * Math.min(1, (1 - t) * 4), age * 17, HEX.tomato);
     for (let i = 0; i < FOAM; i++) {
       const angle = (i / FOAM) * Math.PI * 2 + scatter(seed + i);
-      const reach = 0.5 + Math.sqrt(t) * (1.2 + scatter(seed + i + 0.5) * 1.6);
+      const reach = 1.2 + Math.sqrt(t) * (1.2 + scatter(seed + i + 0.5) * 1.6);
       const size = (0.22 + scatter(seed + i + 0.2) * 0.3) * (1 - t);
       foam.hold(x + Math.cos(angle) * reach, 0.7 + scatter(i + seed) * 0.9 + t, z + Math.sin(angle) * reach, size, angle, i % 3 ? HEX.paper : HEX.mustard);
     }
