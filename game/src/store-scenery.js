@@ -18,6 +18,7 @@ import { buildRampAndPile } from './scenery/ramp-and-pile.js';
 import { buildDepartmentBanners, buildPriceBursts } from './scenery/hanging-price-signs.js';
 import { buildMelonPyramid } from './scenery/melon-pyramid.js';
 import { buildRoof } from './scenery/roof-trusses-and-skylights.js';
+import { buildRubberedLine } from './scenery/rubbered-line.js';
 import { createSightLines } from './scenery/sign-sight-lines.js';
 import { buildSupergraphicWalls } from './scenery/supergraphic-walls.js';
 import { buildTinPyramids } from './scenery/tin-pyramid-displays.js';
@@ -80,6 +81,7 @@ export function buildStoreScenery(scene, circuit) {
     drawLast(buildHallFloor(bounds, theme.hallFloor)),
     buildKerbsAndPaint(circuit, theme),
     buildValueLinePaint(circuit),
+    buildRubberedLine(circuit),
     buildAisleShelving(circuit, theme, isOpen),
     buildBendChevrons(circuit, isOpen),
     trimmings,
