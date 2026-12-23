@@ -49,7 +49,7 @@ export const FRESH_HALL_TRACKS = [
     express: [{ from: 0.13, to: 0.36 }],
     pyramid: { at: 0.8 },
     goods: [
-      [0.03, -4, 'soda oil tp'], [0.08, 4, 'watermelon soda'], [0.13, -5, 'tv oil'],
+      [0.052, -4, 'soda oil tp'], [0.08, 4, 'watermelon soda'], [0.13, -5, 'tv oil'],
       [0.2, -4.6, 'tv watermelon'], [0.26, -5, 'tv soda'], [0.33, 3, 'oil tp'],
       [0.41, -4.5, 'soda watermelon'], [0.475, 5, 'WATERMELON oil'], [0.55, -5, 'tv tp'],
       [0.62, 3.5, 'soda oil'], [0.7, -4, 'watermelon tp oil'], [0.86, -5, 'tv soda'],
