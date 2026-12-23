@@ -1,6 +1,8 @@
 // Where things may stand beside the driven aisle: offset edges that follow the lap without folding
 // over themselves in tight bends, never cross another stretch of road, and keep the EXPRESS lane open.
 
+import { expressLanesOf } from '../express-lane.js';
+
 function distanceToSegment(px, pz, a, b) {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -9,11 +11,10 @@ function distanceToSegment(px, pz, a, b) {
 }
 
 export function distanceToExpressLane(circuit, x, z) {
-  const lane = circuit.expressLane;
-  if (!lane) return Infinity;
-  return Math.min(
-    distanceToSegment(x, z, lane.entryPos, lane.midPos),
-    distanceToSegment(x, z, lane.midPos, lane.exitPos)
+  return expressLanesOf(circuit).reduce(
+    (nearest, { entryPos, midPos, exitPos }) =>
+      Math.min(nearest, distanceToSegment(x, z, entryPos, midPos), distanceToSegment(x, z, midPos, exitPos)),
+    Infinity
   );
 }
 

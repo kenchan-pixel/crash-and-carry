@@ -147,6 +147,7 @@ export function createFrozenVaultCircuit() {
 
   return {
     id: FROZEN_VAULT.id,
+    departmentId: FROZEN_VAULT.id,
     name: FROZEN_VAULT.name,
     subtitle: FROZEN_VAULT.subtitle,
     targetLapSec: FROZEN_VAULT.targetLapSec,

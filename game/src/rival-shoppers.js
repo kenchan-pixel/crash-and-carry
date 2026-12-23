@@ -12,6 +12,22 @@ function normalizeAngle(rad) {
   return a;
 }
 
+// The next two keep a rival from pushing against a shelf for goods on its other side. The four oldest circuits
+// do without them when raced forward (driversReadTheSigns is not set): their recorded races must not change.
+const AISLE_REACH = 45; // metres along the lap
+const PAST_THE_SHELF = 0.8; // metres short of the road's edge: no cart gets here except through an EXPRESS gate
+
+function isInsideExpress({ trackS, lateralOffset }, { spline, driversReadTheSigns }) {
+  return driversReadTheSigns && Math.abs(lateralOffset) > spline.sampleAtS(trackS).halfWidth - PAST_THE_SHELF;
+}
+
+function isInMyAisle(good, racer, { spline, driversReadTheSigns }) {
+  if (!driversReadTheSigns) return true;
+  const s = good.s ?? spline.projectPoint(good.x, good.z, racer.trackS).s;
+  const ahead = spline.signedDeltaS(racer.trackS, s);
+  return ahead > -5 && ahead < AISLE_REACH;
+}
+
 function chooseTargetPoint(racer, state, circuit) {
   const load = getBasketLoad(racer.basket);
   const spec = racer.spec;
@@ -23,7 +39,8 @@ function chooseTargetPoint(racer, state, circuit) {
       spec.temperament === 'sprinter' ||
       (racer.lap >= 3 && load <= EXPRESS_LANE.maxLoad));
 
-  if (wantsExpress) {
+  // Whoever is already between the EXPRESS barriers drives on to the far end: goods outside are out of reach.
+  if (wantsExpress || isInsideExpress(racer, circuit)) {
     const wp = getExpressWaypoint(racer, circuit);
     if (wp) return { x: wp.x, z: wp.z, isExpress: true };
   }
@@ -49,7 +66,7 @@ function chooseTargetPoint(racer, state, circuit) {
       const dist = Math.hypot(dx, dz);
       if (dist > 26 || dist < 1.0) continue;
       const dot = (dx * fwdX + dz * fwdZ) / dist;
-      if (dot < 0.45) continue;
+      if (dot < 0.45 || !isInMyAisle(g, racer, circuit)) continue;
       const score = (getGoodPrice(g) * dropBonus) / (dist + 4);
       if (score > bestScore) {
         bestScore = score;
@@ -64,7 +81,7 @@ function chooseTargetPoint(racer, state, circuit) {
       const dist = Math.hypot(dx, dz);
       if (dist > 34 || dist < 0.4) continue;
       const dot = (dx * fwdX + dz * fwdZ) / dist;
-      if (dot < 0.35) continue;
+      if (dot < 0.35 || !isInMyAisle(item, racer, circuit)) continue;
       const price = getGoodPrice(item);
       if (spec.temperament === 'greedy' && price < 18 && load > 8) continue;
       const score = (price + 20) / (dist + 4);

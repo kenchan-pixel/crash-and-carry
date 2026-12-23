@@ -6,6 +6,7 @@
 
 import { DRIFT, SIM } from './tuning.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
+import { getExpressWaypoint } from './express-lane.js';
 
 export const SHOT_REPLAYS = Object.freeze({
   cover: Object.freeze({ circuitId: 'fresh-hall', seed: 458, ticks: 2048 }),
@@ -77,7 +78,7 @@ export function createScriptedInputProvider(mode) {
   return function pressKeys(sim) {
     const { state } = sim;
     const player = state.player;
-    const { spline, expressLane } = state.circuit;
+    const { spline, expressLane, driversReadTheSigns } = state.circuit;
     const load = getBasketLoad(player.basket);
     const bendBetween = (from, to) =>
       wrapAngle(spline.sampleAtS(player.trackS + to).heading - spline.sampleAtS(player.trackS + from).heading);
@@ -88,7 +89,11 @@ export function createScriptedInputProvider(mode) {
     let target = spline.pointAt(player.trackS + lookAhead, Math.max(-3.6, Math.min(3.6, -bend * 5)));
     let inExpress = false;
 
-    if (style.takesExpress && load <= 8 && expressLane) {
+    if (driversReadTheSigns) {
+      const waypoint = style.takesExpress && load <= 8 && getExpressWaypoint(player, state.circuit);
+      if (waypoint) target = waypoint;
+      inExpress = Boolean(waypoint);
+    } else if (style.takesExpress && load <= 8 && expressLane) {
       const toEntry = spline.signedDeltaS(player.trackS, expressLane.startS);
       const toExit = spline.signedDeltaS(player.trackS, expressLane.endS);
       if (toEntry < 26 && toExit > 0) {

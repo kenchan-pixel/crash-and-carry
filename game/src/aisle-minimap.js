@@ -1,5 +1,6 @@
 // Aisle map, top right: track outline and EXPRESS shortcut printed once, eight dots every frame.
 
+import { expressLanesOf } from './express-lane.js';
 import { inkOf } from './standings-strip.js';
 import { PALETTE } from './tuning.js';
 
@@ -36,9 +37,9 @@ function strokeThrough(ctx, points, color, thickness, closed) {
 function printAisles(ctx, circuit, place, unit) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const { expressLane, spline } = circuit;
-  if (expressLane) {
-    const shortcut = [expressLane.entryPos, expressLane.midPos, expressLane.exitPos].map(place);
+  const { spline } = circuit;
+  for (const { entryPos, midPos, exitPos } of expressLanesOf(circuit)) {
+    const shortcut = [entryPos, midPos, exitPos].map(place);
     strokeThrough(ctx, shortcut, PALETTE.ink, unit * 1.6, false);
     strokeThrough(ctx, shortcut, PALETTE.avocado, unit, false);
   }
