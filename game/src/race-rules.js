@@ -14,6 +14,7 @@ import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { createBeltDeliveries, stepBeltDeliveries } from './belt-deliveries.js';
 import { createShoppingList } from './shopping-list.js';
+import { createTripTally, tallyTrip } from './trip-tally.js';
 import { writeBill } from './checkout-bill.js';
 import { layBoostPads, stepBoostPads } from './boost-pads.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
@@ -88,6 +89,7 @@ export function createRaceSimulation(circuit, options = {}) {
     itemWorld,
     droppedGoods,
     shoppingList,
+    trip: createTripTally(),
 
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
@@ -268,6 +270,7 @@ export function createRaceSimulation(circuit, options = {}) {
     creditFizz(state.eventsQueue, state.racers);
     houseRules?.afterTick?.(state);
     updateRankings(state);
+    tallyTrip(state.trip, state.eventsQueue, player.id);
     const listSwap = state.shoppingList.follow(state.eventsQueue, state);
     if (listSwap) state.eventsQueue.push(listSwap);
 

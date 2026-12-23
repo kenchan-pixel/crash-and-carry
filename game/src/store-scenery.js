@@ -12,6 +12,7 @@ import { buildBunting, buildGlobeLamps } from './scenery/bunting-and-globe-lamps
 import { buildCheckoutArch } from './scenery/checkout-arch.js';
 import { stockDepartment } from './scenery/department-set-pieces.js';
 import { themeOf } from './scenery/department-themes.js';
+import { buildExpressApproach } from './scenery/express-approach.js';
 import { buildExpressLaneGate } from './scenery/express-lane-gate.js';
 import { buildRampAndPile } from './scenery/ramp-and-pile.js';
 import { buildDepartmentBanners, buildPriceBursts } from './scenery/hanging-price-signs.js';
@@ -91,7 +92,7 @@ export function buildStoreScenery(scene, circuit) {
 
   const expressBarriers = expressLanesOf(circuit).map((lane) => {
     const { expressGroup, expressBarrierMesh } = buildExpressLaneGate(lane);
-    group.add(expressGroup, buildRampAndPile(lane, circuit.departmentId ?? circuit.id));
+    group.add(expressGroup, buildExpressApproach(circuit, lane), buildRampAndPile(lane, circuit.departmentId ?? circuit.id));
     return expressBarrierMesh;
   });
 

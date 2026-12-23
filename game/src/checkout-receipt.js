@@ -6,7 +6,7 @@ import { priceBurst } from './price-burst.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
 import {
   barcodeFooter, cupTable, goodsLines, headLine, multiplierLine,
-  shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar, winningMargin,
+  shoppingListLine, standingsTable, subtotalLine, timesLine, totalDueBar, tripLine, winningMargin,
 } from './receipt-lines.js';
 import { timeTrialPrintout } from './time-trial-receipt.js';
 import { isTouchDevice } from './touch-controls.js';
@@ -34,6 +34,7 @@ function planPrintout(data, stamping) {
   const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
   const goods = goodsLines(data.items, isCup ? 3 : 5);
   const goodsWait = Math.min(0.3, LONGEST_GOODS_PRINT_SEC / goods.length);
+  const trip = tripLine(data);
   const line = (html, wait, beep = 0) => ({ element: elementFrom(html), wait, beep });
   return [
     line(headLine(data), 0),
@@ -41,6 +42,7 @@ function planPrintout(data, stamping) {
     line(subtotalLine(data), 0.3),
     line(multiplierLine(data), 0.45, 45),
     { ...line(totalDueBar(data), 0.5, 90), stampsRank: true },
+    ...(trip ? [line(trip, 0.3)] : []),
     line(shoppingListLine(data), 0.5),
     line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
     ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),

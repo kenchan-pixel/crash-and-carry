@@ -1,6 +1,7 @@
 // The printed lines of a checkout receipt, top to bottom, as HTML strings.
 
 import { clockTime, dollars, ordinal, times } from './price-lettering.js';
+import { tripInWords } from './trip-tally.js';
 
 function row(label, value, kind = '') {
   return `<div class="receipt-row ${kind}"><span>${label}</span><span>${value}</span></div>`;
@@ -70,6 +71,11 @@ export function totalDueBar({ totalDue }) {
 
 export function shoppingListLine({ shoppingListLabel, shoppingListDone }) {
   return row(`LIST: ${shoppingListLabel}`, shoppingListDone ? '+1 STAMP' : 'MISSED', shoppingListDone ? 'is-list-done' : '');
+}
+
+export function tripLine({ trip }) {
+  const words = trip && tripInWords(trip);
+  return words ? row('THIS TRIP', words) : null;
 }
 
 // Sent home in LAST BASKET: their goods never reached the till.

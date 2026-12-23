@@ -69,6 +69,7 @@ export function writeBill(state, circuit, houseRules, progressBefore = { totalSt
     nextUpgradeHint,
     shoppingListLabel: state.shoppingList.label,
     shoppingListDone,
+    trip: state.trip,
     ...houseRules?.receiptFields?.(state),
   };
 }
