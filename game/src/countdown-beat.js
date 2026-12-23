@@ -3,14 +3,13 @@
 
 const ANSWER_SEC = 0.6; // shorter than the gap between two beats, so every beat starts with a clean slate
 const SETTLED_SEC = 0.22;
-export const GO_LEAVES_SEC = 0.5; // the doors are open: GO! gets out of the way of the race
-export const GO_GONE_SEC = 0.74;
+const TEAR_SEC = 0.32;
+const GO_LEAVES_SEC = 0.5; // the doors are open: GO! gets out of the way of the race
 
 // The prompt counts to the beat that waits for a tap, and that one may already be over (a late tap still counts)
 // or skip ahead (an early tap counted). The number on the screen follows the drum alone.
-export function readBeat({ beats, current, toNextBeatSec, beatGapSec }) {
-  const toGoSec = toNextBeatSec + (beats - current) * beatGapSec;
-  const beatsLeft = Math.max(0, Math.ceil(toGoSec / beatGapSec - 1e-6));
+export function readBeat({ beats, toGoSec, beatGapSec }) {
+  const beatsLeft = Math.ceil(Math.max(0, toGoSec) / beatGapSec);
   const beat = Math.max(-1, beats - beatsLeft); // -1 before the first one, `beats` is GO
   return {
     beat,
@@ -31,11 +30,17 @@ function along(marks, sec) {
 
 const SLAM = [[0, 1.75], [0.055, 0.88], [0.12, 1.07], [SETTLED_SEC, 1]];
 const NUDGE = [[0, 1], [0.05, 1.07], [0.2, 1]];
-const LEAVE = [[GO_LEAVES_SEC, 1], [GO_GONE_SEC, 2.1]];
 
-// Biggest on the very beat, too small a moment later, then at rest. GO! ends by bursting outwards.
-export const slamSize = (sinceSec, isGo = false) => along(SLAM, sinceSec) * (isGo ? along(LEAVE, sinceSec) : 1);
+// Biggest on the very beat, too small a moment later, then at rest.
+export const slamSize = (sinceSec) => along(SLAM, sinceSec);
 export const nudgeSize = (sinceSec) => along(NUDGE, sinceSec);
+
+// Which number is being torn away and how far along that is, from 0 to 1. Every number goes when the next one lands;
+// GO! has no next one and goes by itself.
+export function readTear({ beat, sinceSec }, beats) {
+  if (beat >= beats && sinceSec >= GO_LEAVES_SEC) return { tornBeat: beats, share: Math.min(1, (sinceSec - GO_LEAVES_SEC) / TEAR_SEC) };
+  return { tornBeat: beat - 1, share: beat < 0 ? 1 : Math.min(1, sinceSec / TEAR_SEC) };
+}
 
 // 1 a whole beat ahead, 0 exactly on the beat.
 export const ringShare = (toNextSec, beatGapSec) => Math.max(0, Math.min(1, toNextSec / beatGapSec));

@@ -184,7 +184,7 @@
 
 /* The countdown itself: a price star over the checkout arch, clear of the eight carts below it. 1em is a hundredth
    of the screen's height; the star is about a third of it. */
-.countdown-burst { position: absolute; left: 50%; top: 10.5vh; width: 31em; height: 31em; margin-left: -15.5em; font-size: min(1vh, 1.6vw); }
+.countdown-burst { position: absolute; left: 50%; top: 8.2vh; width: 31em; height: 31em; margin-left: -15.5em; font-size: min(1vh, 1.6vw); }
 .beat-sheet, .beat-half, .beat-shock, .beat-ring { position: absolute; inset: 0; }
 .beat-sheet > svg { position: absolute; inset: 0; }
 .beat-sheet .burst-star { fill: var(--paper); }
@@ -203,7 +203,7 @@
 .beat-half--left { clip-path: polygon(-10% -10%, 52% -10%, 46% 12%, 55% 26%, 45% 42%, 54% 58%, 46% 74%, 53% 88%, 48% 110%, -10% 110%); }
 .beat-half--right { clip-path: polygon(110% -10%, 52% -10%, 46% 12%, 55% 26%, 45% 42%, 54% 58%, 46% 74%, 53% 88%, 48% 110%, 110% 110%); }
 .beat-ring { border: 0.9em solid var(--teal); border-radius: 50%; box-shadow: 0 0 0 0.35em var(--ink), inset 0 0 0 0.35em var(--ink); }
-.beat-key { position: absolute; left: 50%; bottom: -0.7em; min-width: 2.2em; padding: 0.14em 0.5em 0.2em; background: var(--paper); color: var(--ink); border: 0.12em solid var(--ink); border-radius: 0.22em; box-shadow: 0 0.24em 0 var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 5em; line-height: 1; text-align: center; white-space: nowrap; transform: translateX(-50%); }
+.beat-key { position: absolute; left: 50%; bottom: -0.35em; min-width: 2.2em; padding: 0.14em 0.5em 0.2em; background: var(--paper); color: var(--ink); border: 0.12em solid var(--ink); border-radius: 0.22em; box-shadow: 0 0.24em 0 var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 5em; line-height: 1; text-align: center; white-space: nowrap; transform: translateX(-50%); }
 .beat-key.is-hop { background: var(--gold); }
 .beat-key.is-in { transform: translate(-50%, 0.2em); box-shadow: 0 0.04em 0 var(--ink); }
 .beat-key.is-good { background: var(--avocado); color: var(--paper); }

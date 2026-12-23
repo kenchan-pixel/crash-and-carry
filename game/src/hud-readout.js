@@ -11,7 +11,7 @@ const KMH_PER_MS = 3.6;
 function readTapAlong(state) {
   const prompt = readPushPrompt(state);
   const { rockTimer } = state.player.push;
-  return prompt && { ...prompt, tapAgoSec: rockTimer > 0 ? PUSH_START.rockSec - rockTimer : Infinity };
+  return prompt && { ...prompt, tapAgoSec: rockTimer > 0 ? PUSH_START.rockSec - rockTimer : Infinity, toGoSec: state.phase === 'grid' ? state.gridTimer : -state.raceElapsedSec };
 }
 
 export function readHud(state, circuit, houseRules) {
