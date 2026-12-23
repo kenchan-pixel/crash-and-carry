@@ -1,4 +1,4 @@
-// Frozen Vault (Aisle 2 Chiller Loop) ~782m circuit with 6 named corners, EXPRESS shortcut,
+// Frozen Vault (Aisle 2 Chiller Loop) ~800m circuit with 6 named corners, EXPRESS shortcut,
 // 2 icy slip zones, Lap 2+ freezer fog, chest freezer banks, and ~115-load goods layout.
 
 import { FROZEN_VAULT, HEX, PALETTE } from '../tuning.js';
@@ -12,12 +12,12 @@ const RAW_CONTROL_POINTS = [
   { x: -24, z: 108, w: 8.6 },     // Corner 1: CURTAIN BEND entry (EXPRESS splits inside)
   { x: -82, z: 122, w: 8.6 },     // CURTAIN BEND wide apex
   { x: -134, z: 94, w: 8.2 },     // EXPRESS rejoins entering Ice Ess
-  { x: -124, z: 44, w: 7.8 },     // Corner 2: ICE ESS left kick (ice zone 1)
+  { x: -125, z: 42, w: 7.8 },     // Corner 2: ICE ESS left kick (ice zone 1)
   { x: -164, z: 0, w: 8.0 },      // ICE ESS right sweep
   { x: -148, z: -56, w: 7.6 },    // Corner 3: CHEST TURN entry
-  { x: -102, z: -80, w: 7.6 },    // CHEST TURN inner apex (Golden Watermelon!)
-  { x: -136, z: -132, w: 8.2 },   // Corner 4: LONG FROST entry (chest freezer banks)
-  { x: -76, z: -158, w: 8.4 },    // LONG FROST sweeping ice arc (ice zone 2)
+  { x: -117, z: -85, w: 7.6 },    // CHEST TURN inner apex (Golden Watermelon!)
+  { x: -124, z: -136, w: 8.2 },   // Corner 4: LONG FROST entry (chest freezer banks)
+  { x: -77, z: -158, w: 8.4 },    // LONG FROST sweeping ice arc (ice zone 2)
   { x: -14, z: -136, w: 8.0 },    // Corner 5: PEAS sweeping right bend
   { x: 18, z: -84, w: 7.8 },      // Corner 6: THAW chicane entry
   { x: 0, z: -40, w: 8.0 },       // Straighten onto Checkout grid straight
@@ -147,6 +147,7 @@ export function createFrozenVaultCircuit() {
 
   return {
     id: FROZEN_VAULT.id,
+    departmentId: FROZEN_VAULT.id,
     name: FROZEN_VAULT.name,
     subtitle: FROZEN_VAULT.subtitle,
     targetLapSec: FROZEN_VAULT.targetLapSec,

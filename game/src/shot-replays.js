@@ -3,6 +3,7 @@
 //   ?replay=cover            one of SHOT_REPLAYS below
 //   ?replay=cover&seed=N&ticks=N&circuit=id&reverse=1   any other moment
 //   ...&rules=last-basket    the same under another mode's house rules
+//   ?replay=directory        the title screen with the STORE DIRECTORY open
 
 import { EXPRESS_LANE, SIM } from './tuning.js';
 import { createDriverHands, dodgeSlicks, driveToward, findStripAhead, isBoostTime } from './cart-driver.js';
@@ -66,7 +67,7 @@ function countdownTaps(state) {
 }
 
 export function createScriptedInputProvider(mode) {
-  const style = DRIVER_STYLES[mode] ?? DRIVER_STYLES.finish;
+  const style = Object.hasOwn(DRIVER_STYLES, mode) ? DRIVER_STYLES[mode] : DRIVER_STYLES.finish;
   const hands = createDriverHands();
 
   return function pressKeys(sim) {
@@ -94,11 +95,13 @@ export function createScriptedInputProvider(mode) {
   };
 }
 
+export const asksForDirectory = (search = '') => new URLSearchParams(search).get('replay') === 'directory';
+
 export function parseReplayQuery(search = '') {
   const params = new URLSearchParams(search);
   const mode = params.get('replay');
-  if (!mode) return null;
-  const preset = SHOT_REPLAYS[mode] ?? SHOT_REPLAYS.cover;
+  if (!mode || mode === 'directory') return null;
+  const preset = Object.hasOwn(SHOT_REPLAYS, mode) ? SHOT_REPLAYS[mode] : SHOT_REPLAYS.cover;
   const wholeOr = (key, most, fallback) => {
     const value = Number(params.get(key));
     return Number.isInteger(value) && value > 0 && value <= most ? value : fallback;

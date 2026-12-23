@@ -25,7 +25,7 @@ import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 import { createForgetfulStorage } from './save-slot.js';
-import { parseReplayQuery, playReplay } from './shot-replays.js';
+import { asksForDirectory, parseReplayQuery, playReplay } from './shot-replays.js';
 import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
 import { createBestTimes } from './best-times.js';
 import { createGhostRun } from './time-ghost.js';
@@ -88,7 +88,7 @@ const ui = createStoreMenus({
   settingsRoot,
   callbacks: {
     onPlayRace: (opts) => startQuickRace(opts),
-    onPlayCup: (opts) => startCupRace(Boolean(opts?.reset)),
+    onPlayCup: startCupRace,
     onResume: () => resumeRace(),
     onRestart: () => startFreshRace(currentSeed),
     onMainMenu: () => returnToTitle(),
@@ -216,12 +216,13 @@ function startQuickRace(opts = {}) {
   startFreshRace();
 }
 
-function startCupRace(resetCup = false) {
+// Goes on with the Cup that is running, unless the shopper asks for a new one or for another department's.
+function startCupRace({ reset = false, cupId = null } = {}) {
   currentRaceMode = 'cup';
   const prog = ui.loadProgress();
   let cup = prog.cup;
-  if (resetCup || !cup || !cup.active || cup.finished) {
-    cup = { ...createCupState(), active: true };
+  if (reset || !cup?.active || cup.finished || (cupId && cup.cupId !== cupId)) {
+    cup = { ...createCupState(cupId ?? (reset ? undefined : cup?.cupId)), active: true };
     ui.saveProgress({ cup });
   }
   const ev = getCurrentCupEvent(cup);
@@ -237,7 +238,7 @@ function leaveReplay() {
 
 function continueFromReceipt() {
   if (replayReq) return leaveReplay();
-  if (currentRaceMode === 'cup') startCupRace(false);
+  if (currentRaceMode === 'cup') startCupRace();
   else startFreshRace();
 }
 
@@ -420,6 +421,7 @@ if (replayReq) {
   });
 } else {
   returnToTitle();
+  if (asksForDirectory(window.location.search)) ui.openCard('directory');
 
   function frame(nowMs) {
     requestAnimationFrame(frame);

@@ -93,11 +93,11 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         lapClock.crossLine(sim.state.raceElapsedSec);
         audio.startMusic(ev.lap);
         const lap2Note =
-          sim.state.circuit.id === 'frozen-vault'
+          sim.state.circuit.departmentId === 'frozen-vault'
             ? 'FREEZER MIST ROLLING IN!'
-            : sim.state.circuit.id === 'loading-bay'
+            : sim.state.circuit.departmentId === 'loading-bay'
               ? 'DOUBLE FORKLIFTS ACTIVE!'
-              : sim.state.circuit.id === 'closing-bell'
+              : sim.state.circuit.departmentId === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
         const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;

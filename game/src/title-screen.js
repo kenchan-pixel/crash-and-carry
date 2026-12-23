@@ -1,12 +1,14 @@
 // Title screen: the front page of this week's STACKLEBY flyer.
 
 import { CIRCUIT_LIST } from './circuits/index.js';
-import { CUP_SCHEDULE } from './cup-progress.js';
+import { CUP_SCHEDULE, STORE_CUP } from './cup-progress.js';
+import { departmentOf } from './circuits/departments.js';
 import { getAlbumSummary } from './goods-album.js';
 import { goodsPicture } from './goods-pictures.js';
 import { THROW_EFFECTS } from './next-item-card.js';
 import { priceBurst } from './price-burst.js';
 import { dollars, findParts, print, stopwatch } from './price-lettering.js';
+import { TRACK_PICKER, createTrackPicker } from './track-picker.js';
 import { GOODS_CATALOG } from './tuning.js';
 
 function offerCard(goodId) {
@@ -15,10 +17,6 @@ function offerCard(goodId) {
       <div class="offer-picture">${goodsPicture(goodId)}</div>
       <div class="offer-words"><b>${name}</b><span class="offer-price">${dollars(GOODS_CATALOG[goodId].price)}</span><span>${effect}</span></div>
     </div>`;
-}
-
-function departmentCoupon({ id, name, tag }, i) {
-  return `<button type="button" class="department-coupon" data-department="${id}"><i>AISLE ${i + 1}</i><b>${name}</b><span>${tag}</span></button>`;
 }
 
 const FRONT_PAGE = `
@@ -32,9 +30,11 @@ const FRONT_PAGE = `
         <button type="button" class="print-btn print-btn--teal cup-btn" data-part="cup"><b>5-RACE CUP</b><span data-part="cupNote"></span></button>
         <button type="button" class="print-btn new-cup-btn" data-part="newCup">NEW<br>CUP</button>
       </div>
-      <div class="flyer-departments">
-        <div class="departments-head"><span>PICK A DEPARTMENT</span><button type="button" class="reverse-btn" data-part="reverse"></button></div>
-        <div class="department-row" data-part="departments">${CIRCUIT_LIST.map(departmentCoupon).join('')}</div>
+      <div class="flyer-tracks">
+        <div class="tracks-head"><p data-part="question"></p>
+          <button type="button" class="reverse-btn" data-card="directory">STORE DIRECTORY: ALL ${CIRCUIT_LIST.length}</button>
+          <button type="button" class="reverse-btn" data-part="reverse"></button></div>
+        ${TRACK_PICKER}
       </div>
       <div class="flyer-links">
         <button type="button" class="print-btn print-btn--mustard" data-card="howToPlay">HOW TO PLAY</button>
@@ -53,12 +53,17 @@ const FRONT_PAGE = `
 export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, onOpenCard }) {
   root.innerHTML = FRONT_PAGE;
   const parts = findParts(root);
-  const coupons = [...parts.departments.children];
   let circuitId = CIRCUIT_LIST[0].id;
   let reverse = false;
+  const picker = createTrackPicker(parts, pickTrack);
+
+  function pickTrack(id) {
+    circuitId = id;
+    showChoice();
+  }
 
   function showChoice() {
-    for (const coupon of coupons) coupon.setAttribute('aria-pressed', coupon.dataset.department === circuitId);
+    picker.show(circuitId);
     const { name } = CIRCUIT_LIST.find((circuit) => circuit.id === circuitId);
     print(parts.startNote, `${name}${reverse ? ' REVERSE' : ''} · 3 LAPS`);
     print(parts.reverse, `REVERSE ${reverse ? 'ON' : 'OFF'}`);
@@ -67,10 +72,16 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     print(parts.timeTrialNote, `3 LAPS ALONE · ${best ? `BEST ${stopwatch(best.time)}` : 'NO TIME YET'}`);
   }
 
+  function isCupRunning() {
+    const { cup } = progress.load();
+    return cup.active && !cup.finished;
+  }
+
   function showRecords() {
     const { cup, album, bestTotalDue } = progress.load();
-    const cupRunning = cup.active && !cup.finished;
-    print(parts.cupNote, cupRunning ? `CONTINUE RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
+    const cupRunning = isCupRunning();
+    const cupName = cup.cupId === STORE_CUP ? 'CONTINUE' : departmentOf(cup.cupId).name;
+    print(parts.cupNote, cupRunning ? `${cupName} RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
     parts.newCup.hidden = !cupRunning;
     const { unlockedCount, totalCount } = getAlbumSummary(album);
     print(parts.album, `${unlockedCount}/${totalCount}`);
@@ -82,18 +93,18 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   parts.start.addEventListener('click', start);
   parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
   parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
-  parts.cup.addEventListener('click', () => onCup({ reset: false }));
+  parts.cup.addEventListener('click', () => onCup({ cupId: isCupRunning() ? null : STORE_CUP }));
   parts.newCup.addEventListener('click', () => onCup({ reset: true }));
   parts.reverse.addEventListener('click', () => { reverse = !reverse; showChoice(); });
-  for (const coupon of coupons) {
-    coupon.addEventListener('click', () => { circuitId = coupon.dataset.department; showChoice(); });
-  }
   for (const link of root.querySelectorAll('[data-card]')) {
     link.addEventListener('click', () => onOpenCard(link.dataset.card));
   }
 
   return {
     start,
+    pickTrack,
+    pickedTrack: () => circuitId,
+    focusStart: () => parts.start.focus(),
     show() {
       showChoice();
       showRecords();

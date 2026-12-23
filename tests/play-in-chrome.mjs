@@ -117,10 +117,14 @@ function printHotFunctions({ nodes, samples, timeDeltas }) {
 let failed = false;
 for (const [index, department] of departments.entries()) {
   if (index > 0) { await send('Page.reload'); await sleep(4000); }
-  // The START button names the chosen department too, so look only at the department coupons.
+  // The START button names the chosen track too, so look only at the printed maps, one department after another.
   const picked = await run(`(() => {
-    const coupon = [...document.querySelectorAll('[data-department]')].find((el) => el.textContent.toUpperCase().includes(${JSON.stringify(department)}));
-    coupon?.click(); return Boolean(coupon); })()`);
+    for (const tab of document.querySelectorAll('[data-department]')) {
+      tab.click();
+      const map = [...document.querySelectorAll('.map-card')].find((el) => el.textContent.toUpperCase().includes(${JSON.stringify(department)}));
+      if (map) { map.click(); return true; }
+    }
+    return false; })()`);
   await clickButton(process.env.START ?? 'START');
   await sleep(600);
   await run(handsFor((process.env.STYLES ?? '').split(',')[index] || 'finish'));
