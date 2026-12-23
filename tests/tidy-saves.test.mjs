@@ -34,6 +34,7 @@ test('a damaged Cup shows only the shoppers of the store', () => {
 
 test('any seed tears off a goal, and only whole numbers in an address count', () => {
   for (const seed of [0, 1, 2 ** 31, 2 ** 32 - 1, Number.MAX_SAFE_INTEGER]) assert.ok(goalForSeed(seed).id);
+  assert.equal(parseReplayQuery('?replay=constructor').seed, SHOT_REPLAYS.cover.seed);
   for (const bad of ['1.5', '-3', '1e400', 'x', '99999999999999999999']) {
     const { seed, targetTicks } = parseReplayQuery(`?replay=cover&seed=${bad}&ticks=${bad}`);
     assert.deepEqual([seed, targetTicks], [SHOT_REPLAYS.cover.seed, SHOT_REPLAYS.cover.ticks]);
