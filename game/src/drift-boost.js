@@ -1,7 +1,7 @@
 // Drifting: a hop, a slide along an arc with the nose turned into the bend, three charge tiers and the
 // kick on release. Also keeps every speed boost a cart is living on, whatever gave it.
 
-import { DRIFT } from './tuning.js';
+import { DRIFT } from './physics-tuning.js';
 
 const SLIDE_IN_PER_SEC = 10;
 const SNAP_BACK_PER_SEC = 20;

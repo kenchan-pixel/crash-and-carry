@@ -2,7 +2,7 @@
 // Every part gives a little and costs a little, and none of them ever adds top speed.
 // Each list below reads by level: [no part, level 1, level 2, level 3].
 
-import { CART, SPIN_AND_DROP } from './tuning.js';
+import { CART, SPIN_AND_DROP } from './physics-tuning.js';
 
 const WHEELS = { cornerGrip: [0, 0.01, 0.02, 0.03], extraSpinSec: [0, 0.02, 0.04, 0.05] };
 const BASKET = { extraLoad: [0, 1, 2, 3] }; // costs nothing by itself: what is in it slows the cart

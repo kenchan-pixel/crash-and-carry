@@ -2,7 +2,7 @@
 // launch faster, a missed one costs nothing else. After a spin there is a shorter run and no beat to hit.
 
 import { applyBoost } from './drift-boost.js';
-import { CART, SIM } from './tuning.js';
+import { CART, SIM } from './physics-tuning.js';
 
 export const PUSH_START = Object.freeze({
   tapWindowSec: 0.2, // either side of a beep

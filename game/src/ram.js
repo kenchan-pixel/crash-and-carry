@@ -2,7 +2,7 @@
 // The good lies on the floor for whoever comes by first. Nobody spins from a ram.
 
 import { getGoodPrice, popTopItem } from './cart-load.js';
-import { RAM } from './tuning.js';
+import { RAM } from './physics-tuning.js';
 
 // The launch everybody gets at GO fades and does not count: the whole grid would ram itself apart.
 const isCharging = ({ drift, push }) => push.mode === 'seated' && drift.boosts.some((boost) => !boost.fades);

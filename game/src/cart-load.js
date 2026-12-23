@@ -1,6 +1,7 @@
 // Basket inventory & physical load penalties (0..20 load cap, stack-order LIFO throw/drop).
 
-import { CART, GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER, SPIN_AND_DROP } from './tuning.js';
+import { CART, SPIN_AND_DROP } from './physics-tuning.js';
+import { GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER } from './goods-catalog.js';
 
 export function getGoodSpec(goodId) {
   const spec = GOODS_CATALOG[goodId];

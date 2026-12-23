@@ -2,7 +2,7 @@
 // 1st across = x5; once 1st crosses, everyone else starts at x3 and drops 0.5/sec down to x1.
 // What the race shows before that is worked out in live-totals.js with the same rule.
 
-import { MULTIPLIER } from './tuning.js';
+import { MULTIPLIER } from './physics-tuning.js';
 
 export function computeCheckoutMultiplier(elapsedSinceFirstSec, isFirstAcross) {
   if (isFirstAcross) return MULTIPLIER.firstAcross;

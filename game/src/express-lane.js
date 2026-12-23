@@ -1,6 +1,6 @@
 // Weight-gated EXPRESS shortcut corridor (<= 8 load allowed, > 8 blocked by barrier).
 
-import { CART, EXPRESS_LANE } from './tuning.js';
+import { CART, EXPRESS_LANE } from './physics-tuning.js';
 import { getBasketLoad } from './cart-load.js';
 
 function distToSegment(px, pz, ax, az, bx, bz) {

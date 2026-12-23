@@ -1,6 +1,6 @@
 // Slipstream: a cart tucked in close behind another one is pulled along, harder the longer it stays there.
 
-import { SLIPSTREAM } from './tuning.js';
+import { SLIPSTREAM } from './physics-tuning.js';
 
 function isTuckedInBehind(racer, other) {
   if (other === racer || other.finished || other.speed < SLIPSTREAM.leastSpeed) return false;

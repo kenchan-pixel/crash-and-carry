@@ -2,7 +2,7 @@
 // slowly by itself, faster the further back a cart is. One press lets a third of it out as a boost.
 
 import { applyBoost } from './drift-boost.js';
-import { FIZZ } from './tuning.js';
+import { FIZZ } from './physics-tuning.js';
 
 const LANDED_HITS = new Set(['spin-hit', 'oil-slip', 'flour-cloud', 'tp-snag', 'ram']);
 
