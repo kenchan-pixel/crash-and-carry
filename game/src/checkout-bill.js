@@ -23,9 +23,10 @@ export function writeBill(state, circuit, houseRules, progressBefore = { totalSt
   const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
   const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
   // Stamps and the shopping list are for shoppers who reach the checkout.
-  const { timedOut } = state.player;
-  const shoppingListDone = !timedOut && !state.player.outAfterLap && state.shoppingList.isDone(state.player);
-  const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
+  const { timedOut, outAfterLap } = state.player;
+  const checkedOut = !timedOut && !outAfterLap;
+  const shoppingListDone = checkedOut && state.shoppingList.isDone(state.player);
+  const stampsEarned = !checkedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
   const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
   const stampView = getStampCardView({
     ...progressBefore,

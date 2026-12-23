@@ -8,6 +8,7 @@ import { createRaceSimulation } from '../game/src/race-rules.js';
 import { createSeededRandom } from '../game/src/seeded-random.js';
 import { createShelfStock, restockShelves, verifyGoodsConservation } from '../game/src/shelf-stock.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
+import { createStoreMusic } from '../game/src/sound/store-music.js';
 import { SIM } from '../game/src/tuning.js';
 
 const LONGEST_RACE_TICKS = 60 * 300;
@@ -148,4 +149,38 @@ test('a normal race knows nothing about counts and never refills a shelf', () =>
   assert.equal('restockedCount' in sim.state.stock, false);
   assert.equal(sim.state.totalLaps, 3);
   assert.equal(sim.state.racers.length, 8);
+});
+
+test('a shopper sent home with goods earns no stamps', () => {
+  const sim = openRace(500);
+  const pressKeys = createScriptedInputProvider('finish');
+  while (sim.state.phase !== 'finished') sim.step(pressKeys(sim), SIM.fixedDt);
+  const receipt = sim.getReceiptData();
+  assert.ok(receipt.outAfterLap && receipt.totalDue >= 100, 'this seed goes home with a basket worth a stamp');
+  assert.equal(receipt.stampsEarned, 0);
+});
+
+test('the store music keeps playing real notes on every lap there is', () => {
+  const param = { setTargetAtTime() {} };
+  globalThis.GainNode = class {
+    gain = param;
+    connect() {}
+  };
+  const ctx = { currentTime: 0 };
+  let notes = 0;
+  const check = (out, sound) => {
+    notes += 1;
+    for (const [name, value] of Object.entries(sound)) if (typeof value === 'number') assert.ok(Number.isFinite(value), `${name} on lap ${lap}`);
+  };
+  let lap = 1;
+  const music = createStoreMusic(ctx, { tone: check, noise: check }, {});
+  for (; lap <= LAST_BASKET.laps; lap++) {
+    const before = notes;
+    for (let i = 0; i < 60; i++) {
+      ctx.currentTime += 0.05;
+      music.follow(lap);
+    }
+    assert.ok(notes > before + 20, `lap ${lap} is silent`);
+  }
+  delete globalThis.GainNode;
 });
