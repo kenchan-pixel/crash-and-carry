@@ -120,6 +120,56 @@ test('nobody waits longer than the count allows for a parked player, who gets la
   assert.equal(sim.getReceiptData().outAfterLap, 1);
 });
 
+test('a player with a light basket is warned on the way round and told on the receipt what was missing', () => {
+  const sim = openRace(9);
+  const drive = createScriptedInputProvider('beginner');
+  const seen = [];
+  while (sim.state.phase !== 'finished') {
+    // Drops everything it picks up, so the basket stays too light
+    for (const event of sim.step({ ...drive(sim), useItem: sim.state.tick % 2 === 0 }, SIM.fixedDt)) {
+      if (event.type === 'basket-in-danger') seen.push(event);
+      if (event.type === 'baskets-counted' && event.out.some((cart) => cart.isPlayer)) seen.push(event);
+    }
+  }
+  assert.equal(seen[0].type, 'basket-in-danger');
+  assert.ok(seen[0].needs > 0);
+  assert.equal(seen.at(-1).type, 'baskets-counted');
+  assert.equal(seen.filter(({ type, round }) => type === 'basket-in-danger' && round === seen.at(-1).round).length, 1);
+  const { neededToStay, goodsValue } = sim.getReceiptData();
+  assert.ok(neededToStay > goodsValue, `${neededToStay} needed, had ${goodsValue}`);
+});
+
+test('rolling back over the line at the start does not use up the warning', () => {
+  const sim = openRace(9);
+  const { totalLength } = sim.state.circuit.spline;
+  const drive = createScriptedInputProvider('beginner');
+  const warnings = [];
+  while (sim.state.phase !== 'finished') {
+    const isReversing = sim.state.raceElapsedSec < 6;
+    const input = isReversing ? { ...PARKED, brake: 1 } : { ...drive(sim), useItem: sim.state.tick % 2 === 0 };
+    for (const event of sim.step(input, SIM.fixedDt)) {
+      if (event.type === 'basket-in-danger') warnings.push({ round: event.round, raced: sim.state.player.totalProgress });
+    }
+  }
+  assert.ok(warnings.length > 0);
+  for (const { round, raced } of warnings) assert.ok(raced >= totalLength * (round - 1 + LAST_BASKET.warnAfter), `round ${round} after ${raced} m`);
+});
+
+test('a cart further along stays with an equal basket, one further back needs a dollar more', () => {
+  const sim = openRace(9);
+  while (sim.state.phase === 'grid') sim.step(PARKED, SIM.fixedDt);
+  const { racers, player } = sim.state;
+  const soda = { goodId: 'soda' };
+  for (const racer of racers) racer.basket.items = racer === player ? [] : [soda];
+  const needsAt = (progress) => {
+    player.totalProgress = progress;
+    return sim.getHudSnapshot().gapText;
+  };
+  const price = getBasketValue({ items: [soda] });
+  assert.equal(needsAt(1000), `NEED $${price} MORE`);
+  assert.equal(needsAt(-1000), `NEED $${price + 1} MORE`);
+});
+
 test('carts sent home stay parked and are never hit again', () => {
   const sim = openRace(3);
   const pressKeys = createScriptedInputProvider('finish');

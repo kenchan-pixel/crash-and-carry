@@ -137,17 +137,16 @@ export const EXPRESS_LANE = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  chaseBack: 6.0,
-  chaseHeight: 2.75,
+  chaseBack: 6.4, // standing still; the camera moves in as the lens opens, so the cart keeps its size
+  chaseHeight: 3.45,
   chaseLookAhead: 9.0,
-  lookHeight: 1.25,
-  speedBack: 0.7, // metres the cart runs ahead at top speed
-  boostPullBack: 1.3,
+  lookHeight: 0.1,
+  boostPullBack: 1.0,
   yawPerSec: 9,
   lookIntoBendSec: 0.16,
-  baseFov: 62,
-  topSpeedFov: 74,
-  boostFov: 86,
+  baseFov: 58,
+  topSpeedFov: 70,
+  boostFov: 81,
   calmFov: 66,
   fullBoost: 9, // m/s of boost that opens the lens all the way
   speedBuzz: 0.012,
@@ -157,8 +156,8 @@ export const CAMERA = Object.freeze({
   driftLateralShift: 0.7,
   tallStackHeightBonus: 0.35,
   tallStackThreshold: 12,
-  gridBack: 8.0,
-  gridHeight: 4.9,
+  gridBack: 9.4,
+  gridHeight: 5.3,
   gridRight: 2.9,
   finishFront: 7.6,
   finishHeight: 2.5,

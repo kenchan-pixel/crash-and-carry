@@ -8,8 +8,8 @@ import { createSpeedStreaks } from './speed-streaks.js';
 
 const RIBBONS_PER_CART = 2;
 const MAX_RIBBONS = 16;
-const LINES = 22;
-const SLIP_LINES = 10;
+const LINES = 14;
+const SLIP_LINES = 8;
 const MOST_LINES = 64;
 // Flame edge as [sideways, backwards] in metres
 const FLAME = [
@@ -67,8 +67,8 @@ export function createBoostFlames() {
   function drawSpeedLines(racer, clock) {
     for (let i = 0; i < LINES; i++) {
       const run = (scatter(i) + clock * (1.7 + scatter(i + 0.4))) % 1;
-      const side = (i % 2 ? 1 : -1) * (1.7 + scatter(i + 0.2) * 3.2);
-      streaks.draw(racer, side, 0.15 + scatter(i + 0.7) * 2.7, 9 - run * 13, 1.6 + scatter(i + 0.9) * 2.6, 0.055, HEX.ink);
+      const side = (i % 2 ? 1 : -1) * (2.3 + scatter(i + 0.2) * 2.8);
+      streaks.draw(racer, side, 0.12 + scatter(i + 0.7) * 1.5, 9 - run * 13, 1.6 + scatter(i + 0.9) * 2.6, 0.055, HEX.ink);
     }
   }
 
@@ -78,7 +78,7 @@ export function createBoostFlames() {
       const run = (scatter(i + 0.1) + clock * (2.1 + scatter(i + 0.6))) % 1;
       const round = ((i + 0.5) / SLIP_LINES) * Math.PI;
       const bulge = 1 + 0.35 * Math.sin(run * Math.PI);
-      streaks.draw(racer, Math.cos(round) * 1.35 * bulge, 0.3 + Math.sin(round) * 1.9 * bulge, 3.4 - run * 5.4, 1.5 * racer.slipstream, 0.045, i % 3 ? HEX.teal : HEX.paper);
+      streaks.draw(racer, Math.cos(round) * 1.7 * bulge, 0.3 + Math.sin(round) * 2 * bulge, 5 - run * 5, 2.4 * racer.slipstream, 0.03, i % 3 ? HEX.teal : HEX.paper);
     }
   }
 

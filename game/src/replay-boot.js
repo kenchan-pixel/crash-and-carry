@@ -21,6 +21,7 @@ export function runReplayMode(ctx, session) {
   const showReplayTick = (events, dt) => {
     if (events.length > 0) session.handleRaceEvents(events);
     session.showRace(dt, events);
+    session.refreshHud(dt); // tick by tick, so that a notice stays up for as long as it does in play
     chaseCamera.update(session.getCameraMode(false), ctx.sim.state.player, ctx.circuit, dt);
   };
   playReplay(ctx.sim, replayReq, {

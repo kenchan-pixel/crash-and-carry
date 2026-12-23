@@ -78,7 +78,7 @@ export function createChaseCamera(camera) {
       const ahead = gone + (frontSlot ? 6 : 14);
       const lookX = (frontSlot ? (refX + frontSlot.x) * 0.5 : refX) + fwdX * ahead;
       const lookZ = (frontSlot ? (refZ + frontSlot.z) * 0.5 : refZ) + fwdZ * ahead;
-      targetLook.set(lookX, 1.5, lookZ);
+      targetLook.set(lookX, 0.4, lookZ);
       targetFov = CAMERA.baseFov;
       return;
     }
@@ -148,7 +148,9 @@ export function createChaseCamera(camera) {
 
     const [fwdX, fwdZ] = [Math.sin(ride.yaw), Math.cos(ride.yaw)];
     const [rightX, rightZ] = [-fwdZ, fwdX];
-    const back = CAMERA.chaseBack + CAMERA.speedBack * pace + ride.pullBack;
+    // A wide lens shrinks what is close: move in with it, so only the aisle rushes away and the cart stays big.
+    const lens = Math.tan((CAMERA.baseFov * Math.PI) / 360) / Math.tan((currentFov * Math.PI) / 360);
+    const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack;
     targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall, z - fwdZ * back + rightZ * ride.lateral);
     targetLook.set(
       x + fwdX * CAMERA.chaseLookAhead + rightX * ride.lateral * 0.5,

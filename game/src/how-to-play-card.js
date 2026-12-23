@@ -4,7 +4,7 @@ import { goodsPicture } from './goods-pictures.js';
 import { keyName } from './key-bindings.js';
 import { priceBurst } from './price-burst.js';
 import { isTouchDevice } from './touch-controls.js';
-import { EXPRESS_LANE } from './tuning.js';
+import { EXPRESS_LANE, GOODS_CATALOG } from './tuning.js';
 
 function listKeys(bindings) {
   const key = (control) => keyName(bindings[control][0]);
@@ -12,7 +12,7 @@ function listKeys(bindings) {
   return [
     [`${go} ${key('left')} ${key('brake')} ${key('right')}`, 'DRIVE, STEER, BRAKE'], [`HOLD ${drift}`, 'DRIFT, LET GO TO SHOOT OUT'],
     [key('boost'), 'POP THE BOTTLE: BOOST'], [`${key('throw')} / CLICK`, 'THROW THE TOP GOOD'],
-    [`${key('swap')} / WHEEL`, 'SWAP TO ANOTHER GOOD'], [`${key('brake')} + ${key('throw')}`, 'THROW BEHIND YOU'],
+    [`${key('swap')} / WHEEL`, 'SWAP TO ANOTHER GOOD'], [`${key('brake')} + ${key('throw')}`, 'MELON OR TURKEY: BEHIND YOU'],
     [`${key('pause')}  ${key('restart')}`, 'PAUSE, RESTART'], [key('horn'), 'HORN'],
   ];
 }
@@ -20,9 +20,10 @@ function listKeys(bindings) {
 const THUMB_PADS = [
   ['ARROWS', 'STEER (THE CART DRIVES ITSELF)'], ['HOLD DRIFT', 'DRIFT, LET GO TO SHOOT OUT'],
   ['BOOST', 'POP THE BOTTLE FOR SPEED'], ['THROW', 'THROW THE TOP GOOD'],
-  ['TAP THE GOODS CARD', 'SWAP TO ANOTHER GOOD'], ['PULL THROW DOWN', 'THROW BEHIND YOU'],
+  ['TAP THE GOODS CARD', 'SWAP TO ANOTHER GOOD'], ['PULL THROW DOWN', 'MELON OR TURKEY: BEHIND YOU'],
 ];
 
+const goodUse = ({ id, shortLabel, does }) => `<li>${goodsPicture(id)}<span><b>${shortLabel}</b> ${does}</span></li>`;
 const trick = (title, text) => `<li><b>${title}</b> ${text}</li>`;
 
 export const howToPlayCard = {
@@ -39,6 +40,7 @@ export const howToPlayCard = {
         <div class="rule"><div class="rule-picture">${goodsPicture('watermelon')}</div><b>2. THROW THEM</b><p>EVERY GOOD IS A WEAPON. THROW IT AND ITS PRICE IS GONE.</p></div>
         <div class="rule"><div class="rule-picture rule-burst">${priceBurst()}<b>×5</b></div><b>3. CHECK OUT</b><p>GOODS × 5 IF YOU CROSS FIRST. ×3 AND FALLING FOR THE REST.</p></div>
       </div>
+      <ul class="goods-uses">${Object.values(GOODS_CATALOG).map(goodUse).join('')}</ul>
       <p class="rule-note">THE HIGHEST TOTAL DUE WINS, NOT THE FASTEST CART.</p>
       <div class="key-list${isTouchDevice ? ' key-list--thumbs' : ''}">${keys.join('')}</div>
       <ul class="trick-list">

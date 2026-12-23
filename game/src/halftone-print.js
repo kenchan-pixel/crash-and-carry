@@ -146,7 +146,7 @@ void main() {
   #endif
   // The shop prints paler with distance; carts and goods never do, so racers stand out from full shelves.
   float metresAway = 1.0 / gl_FragCoord.w;
-  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight, 0.46 * smoothstep(10.0, 60.0, metresAway));
+  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight, 0.26 * smoothstep(16.0, 80.0, metresAway));
   #include <opaque_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

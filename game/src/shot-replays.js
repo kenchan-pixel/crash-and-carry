@@ -13,10 +13,9 @@ import { readPushPrompt } from './push-start.js';
 import { racingLineOf } from './racing-line.js';
 
 export const SHOT_REPLAYS = Object.freeze({
-  cover: Object.freeze({ circuitId: 'fresh-hall', seed: 406, ticks: 2481 }),
+  cover: Object.freeze({ circuitId: 'milk-run', seed: 39, ticks: 2093 }),
   grid: Object.freeze({ circuitId: 'loading-bay', seed: 1977, ticks: 192 }),
-  melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
-  ice: Object.freeze({ circuitId: 'frozen-vault', seed: 210, ticks: 2586 }),
+  melon: Object.freeze({ circuitId: 'double-scoop', seed: 171, ticks: 1169 }),
   finish: Object.freeze({ circuitId: 'closing-bell', seed: 12, ticks: 9000 }),
 });
 

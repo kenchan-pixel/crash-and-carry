@@ -18,6 +18,7 @@ export const LAST_BASKET = Object.freeze({
   cartsOutPerCount: 2,
   countWaitSec: 12, // after the first cart of a lap crosses, the others have this long to follow
   restockShare: 0.5,
+  warnAfter: 0.4, // share of a lap: a player who would go home now still has road left to fill up
   rivalAppetite: 14, // rivals who shop light in a normal race would only ever lose here
 });
 
@@ -58,12 +59,31 @@ export function createLastBasket() {
   function openRace(state) {
     for (const racer of state.racers) if (!racer.isPlayer) racer.spec = hungrier(racer.spec);
     // round: the lap whose baskets are counted next. knockedOut: worst place first.
-    state.lastBasket = { round: 1, countStartedAt: null, knockedOut: [] };
+    state.lastBasket = { round: 1, countStartedAt: null, knockedOut: [], warnedRound: 0 };
+  }
+
+  // What a cart that would go home must be worth to stay: as much as the lightest basket that is safe,
+  // and a dollar more unless it is further along than that cart, because then it wins the tie.
+  function worthToStay(state, racer) {
+    const lightestSafe = lowestBaskets(state.racers)[LAST_BASKET.cartsOutPerCount];
+    return getBasketValue(lightestSafe.basket) + (racer.totalProgress > lightestSafe.totalProgress ? 0 : 1);
+  }
+
+  // Once a lap, so that nobody is sent home without having heard why.
+  function warnPlayer(state) {
+    const { lastBasket: count, player, circuit } = state;
+    if (count.warnedRound === count.round || player.finished || player.lap !== count.round) return;
+    // Distance raced, not the spot on the track: a cart rolling back over the line at the start stands near its end.
+    const warnFrom = circuit.spline.totalLength * (count.round - 1 + LAST_BASKET.warnAfter);
+    if (player.totalProgress < warnFrom || !cartsInDanger(state.racers).includes(player)) return;
+    count.warnedRound = count.round;
+    state.eventsQueue.push({ type: 'basket-in-danger', round: count.round, needs: worthToStay(state, player) - getBasketValue(player.basket) });
   }
 
   function afterTick(state) {
     const count = state.lastBasket;
     if (count.round >= LAST_BASKET.laps) return;
+    warnPlayer(state);
     const across = state.racers.filter((racer) => racer.lap > count.round).length;
     if (across === 0) return;
     if (count.countStartedAt === null) {
@@ -77,6 +97,7 @@ export function createLastBasket() {
   function sendHomeLowest(state) {
     const count = state.lastBasket;
     const out = cartsInDanger(state.racers);
+    for (const racer of out) racer.neededToStay = worthToStay(state, racer);
     for (const racer of out) {
       const place = state.racers.length;
       parkForGood(racer);
@@ -130,7 +151,7 @@ export function createLastBasket() {
     const isInDanger = order.indexOf(player) < LAST_BASKET.cartsOutPerCount;
     fields.lastBasket.playerInDanger = isInDanger;
     if (isInDanger) {
-      fields.gapText = `NEED $${getBasketValue(order[LAST_BASKET.cartsOutPerCount].basket) - playerValue + 1} MORE`;
+      fields.gapText = `NEED $${worthToStay(state, player) - playerValue} MORE`;
     } else {
       const lead = playerValue - getBasketValue(order[LAST_BASKET.cartsOutPerCount - 1].basket);
       fields.gapText = lead > 0 ? `SAFE BY $${lead}` : 'TIED: STAY AHEAD';
@@ -139,7 +160,7 @@ export function createLastBasket() {
   }
 
   function receiptFields(state) {
-    return { mode: 'last-basket', outAfterLap: state.player.outAfterLap ?? null };
+    return { mode: 'last-basket', outAfterLap: state.player.outAfterLap ?? null, neededToStay: state.player.neededToStay ?? null };
   }
 
   return rules;

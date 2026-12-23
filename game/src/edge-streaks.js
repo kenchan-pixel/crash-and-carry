@@ -19,10 +19,10 @@ void main() {
   vNumber = number;
   float angle = (number + scatter(number)) / ${STREAKS.toFixed(1)} * 6.28318;
   // position.x runs 0 (point) to 1 (rim), position.y is half the width
-  float point = mix(1.3, 0.74 + scatter(number + 7.0) * 0.36, sqrt(uStrength));
+  float point = mix(1.35, 0.92 + scatter(number + 7.0) * 0.3, sqrt(uStrength));
   float shown = step(scatter(number + 3.0), 0.25 + uStrength * 0.75);
   float reach = mix(point, 1.6, position.x);
-  float width = position.y * position.x * (0.008 + 0.024 * scatter(number + 11.0)) * (0.6 + uStrength * 1.1) * shown;
+  float width = position.y * position.x * (0.014 + 0.05 * scatter(number + 11.0)) * (0.6 + uStrength * 1.1) * shown;
   vec2 along = vec2(cos(angle), sin(angle));
   // An ellipse that touches the middle of all four sides of the picture; its centre is where the aisle vanishes.
   gl_Position = vec4(along * reach + vec2(-along.y, along.x) * width + vec2(0.0, 0.06), 0.0, 1.0);

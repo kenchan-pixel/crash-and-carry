@@ -65,7 +65,7 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
         s.hitIds.add(target.id);
         if (target.shieldActive) {
           target.shieldActive = false;
-          events.push({ type: 'shield-block', racerId: target.id, isPlayer: target.isPlayer, x: target.x, z: target.z });
+          events.push({ type: 'shield-block', racerId: target.id, attackerId: s.ownerId, isPlayer: target.isPlayer, x: target.x, z: target.z });
         } else if (s.kind === 'flour') {
           target.slowTimer = Math.max(target.slowTimer, SPIN_AND_DROP.flourSlowDurationSec);
           target.slowFactor = Math.min(target.slowFactor, SPIN_AND_DROP.flourSlowFactor);
@@ -120,7 +120,7 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
         tr.hitIds.add(target.id);
         if (target.shieldActive) {
           target.shieldActive = false;
-          events.push({ type: 'shield-block', racerId: target.id, isPlayer: target.isPlayer, x: target.x, z: target.z });
+          events.push({ type: 'shield-block', racerId: target.id, attackerId: owner.id, isPlayer: target.isPlayer, x: target.x, z: target.z });
         } else {
           target.slowTimer = Math.max(target.slowTimer, SPIN_AND_DROP.tpSlowDurationSec);
           target.slowFactor = Math.min(target.slowFactor, SPIN_AND_DROP.tpSlowFactor);

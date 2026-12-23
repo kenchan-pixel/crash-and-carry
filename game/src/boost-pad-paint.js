@@ -13,6 +13,7 @@ const MARCH_PER_SEC = 2.4; // arrows
 const WORDS_LONG = 1.5;
 const MOST_STRIPS = 6;
 const SIGN_HEIGHT = 2.9;
+const SIGN_FOLDS = [9, 17]; // metres from the eye: gone at the first, full size at the second, so it never hides a cart
 
 function arrowGeometry() {
   const layer = (grow, hex, y) => {
@@ -89,7 +90,7 @@ export function createBoostPadPaint() {
     strips.add(runner.toMesh(plain, { receiveShadow: true }), words.toMesh(wordsMaterial, { receiveShadow: true }));
   }
 
-  function march(clock) {
+  function march(clock, eye) {
     let count = 0;
     for (const { x, z, outX, outZ, heading } of frames) {
       turn.setFromAxisAngle(up, heading + Math.PI);
@@ -103,8 +104,9 @@ export function createBoostPadPaint() {
       }
       const beat = Math.abs(Math.sin(clock * 5));
       arrows.setColorAt(count, inks[0]);
+      const unfolded = THREE.MathUtils.smoothstep(Math.hypot(eye.x - x, eye.z - z), ...SIGN_FOLDS);
       spot.set(x - outX * LONG * 0.4, SIGN_HEIGHT + beat * 0.35, z - outZ * LONG * 0.4);
-      arrows.setMatrixAt(count++, matrix.compose(spot, turn.multiply(standing), size.setScalar(0.8)));
+      arrows.setMatrixAt(count++, matrix.compose(spot, turn.multiply(standing), size.setScalar(0.8 * unfolded)));
     }
     arrows.count = count;
     arrows.instanceMatrix.needsUpdate = true;

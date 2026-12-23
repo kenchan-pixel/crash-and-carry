@@ -4,12 +4,12 @@
 
 import { createTrackSpline } from '../track-spline.js';
 import { departmentOf } from './departments.js';
+import { standInRow } from './goods-rows.js';
 import { spreadEvenly, walkOutline } from './rounded-outline.js';
 
 const POINT_SPACING = 10;
 const SAMPLES_PER_POINT = 5;
 const GRID = { rows: 4, firstRow: 6.5, stagger: 1.4 };
-const GOODS_SPACING = 3.8;
 const LANE_DOOR = 4.2; // metres inside the road's edge, where an EXPRESS lane begins and ends
 const LANE_GATE_AT = 0.5;
 const ICE_HALF_WIDTH = 3.8;
@@ -56,13 +56,10 @@ function cutExpressLane(spline, { from, to, bow = 0, gateAt = LANE_GATE_AT }, ha
 function stockGoods(spline, shelves, trackId) {
   const placements = [];
   for (const [at, side, goods] of shelves) {
-    goods.split(' ').forEach((word, i) => {
-      const s = spline.wrapS(at * spline.totalLength + i * GOODS_SPACING);
-      const lateral = side + (i % 2 === 0 ? -0.4 : 0.4);
-      const { x, z } = spline.pointAt(s, lateral);
-      const golden = word === word.toUpperCase();
-      placements.push({ uid: `${trackId}-good-${placements.length + 1}`, goodId: word.toLowerCase(), golden, s, lateral, x, z, tag: golden ? 'golden-apex' : 'aisle' });
-    });
+    const row = goods.split(' ').map((word) => ({ goodId: word.toLowerCase(), golden: word === word.toUpperCase() }));
+    for (const good of standInRow(spline, at * spline.totalLength, side, row)) {
+      placements.push({ uid: `${trackId}-good-${placements.length + 1}`, ...good, tag: good.golden ? 'golden-apex' : 'aisle' });
+    }
   }
   return placements;
 }

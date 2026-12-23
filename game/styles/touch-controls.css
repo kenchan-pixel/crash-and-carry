@@ -39,6 +39,7 @@
   .next-good-words { inset: 0; padding: 0; }
   .next-good-name, .next-good.is-golden .next-good-name { position: absolute; right: -3px; bottom: 100%; padding: 3px 5px; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1; }
   .next-good-effect, .next-good-price { display: none; }
+  .next-good-does { right: calc(100% + 26px); bottom: 100%; max-width: 170px; padding: 5px 7px; font-size: 13px; } /* left of the map, which reaches this low on short phones */
   .goods-below-slot { left: 60px; bottom: 32px; width: 27px; height: 26px; }
   .goods-below-slot--third { left: 60px; bottom: 3px; width: 27px; }
   .stacked-good { left: 4px; top: 6px; width: 48px; height: 48px; }

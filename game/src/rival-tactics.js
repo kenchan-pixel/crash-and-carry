@@ -4,11 +4,11 @@
 import { isBoostTime } from './cart-driver.js';
 import { cartInLine, endPlayerPeace } from './rival-throws.js';
 
-const PACE = Object.freeze({ from: 10, full: 45, easesOff: 0.06, pushesOn: 0.04 });
+const PACE = Object.freeze({ from: 8, full: 45, easesOff: 0.08, pushesOn: 0.04 });
 const CHARGE = Object.freeze({ nearest: 5, farthest: 13, sec: 1.4, restSec: 7 });
 const SWING_OUT = 2.6; // metres to the side of the cart in front once the pull is there
 
-// 1 is a rival's own pace; at most 6% less far ahead of the player and 4% more far behind.
+// 1 is a rival's own pace; at most 8% less far ahead of the player and 4% more far behind.
 export function paceFor(racer, { player, racers }) {
   if (!racers.includes(player)) return 1;
   const lead = racer.totalProgress - player.totalProgress;

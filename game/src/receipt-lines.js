@@ -36,18 +36,24 @@ export function goodsLines(items, mostLines) {
   return lines.length > 0 ? lines : [{ html: row('EMPTY CART', '$0'), price: 0 }];
 }
 
-export function subtotalLine({ goodsValue }) {
-  return row('GOODS', dollars(goodsValue), 'is-subtotal');
+export function subtotalLine({ goodsValue, neededToStay }) {
+  return row(neededToStay ? `GOODS · ${dollars(neededToStay)} NEEDED TO STAY` : 'GOODS', dollars(goodsValue), 'is-subtotal');
+}
+
+// "0.08S" when the player crossed first and somebody else made it before the gate closed, otherwise null.
+export function winningMargin({ finishOrder, standings, timedOut, outAfterLap }) {
+  const [winner, chaser] = [1, 2].map((order) => standings?.find((shopper) => shopper.finishOrder === order));
+  return finishOrder === 1 && !timedOut && !outAfterLap && chaser && !chaser.timedOut ? `${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : null;
 }
 
 export function multiplierLine({ finishOrder, multiplier, standings, timedOut, outAfterLap }) {
-  if (outAfterLap) return row(`OUT AFTER LAP ${outAfterLap}`, times(multiplier), 'is-multiplier');
+  if (outAfterLap) return row(`LAP ${outAfterLap}: LOWEST 2 BASKETS LEAVE`, 'OUT', 'is-multiplier');
   if (timedOut) return row('CHECKOUT CLOSED', times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
   const player = standings.find((shopper) => shopper.isPlayer);
-  const chaser = standings.find((shopper) => shopper.finishOrder === 2);
+  const margin = winningMargin({ finishOrder, standings });
   const label = finishOrder === 1
-    ? `FIRST ACROSS${chaser ? ` BY ${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : ''}`
+    ? `FIRST ACROSS${margin ? ` BY ${margin}` : ''}`
     : `${(player.finishTime - winner.finishTime).toFixed(2)}S AFTER FIRST`;
   return row(label, times(multiplier), 'is-multiplier');
 }
