@@ -106,7 +106,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
       if (nothingFocused && !event.repeat && ['Enter', 'Space'].includes(event.code)) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        title.start();
+        title.pressMain();
       } else walkMenu(titleRoot, event);
     }
   }

@@ -1,5 +1,6 @@
-// Top-left card: place out of eight, lap, and the gap to the leader.
+// Top-left card: place out of eight, lap, and the gap to the leader. The place jumps when it changes.
 
+import { play, pop } from './card-motion.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
 
 export function createRacePositionCard(row) {
@@ -12,8 +13,15 @@ export function createRacePositionCard(row) {
     <div class="lap-card paper-card" data-part="lap"><span class="print-label">LAP</span><span class="lap-number" data-part="lapNumber"></span></div>
     <div class="gap-tag paper-card" data-part="gap"></div>`;
   const parts = findParts(row);
+  let shownRank = null;
 
   function update({ rank, racerCount, lap, totalLaps, gapText, lastBasket }) {
+    if (shownRank !== null && rank !== shownRank) {
+      const ink = rank < shownRank ? 'var(--gold)' : 'var(--tomato)';
+      pop(parts.number, rank < shownRank ? 1.45 : 0.75, 380);
+      play(parts.place, [{ backgroundColor: ink }, { backgroundColor: ink, offset: 0.5 }, {}], 480);
+    }
+    shownRank = rank;
     print(parts.number, rank);
     print(parts.suffix, ordinalSuffix(rank));
     print(parts.field, `/${racerCount}`);
@@ -24,5 +32,5 @@ export function createRacePositionCard(row) {
     parts.lap.classList.toggle('is-final', lap === totalLaps);
   }
 
-  return { update };
+  return { update, reset: () => { shownRank = null; } };
 }

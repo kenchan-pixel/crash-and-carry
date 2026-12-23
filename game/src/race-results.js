@@ -34,6 +34,14 @@ export function fileRaceResult(sim, menus, isCupRace) {
   return { ...rec, cupSummary, goldPaper: prizesInUse(prevProg).goldReceipt };
 }
 
+// The training counts for no record. Whoever sees it through for the first time gets one stamp as a welcome.
+export function fileFirstDay(sim, menus) {
+  const before = menus.loadProgress();
+  const gift = before.firstDay === 'done' ? 0 : 1;
+  const after = menus.saveProgress({ firstDay: 'done', totalStamps: before.totalStamps + gift });
+  return { ...sim.getReceiptData(before), stampsEarned: gift, totalStamps: after.totalStamps };
+}
+
 // Returns the prize this card won, if any.
 export function stampAlbumCard(menus, goodId, variant) {
   const before = menus.loadProgress();

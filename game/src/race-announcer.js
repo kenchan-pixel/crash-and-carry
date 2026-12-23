@@ -4,8 +4,8 @@ import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { ordinal, shortName, stopwatch } from './price-lettering.js';
 
-// learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card
-// and returns the album prize it won, if any. honk() sounds the shopper's horn.
+// learned: what the shopper has done already and needs no tip for, see first-tips.js. stampAlbum(goodId, variant)
+// files a goods card and returns the album prize it won, if any. honk() sounds the shopper's horn.
 export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum, honk }) {
   function announceCount({ out, cartsLeft }) {
     const playerAt = out.findIndex((cart) => cart.isPlayer);
@@ -35,19 +35,14 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
           audio.startMusic(1);
           hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
-      } else if (ev.type === 'push-step' && ev.isPlayer) {
-        audio.playBeep(ev.accurate ? 45 : 12);
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
         if (ev.accurate) {
           audio.playBoost(2);
           honk();
-          hud.showToast('PERFECT VAULT!', 'LAUNCH BOOST!', PALETTE.mustard);
+          hud.showToast('PERFECT START!', '4 OUT OF 4: LAUNCH BOOST', PALETTE.mustard);
         } else {
           audio.playBeep(18);
         }
-      } else if (ev.type === 'launch-boost' && ev.isPlayer) {
-        audio.playBoost(2);
-        hud.showToast('CLEAN LAUNCH!', 'AISLE BOOST +5.5 M/S', PALETTE.mustard);
       } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
         audio.playBeep(ev.price);
         learned.pickup = true;
@@ -69,11 +64,29 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         audio.playThrow(ev.goodId);
         learned.throwItem = true;
         fileStamp(ev.goodId, 'hit');
+        if (ev.behind) learned.throwBack = true;
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
+      } else if (ev.type === 'fizz-boost' && ev.isPlayer) {
+        learned.boost = true;
+      } else if (ev.type === 'fizz-empty' && ev.isPlayer) {
+        audio.playBeep(6);
+        hud.refuseBoost();
+      } else if (ev.type === 'goods-swapped' && ev.isPlayer) {
+        audio.playBeep(20);
+        learned.swap = true;
+      } else if (ev.type === 'slipstream' && ev.isPlayer) {
+        if (!learned.slipstream) hud.showToast('SLIPSTREAM!', 'PULLED ALONG: NOW SWING OUT', PALETTE.teal);
+        learned.slipstream = true;
+      } else if (ev.type === 'boost-pad' && ev.isPlayer) {
+        learned.pad = true;
+      } else if (ev.type === 'ram' && ev.byPlayer) {
+        hud.showToast('RAMMED!', ev.goodId ? `KNOCKED OUT A ${getGoodSpec(ev.goodId).label}` : 'THEY FELT THAT', PALETTE.mustard);
+      } else if (ev.type === 'ram' && ev.isPlayer) {
+        hud.showToast('YOU WERE RAMMED!', ev.goodId ? `LOST 1 ${getGoodSpec(ev.goodId).label} -$${ev.price}` : 'HOLD ON TO YOUR GOODS', PALETTE.tomato);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
         learned.drift = true;
-        hud.showToast(`DRIFT BOOST TIER ${ev.tier}!`, '+6 M/S SURGE', PALETTE.mustard);
+        hud.showToast(['MINI BOOST!', 'SUPER BOOST!', 'MEGA BOOST!'][ev.tier - 1], 'THE DRIFT FILLED YOUR BOTTLE', PALETTE.mustard);
       } else if (ev.type === 'spin-hit' && ev.isPlayer) {
         hud.showToast('SPIN OUT!', `DROPPED ${ev.droppedCount} ITEM(S)`, PALETTE.tomato);
       } else if (ev.type === 'shutter-scrape' && ev.isPlayer) {

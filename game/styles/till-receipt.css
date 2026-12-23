@@ -29,12 +29,6 @@
 .receipt-cup > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 1rem; font-size: 1.4rem; white-space: nowrap; }
 .receipt-cup span { display: flex; justify-content: space-between; padding: 0.2rem 0.4rem; border: 0.1rem solid var(--ink); }
 
-.loyalty-card { padding: 0.8rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
-.loyalty-head { display: flex; justify-content: space-between; margin-bottom: 0.6rem; font-size: 1.4rem; white-space: nowrap; }
-.loyalty-stamps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.6rem; }
-.loyalty-stamps i { height: 3.4rem; display: flex; align-items: center; justify-content: center; border: 0.2rem dashed var(--ink); background: var(--paper); font-style: normal; font-size: 1.8rem; }
-.loyalty-stamps .is-stamped { border-style: solid; background: var(--orange); color: var(--paper); }
-.loyalty-stamps .is-new { background: var(--tomato); }
 .upgrade-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
 .upgrade-btn { appearance: none; cursor: pointer; padding: 0.5rem 0.2rem; background: var(--mustard); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.9rem; line-height: 1; text-transform: uppercase; }
 .upgrade-btn small { display: block; margin-top: 0.2rem; font-size: 1.4rem; white-space: nowrap; }
@@ -47,6 +41,7 @@
 .receipt-footer svg { flex: 1; min-height: 0; width: 100%; max-height: 14rem; fill: var(--ink); }
 .receipt-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.2rem; padding: 0.6rem 1.6rem 1.2rem; }
 .receipt-actions .print-btn { padding: 1.1rem 0.4rem; font-size: 1.9rem; letter-spacing: 0; white-space: nowrap; }
+.receipt-actions .print-btn:has(+ [hidden]) { grid-column: 1 / -1; }
 .receipt-hurry { padding: 0 0 0.6rem; text-align: center; color: var(--teal); font-size: 1.4rem; }
 
 /* Final place, stuck over the left edge of the roll. */

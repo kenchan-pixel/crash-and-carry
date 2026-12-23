@@ -1,30 +1,49 @@
 /* Thumb pads, and the HUD shuffled upwards to make room for them. Only on touch devices. */
 
 .thumb-pads { position: absolute; inset: 0; font-size: 16px; }
-.thumb-pair { position: absolute; bottom: 10px; display: flex; gap: 10px; }
-.thumb-pair--left { left: max(10px, env(safe-area-inset-left)); }
-.thumb-pair--right { right: max(10px, env(safe-area-inset-right)); }
-.thumb-pad { appearance: none; width: 84px; height: 84px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font-family: var(--font-display); font-size: 17px; line-height: 1; pointer-events: auto; touch-action: none; }
+.thumb-pair { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: 10px; display: flex; gap: 10px; }
+.thumb-pad { appearance: none; width: 84px; height: 84px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font-family: var(--font-display); font-size: 15px; line-height: 1; pointer-events: auto; touch-action: none; }
 .thumb-pad.is-pressed { background: var(--gold); color: var(--ink); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .thumb-pad svg { width: 46px; height: 46px; fill: var(--ink); pointer-events: none; }
 .thumb-pad--right svg { transform: scaleX(-1); }
-.thumb-pad--throw { background: var(--mustard); }
-.thumb-pad--drift { background: var(--teal); color: var(--paper); }
+
+/* Right thumb: BOOST in the corner, DRIFT beside it, THROW above that, and the goods card above BOOST. */
+.race-pads { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 10px; width: 180px; height: 162px; }
+.race-pads .thumb-pad { position: absolute; }
+.race-pads .thumb-pad--boost { right: 0; bottom: 0; width: 96px; height: 90px; background: var(--orange); color: var(--paper); font-size: 19px; }
+.race-pads .thumb-pad--drift { left: 0; bottom: 0; width: 76px; height: 76px; background: var(--teal); color: var(--paper); }
+.race-pads .thumb-pad--throw { left: 0; top: 0; width: 76px; height: 76px; background: var(--mustard); }
+.thumb-pad small { font-family: var(--font-body); font-size: 12px; }
+.fizz-pips { display: flex; gap: 4px; }
+.fizz-pips i { width: 20px; height: 12px; border: 2.5px solid var(--ink); background: var(--paper); }
+.fizz-pips .is-full { background: var(--gold); }
+.thumb-pad--boost:not(.is-ready):not(.is-pressed) { background: var(--paper-light); color: var(--ink); }
 .thumb-pad--push { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 10px; width: 178px; background: var(--orange); color: var(--paper); font-size: 30px; }
 .thumb-pad--push.is-hop { background: var(--tomato); }
-.thumb-pad--pause { position: absolute; top: 8px; left: 50%; width: 44px; height: 44px; margin-left: -22px; gap: 6px; }
-.thumb-pad--pause i { width: 7px; height: 20px; background: var(--ink); pointer-events: none; }
+.thumb-pad--pause { position: absolute; top: 8px; left: 50%; flex-direction: row; width: 56px; height: 56px; margin-left: -28px; gap: 6px; }
+.thumb-pad--pause i { width: 7px; height: 22px; background: var(--ink); pointer-events: none; }
 
 .turn-phone { display: none; }
 
 @media (pointer: coarse) {
-  .load-corner, .next-good-corner { bottom: 106px; }
-  .store-notice, .doors-countdown { top: 60px; }
-  .first-tip, .key-cap { display: none; }
-}
+  .load-corner { bottom: 106px; }
+  .store-notice, .doors-countdown { top: 72px; }
+  .first-tip { top: 130px; }
+  .fizz-card .key-cap, .next-good-keys { display: none; }
+  .push-start { width: 50rem; padding: 0.7rem 0.8rem 0.9rem; }
 
-@media (pointer: coarse) and (max-height: 520px) {
-  .running-order, .speed-tag { display: none; }
+  /* The goods card shrinks to a button: tap it to swap. */
+  .next-good-corner { right: max(10px, env(safe-area-inset-right)); bottom: 110px; width: 96px; pointer-events: auto; touch-action: none; }
+  .next-good { height: 66px; }
+  .next-good-picture { width: 58px; }
+  .next-good-words { inset: 0; padding: 0; }
+  .next-good-name, .next-good.is-golden .next-good-name { position: absolute; right: -3px; bottom: 100%; padding: 3px 5px; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1; }
+  .next-good-effect, .next-good-price { display: none; }
+  .goods-below-slot { left: 60px; bottom: 32px; width: 27px; height: 26px; }
+  .goods-below-slot--third { left: 60px; bottom: 3px; width: 27px; }
+  .stacked-good { left: 4px; top: 6px; width: 48px; height: 48px; }
+  .stacked-good[data-place='second'] { transform: translate(59px, -1px) scale(0.42); }
+  .stacked-good[data-place='third'] { transform: translate(59px, 28px) scale(0.42); }
 }
 
 @media (pointer: coarse) and (orientation: portrait) {

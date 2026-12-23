@@ -1,5 +1,6 @@
 // Checkout receipt: a long till roll that prints line by line down the right side after the race.
 
+import { diplomaPrintout } from './diploma-receipt.js';
 import { createLoyaltyStamps } from './loyalty-stamps.js';
 import { priceBurst } from './price-burst.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
@@ -19,7 +20,16 @@ function elementFrom(html) {
 }
 
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
-function planPrintout(data, onRedeem) {
+function planPrintout(data, stamping) {
+  const stampCard = (wait) => {
+    const { card, thump } = createLoyaltyStamps(data, stamping);
+    return { element: card, wait, onPrinted: thump };
+  };
+  if (data.diploma) {
+    const lines = diplomaPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
+    if (data.stampsEarned > 0) lines.push(stampCard(0.3));
+    return lines;
+  }
   if (data.trial) return timeTrialPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
   const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
   const goods = goodsLines(data.items, isCup ? 3 : 5);
@@ -34,13 +44,13 @@ function planPrintout(data, onRedeem) {
     line(shoppingListLine(data), 0.5),
     line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
     ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),
-    { element: createLoyaltyStamps(data, onRedeem), wait: 0.15, beep: 0 },
+    stampCard(0.15),
     line(timesLine(data), 0.1),
     line(barcodeFooter(data), 0.05),
   ];
 }
 
-export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onSelectUpgrade }) {
+export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onThump, onSelectUpgrade }) {
   container.innerHTML = `
     <aside class="receipt" role="dialog" aria-label="CHECKOUT RECEIPT" data-part="receipt">
       <div class="receipt-roll" data-part="roll"></div>
@@ -62,8 +72,9 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
   parts.roll.addEventListener('upgraded', () => parts.next.focus());
 
   function printNextLine() {
-    const { element, stampsRank } = waiting.shift();
+    const { element, stampsRank, onPrinted } = waiting.shift();
     parts.roll.append(element);
+    onPrinted?.();
     parts.roll.scrollTop = parts.roll.scrollHeight;
     if (stampsRank) parts.rank.hidden = false;
     if (waiting.length === 0) finishPrinting();
@@ -91,13 +102,20 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     }
   }
 
-  function nextButtonLabel(cup) {
+  function nextButtonLabel({ cupSummary: cup, diploma }) {
+    if (diploma) return 'YOUR FIRST REAL RACE';
     if (!cup) return 'RACE AGAIN';
     return cup.finished ? 'NEW CUP' : 'NEXT CUP RACE';
   }
 
+  // What the star on the edge of the roll says
+  function sticker({ trial, diploma, rank }) {
+    if (trial) return ['NEW', 'BEST'];
+    return diploma ? ['A', '+'] : [rank, ordinalSuffix(rank)];
+  }
+
   function show(data) {
-    waiting = planPrintout(data, onSelectUpgrade);
+    waiting = planPrintout(data, { onRedeem: onSelectUpgrade, onThump });
     sinceLastLine = 0;
     parts.roll.replaceChildren();
     parts.receipt.classList.remove('is-complete');
@@ -107,9 +125,11 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     parts.rank.classList.toggle('is-first', data.rank === 1);
     parts.receipt.classList.toggle('is-gold', Boolean(data.goldPaper));
     parts.rank.classList.toggle('is-record', Boolean(data.trial));
-    print(parts.place, data.trial ? 'NEW' : data.rank);
-    print(parts.suffix, data.trial ? 'BEST' : ordinalSuffix(data.rank));
-    print(parts.next, nextButtonLabel(data.cupSummary));
+    const [place, suffix] = sticker(data);
+    print(parts.place, place);
+    print(parts.suffix, suffix);
+    print(parts.next, nextButtonLabel(data));
+    parts.menu.hidden = Boolean(data.diploma);
     container.hidden = false;
     if (!visible) window.addEventListener('keydown', onKeyDown);
     visible = true;

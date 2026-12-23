@@ -1,4 +1,5 @@
-// Bottom-right card: the good on top of the cart, what throwing it does, and the two below it.
+// Bottom-right card: the good on top of the cart, what throwing it does, and the two below it. The pictures
+// slide when the top of the stack changes, so a swap or a throw can be followed with half an eye.
 
 import { getGoodPrice } from './cart-load.js';
 import { goodsPicture } from './goods-pictures.js';
@@ -15,38 +16,74 @@ export const THROW_EFFECTS = Object.freeze({
   vacuum: { name: 'VACUUM', effect: 'PULLS GOODS' },
 });
 
+const PLACES = ['top', 'second', 'third'];
+
 export function createNextItemCard(corner, keyFor) {
   corner.innerHTML = `
     <div class="next-good paper-card" data-part="card">
-      <div class="next-good-picture"><div data-part="picture"></div><span class="next-good-price" data-part="price"></span></div>
+      <div class="next-good-picture"></div>
       <div class="next-good-words">
         <span class="next-good-name" data-part="name"></span>
-        <span class="next-good-effect"><span class="key-cap" data-part="key"></span><span data-part="effect"></span></span>
-        <div class="goods-below" data-part="below">
-          <span class="print-label">THEN</span>
-          <div class="goods-below-slot" data-part="second"></div>
-          <div class="goods-below-slot" data-part="third"></div>
+        <span class="next-good-effect" data-part="effect"></span>
+        <div class="next-good-keys" data-part="keys">
+          <span data-part="throwRow"><span class="key-cap" data-part="throwKey"></span><span data-part="throwWord">THROW</span></span>
+          <span data-part="swapRow"><span class="key-cap" data-part="swapKey"></span>SWAP</span>
         </div>
       </div>
+      <i class="goods-below-slot goods-below-slot--second"></i><i class="goods-below-slot goods-below-slot--third"></i>
+      <div class="next-good-stack" data-part="stack"></div>
+      <span class="next-good-price" data-part="price"></span>
     </div>`;
   const parts = findParts(corner);
+  const pictures = new Map(); // uid -> picture on the card
   let shownStack = null;
 
-  function update(basketItems) {
-    print(parts.key, keyFor('throw'));
-    const [top, second, third] = basketItems.slice(-3).reverse();
-    const stack = basketItems.slice(-3).map((item) => `${item.goodId}${item.golden}`).join();
+  function pictureOf(good) {
+    const picture = document.createElement('div');
+    picture.className = 'stacked-good is-landing';
+    picture.innerHTML = goodsPicture(good.goodId, good.golden);
+    parts.stack.append(picture);
+    return picture;
+  }
+
+  function slidePictures(goods) {
+    const isFirstPrint = pictures.size === 0;
+    const uids = new Set(goods.map(({ uid }) => uid));
+    for (const [uid, picture] of pictures) {
+      if (uids.has(uid)) continue;
+      pictures.delete(uid);
+      picture.dataset.place = picture.dataset.place === 'top' ? 'thrown' : 'below';
+      window.setTimeout(() => picture.remove(), 240);
+    }
+    for (const good of goods) if (!pictures.has(good.uid)) pictures.set(good.uid, pictureOf(good));
+    if (!isFirstPrint) void parts.stack.offsetWidth; // so a new good is seen landing; the stack changes only now and then
+    goods.forEach((good, i) => {
+      const picture = pictures.get(good.uid);
+      picture.dataset.place = PLACES[i];
+      picture.classList.remove('is-landing');
+    });
+  }
+
+  function showKeys(aimBack) {
+    print(parts.throwKey, keyFor('throw'));
+    print(parts.swapKey, keyFor('swap'));
+    print(parts.throwWord, aimBack ? 'BACK' : 'THROW');
+    parts.throwRow.classList.toggle('is-aiming-back', aimBack);
+  }
+
+  function update({ basketItems, aimBack = false }) {
+    showKeys(aimBack);
+    const goods = basketItems.slice(-3).reverse();
+    const stack = goods.map(({ uid }) => uid).join();
     if (stack === shownStack) return;
     shownStack = stack;
 
+    slidePictures(goods);
+    const [top] = goods;
     parts.card.classList.toggle('is-golden', Boolean(top?.golden));
-    parts.key.hidden = !top;
-    parts.price.hidden = !top;
-    parts.below.hidden = !second;
-    parts.third.hidden = !third;
-    parts.picture.innerHTML = top ? goodsPicture(top.goodId) : '';
-    parts.second.innerHTML = second ? goodsPicture(second.goodId, second.golden) : '';
-    parts.third.innerHTML = third ? goodsPicture(third.goodId, third.golden) : '';
+    parts.card.classList.toggle('is-empty', !top);
+    parts.price.hidden = parts.keys.hidden = !top;
+    parts.swapRow.hidden = goods.length < 2;
     if (!top) {
       print(parts.name, 'EMPTY');
       print(parts.effect, 'GRAB SOME GOODS');
