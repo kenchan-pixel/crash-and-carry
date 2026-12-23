@@ -36,6 +36,14 @@ function isStillOnRoad(racer, { spline, driversReadTheSigns }) {
   return Math.abs(racer.lateralOffset) < spline.sampleAtS(racer.trackS).halfWidth - CART.radius;
 }
 
+// Leaning on the guide turns the nose along the lane, as a shelf does, instead of holding the cart where it is.
+const GUIDE_TURN = 0.2; // share of the way per tick
+
+function turnAlongLane(racer, from, to) {
+  const off = Math.atan2(to.x - from.x, to.z - from.z) - racer.heading;
+  racer.heading += Math.atan2(Math.sin(off), Math.cos(off)) * GUIDE_TURN;
+}
+
 function evaluateLane(racer, lane, circuit) {
   const seg1 = distToSegment(
     racer.x,
@@ -86,6 +94,10 @@ function evaluateLane(racer, lane, circuit) {
       const d = Math.hypot(dx, dz) || 1;
       racer.x = best.cx + (dx / d) * (lane.halfWidth + 0.8);
       racer.z = best.cz + (dz / d) * (lane.halfWidth + 0.8);
+      if (circuit.driversReadTheSigns) {
+        if (best === seg1) turnAlongLane(racer, lane.entryPos, lane.midPos);
+        else turnAlongLane(racer, lane.midPos, lane.exitPos);
+      }
     }
     return { inExpress: true, hitBarrier: false, nearGate };
   }

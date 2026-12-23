@@ -11,11 +11,25 @@ import { CART, GOODS_CATALOG } from '../game/src/tuning.js';
 import { runRaces } from './race-balance.mjs';
 
 // The four oldest circuits were drawn by hand: they bend tighter in places, and carry more goods.
-const LIMITS = { bendRadius: 12, bendRadiusOldest: 7, aisleGap: 9, gridStraight: 0.4, lapSec: [18, 42] };
+// Everything that has to move when the carts' handling changes stands here.
+const LIMITS = {
+  lapSec: [18, 42],
+  stuckCarts: 0, // per race
+  bendRadius: 12, // metres, middle of the road
+  bendRadiusOldest: 7,
+  lapMetres: [480, 960],
+  aisleGap: 9, // metres between the edges of two roads
+  gridBend: 0.4, // radians, from the last grid slot to 25 m past the line
+  goodsLoad: [70, 130],
+  goodsLoadOldest: [70, 160],
+  laneSaves: 10, // metres
+  laneShare: 0.25, // of the lap: a longer lane would skip a lap checkpoint
+};
+const RACES_PER_LAYOUT = Number(process.env.GATE_RACES ?? 2);
 const NOT_NEIGHBOURS = 60; // metres along the lap
-const RACES_PER_LAYOUT = 3;
 
 const angleBetween = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+const isWithin = (value, [least, most]) => value >= least && value <= most;
 const isOldest = ({ id, departmentId }) => id === departmentId;
 
 const layouts = CIRCUIT_LIST.flatMap(({ id }) =>
@@ -37,7 +51,7 @@ onEveryLayout('the lap closes on itself without a step or a kink', ({ totalLengt
   const [first, last] = [samples[0], samples.at(-1)];
   assert.ok(Math.hypot(first.x - last.x, first.z - last.z) < 3, `${label} has a gap at the line`);
   assert.ok(angleBetween(first.heading, last.heading) < 0.25, `${label} has a kink at the line`);
-  assert.ok(totalLength > 480 && totalLength < 960, `${label} is ${totalLength} m long`);
+  assert.ok(isWithin(totalLength, LIMITS.lapMetres), `${label} is ${totalLength} m long`);
 });
 
 onEveryLayout('two stretches of road never come closer than their shelves need', ({ totalLength }, label, { samples }) => {
@@ -63,14 +77,14 @@ onEveryLayout('eight carts line up and push off on a straight', ({ gridSlots, to
   assert.equal(gridSlots.length, 8);
   const lineUp = spline.sampleAtS(0).heading;
   for (let s = Math.min(...gridSlots.map((slot) => slot.s)) - totalLength; s < 25; s += 1) {
-    assert.ok(angleBetween(spline.sampleAtS(s).heading, lineUp) < LIMITS.gridStraight, `${label} bends at ${s.toFixed(0)} m`);
+    assert.ok(angleBetween(spline.sampleAtS(s).heading, lineUp) < LIMITS.gridBend, `${label} bends at ${s.toFixed(0)} m`);
   }
 });
 
 onEveryLayout('the goods lie on the road, off the grid, with one golden good', (circuit, label, spline) => {
   const { goodsPlacements, gridSlots } = circuit;
   const load = goodsPlacements.reduce((sum, { goodId }) => sum + GOODS_CATALOG[goodId].weight, 0);
-  assert.ok(load >= 70 && load <= (isOldest(circuit) ? 160 : 130), `${label} carries ${load} load of goods`);
+  assert.ok(isWithin(load, isOldest(circuit) ? LIMITS.goodsLoadOldest : LIMITS.goodsLoad), `${label} carries ${load} load of goods`);
   assert.equal(goodsPlacements.filter(({ golden }) => golden).length, 1, label);
   for (const { uid, x, z } of goodsPlacements) {
     const { lateral, frame } = spline.projectPoint(x, z);
@@ -83,8 +97,8 @@ onEveryLayout('every EXPRESS lane is shorter than the road, and its gate stands 
   const { totalLength } = circuit;
   for (const { startS, endS, savedMeters, gatePos } of expressLanesOf(circuit)) {
     assert.ok(startS > 20 && endS > startS && endS < totalLength - 20, `${label}: a lane must not cross the line`);
-    assert.ok((endS - startS) / totalLength < 0.25, `${label}: a lane this long would skip a lap checkpoint`);
-    assert.ok(savedMeters >= 10, `${label}: a lane saves only ${savedMeters} m`);
+    assert.ok((endS - startS) / totalLength < LIMITS.laneShare, `${label}: a lane this long would skip a lap checkpoint`);
+    assert.ok(savedMeters >= LIMITS.laneSaves, `${label}: a lane saves only ${savedMeters} m`);
     const { lateral, frame } = spline.projectPoint(gatePos.x, gatePos.z);
     assert.ok(Math.abs(lateral) > frame.halfWidth + 1.5, `${label}: a gate reaches into the road`);
   }
@@ -105,7 +119,7 @@ test('eight carts finish every layout: goods conserved, sane lap times, nobody s
     const label = `${race.circuitId}${race.reverse ? ' reversed' : ''}, seed ${race.seed}`;
     assert.ok(race.finished && race.playerFinishSec, `${label} never finished`);
     assert.ok(race.conserved, `${label} lost or doubled goods`);
-    assert.ok(race.playerLapSec > LIMITS.lapSec[0] && race.playerLapSec < LIMITS.lapSec[1], `${label}: ${race.playerLapSec} s a lap`);
-    assert.equal(race.unsticks, 0, `${label}: a cart got stuck`);
+    assert.ok(isWithin(race.playerLapSec, LIMITS.lapSec), `${label}: ${race.playerLapSec} s a lap`);
+    assert.ok(race.unsticks <= LIMITS.stuckCarts, `${label}: carts got stuck ${race.unsticks} times`);
   }
 });

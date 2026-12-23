@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { createFlatPrintMaterial } from '../halftone-print.js';
+import { expressLanesOf } from '../express-lane.js';
 import { patchHalfWidth } from '../floor-zones.js';
 import { traceAisleEdge } from './aisle-edges.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
@@ -13,7 +14,15 @@ import { css, paintTexture, paintWord } from './sign-painter.js';
 const FREEZER = { w: 8.6, h: 1.25, d: 2.1, out: 2.6 };
 const CURTAIN = { beam: 8.2, drop: 2.7, strips: 26 };
 const WARNING_AHEAD = 40; // 1.5 s at full speed
-export const STRIP_CURTAIN_AT = [0.07, 0.42, 0.8]; // laps
+const CURTAIN_CLEARANCE = 22; // metres to either mouth of an EXPRESS lane, so its frame never stands in one
+
+export function stripCurtainPlaces(circuit) {
+  const { spline, totalLength } = circuit;
+  const isClear = (s) => expressLanesOf(circuit).every(({ startS, endS }) =>
+    [startS, endS].every((mouth) => Math.abs(spline.signedDeltaS(s, mouth)) > CURTAIN_CLEARANCE));
+  return [0.07, 0.42, 0.8].map((lap) => lap * totalLength).filter(isClear);
+}
+
 const STOCK_INKS = [HEX.tomato, HEX.mustard, HEX.orange, HEX.teal, HEX.paper];
 
 function paintIce() {
@@ -125,7 +134,7 @@ export function buildFrozenVaultProps(circuit) {
   circuit.landmarks.chestFreezerS.forEach((s, i) => {
     for (const side of [-1, 1]) addFreezer(props, glow, frameFacingAisle(spline, s, side, FREEZER.out), i + side);
   });
-  for (const lap of STRIP_CURTAIN_AT) addStripCurtain(props, spline, lap * circuit.totalLength);
+  for (const s of stripCurtainPlaces(circuit)) addStripCurtain(props, spline, s);
   addSnowDrifts(props, circuit);
   group.add(
     props.toMesh(createFlyerMaterial(), { castShadow: true }),
