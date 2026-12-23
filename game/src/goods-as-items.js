@@ -14,7 +14,7 @@ const BOWLED_BACK_SPEED = 14; // over the floor; the carts behind come at it wit
 export function createItemWorld() {
   return {
     projectiles: [], // { uid, kind: 'watermelon', ownerId, x, z, vx, vz, ttl }
-    slicks: [],      // { uid, kind: 'oil', ownerId, x, z, radius, ttl, hitIds }
+    slicks: [],      // { uid, kind: 'oil', ownerId, x, z, radius, ttl, hitIds }; ownerId is null for the pea spill
     trails: [],      // { uid, kind: 'tp', ownerId, ttl, hitCooldowns }
     usedCount: 0,
     nextHazardSeq: 1,

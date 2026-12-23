@@ -49,7 +49,7 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
     }
   }
 
-  // 2. Step cooking oil slicks (each slick hits any single racer at most once)
+  // 2. Step cooking oil slicks (each slick hits any single racer at most once; peas once a lap, see pea-spill.js)
   for (let i = itemWorld.slicks.length - 1; i >= 0; i--) {
     const s = itemWorld.slicks[i];
     s.ttl -= dt;
@@ -85,6 +85,7 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
             type: 'oil-slip',
             racerId: target.id,
             attackerId: s.ownerId,
+            sourceKind: s.kind,
             isPlayer: target.isPlayer,
             x: target.x,
             z: target.z,

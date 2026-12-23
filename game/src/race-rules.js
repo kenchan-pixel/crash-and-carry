@@ -253,7 +253,7 @@ export function createRaceSimulation(circuit, options = {}) {
     const itemEvs = stepItemWorld(state.itemWorld, state.racers, circuit, dt, onSpinHit);
     state.eventsQueue.push(...itemEvs);
 
-    // 4b. Loading Bay forklifts & Closing Bell shutters
+    // 4b. Loading Bay forklifts, Closing Bell shutters & the Frozen Vault's peas
     stepDepartmentHazards(state, circuit, dt, (racer) => onSpinHit(racer, null, 'forklift'));
 
     // 5. Goods on the belts and on the floor

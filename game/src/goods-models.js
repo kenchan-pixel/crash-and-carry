@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GOODS_CATALOG } from './tuning.js';
 import { addInkOutline, getToyMaterial } from './ink-outline.js';
 import { buildFlourCloud, buildOilPuddle, buildPaperTrail, buildSuctionWhirl, buildTvBrackets } from './goods-shapes.js';
+import { createPeaSpillMesh } from './pea-spill-model.js';
 
 const hazardGeometries = new Map();
 
@@ -27,6 +28,7 @@ export function createHazardMesh(kind) {
   if (kind === 'oil') return createOutlinedToy('oil-puddle', buildOilPuddle);
   if (kind === 'flour') return createOutlinedToy('flour-cloud', buildFlourCloud);
   if (kind === 'tp') return createOutlinedToy('paper-trail', buildPaperTrail);
+  if (kind === 'peas') return createPeaSpillMesh();
   if (kind === 'vacuum') return createOutlinedToy('suction-whirl', buildSuctionWhirl);
 
   const hazard = new THREE.Group();

@@ -64,7 +64,7 @@ export function decideThrow(racer, state, dt) {
     const back = front ? null : cartInLine(racer, state, -1, 5, 14, 0.94);
     if ((front || back) && state.rng.next() < throwAggro * 0.12) return act('bowl', { ...THROW, aimBack: Boolean(back) }, front ?? back);
   } else if (goodId === 'oil' || goodId === 'tp' || goodId === 'flour') {
-    const isFloorFull = goodId !== 'tp' && state.itemWorld.slicks.length >= MOST_SLICKS;
+    const isFloorFull = goodId !== 'tp' && state.itemWorld.slicks.filter(({ ownerId }) => ownerId).length >= MOST_SLICKS;
     const back = isFloorFull ? null : cartInLine(racer, state, -1, 4, 14, 0.8);
     if (back && state.rng.next() < throwAggro * 0.1) return act('drop', THROW, back);
   } else if (isWorthUsing(goodId, racer, state)) {

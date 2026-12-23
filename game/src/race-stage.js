@@ -128,7 +128,7 @@ export function createRaceStage(scene, camera, effects) {
       }
     }
 
-    // Sync oil slicks & flour clouds
+    // Sync oil slicks, flour clouds & the pea spill
     const activeSlickIds = new Set();
     for (const s of state.itemWorld.slicks) {
       activeSlickIds.add(s.uid);
@@ -136,6 +136,7 @@ export function createRaceStage(scene, camera, effects) {
       if (!mesh) {
         mesh = createHazardMesh(s.kind || 'oil');
         mesh.position.set(s.x, 0, s.z);
+        if (s.heading !== undefined) mesh.rotation.y = s.heading + Math.PI; // its label to the shoppers
         worldRoot.add(mesh);
         slickMeshes.set(s.uid, mesh);
       }

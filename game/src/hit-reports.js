@@ -3,7 +3,7 @@
 import { shortName } from './price-lettering.js';
 import { PALETTE } from './tuning.js';
 
-const WEAPON = { watermelon: 'MELON', 'pyramid-melon': 'A FALLING MELON', turkey: 'TURKEY', oil: 'OIL', flour: 'FLOUR', tp: 'TOILET ROLL', forklift: 'A FORKLIFT' };
+const WEAPON = { watermelon: 'MELON', 'pyramid-melon': 'A FALLING MELON', turkey: 'TURKEY', oil: 'OIL', peas: 'FROZEN PEAS', flour: 'FLOUR', tp: 'TOILET ROLL', forklift: 'A FORKLIFT' };
 const LANDED = {
   'spin-hit': (name) => `${name} SPUN OUT!`,
   'oil-slip': (name) => `${name} SLIPPED!`,

@@ -1,7 +1,9 @@
 // The moving dangers of the later departments: forklifts that cross the Loading Bay aisle and the
 // Closing Bell shutters that knock the top item off a cart stacked too high to pass under.
+// The Frozen Vault's burst sack of peas lies still, see pea-spill.js.
 
 import { getBasketLoad, popTopItem } from './cart-load.js';
+import { stepPeaSpill } from './pea-spill.js';
 
 const CROSSING_SEC = 2.6;
 const FORKLIFT_REACH = 2.2;
@@ -97,4 +99,5 @@ function stepShutters(state, circuit, dt) {
 export function stepDepartmentHazards(state, circuit, dt, spinOut) {
   if (circuit.forkliftCrossings) stepForklifts(state, circuit.forkliftCrossings, spinOut);
   if (circuit.shutterGates) stepShutters(state, circuit, dt);
+  if (circuit.iceZones) stepPeaSpill(state, circuit);
 }
