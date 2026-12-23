@@ -12,7 +12,7 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
   const gearMods = computeShopperGearMods(upgrades);
   const aiPushJitter =
-    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.skill >= 0.96 ? 0.07 : 0.10;
+    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.craft >= 0.6 ? 0.07 : 0.10;
   return {
     id: spec.id,
     name: spec.name,

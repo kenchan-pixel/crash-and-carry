@@ -153,11 +153,12 @@ export async function runRaces(jobs) {
 const everyTrack = (options) =>
   CIRCUITS.flatMap((circuitId) => [false, true].flatMap((reverse) => Array.from({ length: SEED_COUNT }, (_, i) => ({ ...options, circuitId, reverse, seed: FIRST_SEED + i }))));
 
-// Four kinds of player over the same seeds: what place each of them can expect.
+// Five kinds of player over the same seeds: what place each of them can expect.
 async function reportPlayers() {
   const players = {
-    'novice: clean line, no drift, no boost': { driver: 'novice', humanHands: true },
-    'good: drifts, boosts, uses the strips': { driver: 'finish', humanHands: true },
+    'beginner: no drift, no boost': { driver: 'beginner', humanHands: true },
+    'novice: no drift': { driver: 'novice', humanHands: true },
+    'good: drifts, boosts, strips': { driver: 'finish', humanHands: true },
     'good, full basket': { driver: 'cover', humanHands: true },
     'good, last after lap 1': { driver: 'finish', humanHands: true, lastAfterLap1: true },
   };

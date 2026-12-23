@@ -7,7 +7,7 @@ import { dodgeSlicks, driveToward, findStripAhead } from './cart-driver.js';
 import { getExpressWaypoint } from './express-lane.js';
 import { racingLineOf } from './racing-line.js';
 import { decideThrow } from './rival-throws.js';
-import { craftOf, paceFor, readTheField } from './rival-tactics.js';
+import { paceFor, readTheField } from './rival-tactics.js';
 
 const SEES_GOODS = 34; // metres along the lap
 const SHELF_ROOM = 2.2;
@@ -23,6 +23,7 @@ function chooseGood(racer, state, spline) {
   const { spec } = racer;
   const load = getBasketLoad(racer.basket);
   if (load >= appetite(racer)) return null;
+  const isPicky = spec.linePref === 'value' && load > 4; // a slow cart only pays with the dear goods in it
   let best = null;
   let bestScore = 0;
   const consider = (good, bonus) => {
@@ -30,7 +31,7 @@ function chooseGood(racer, state, spline) {
     if (ahead < 3 || ahead > SEES_GOODS) return;
     if (Math.abs(good.lateral - racer.lateralOffset) > 1 + ahead * 0.3) return;
     const price = getGoodPrice(good);
-    if (spec.temperament === 'greedy' && price < 18 && load > 8) return;
+    if (isPicky && price < 30) return;
     const score = ((price + 20) * bonus) / (ahead + 6);
     if (score > bestScore && canFitItem(racer.basket, good)) [best, bestScore] = [{ ahead, side: good.lateral }, score];
   };
@@ -59,7 +60,7 @@ function chooseTarget(racer, state, circuit, fieldSide) {
     if (waypoint) return { x: waypoint.x, z: waypoint.z, isExpress: true };
   }
 
-  const seesStrip = !racer.charge && craftOf(spec) > 0.25 && findStripAhead(racer, circuit);
+  const seesStrip = !racer.charge && spec.craft > 0.35 && findStripAhead(racer, circuit);
   const good = racer.charge ? null : seesStrip || chooseGood(racer, state, spline);
   const lookAhead = 7 + speed * 0.42;
   const ahead = good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead;
@@ -70,10 +71,10 @@ function chooseTarget(racer, state, circuit, fieldSide) {
 
 export function computeRivalInput(racer, state, circuit, dt) {
   const { spec } = racer;
-  racer.pace = paceFor(racer, state);
+  racer.pace = spec.skill * paceFor(racer, state);
   const field = readTheField(racer, state, circuit, dt);
   const target = chooseTarget(racer, state, circuit, field.side);
-  const drifts = spec.temperament === 'drifter' ? 1.3 : 0.5 + 0.5 * craftOf(spec);
-  const keys = driveToward(target, racer, circuit, racer.hands, { drifts, throttle: spec.skill });
+  const drifts = spec.temperament === 'drifter' ? 1.3 : 0.5 + 0.5 * spec.craft;
+  const keys = driveToward(target, racer, circuit, racer.hands, { drifts });
   return { ...keys, ...decideThrow(racer, state, dt), boostTap: field.boostTap };
 }

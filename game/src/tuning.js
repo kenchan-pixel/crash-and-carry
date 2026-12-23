@@ -118,7 +118,7 @@ export const FIZZ = Object.freeze({
   soda: 0.5,
   landedHit: 0.5,
   leaderPerSec: 0.02,
-  lastPerSec: 0.09,
+  lastPerSec: 0.12,
   boostSpeed: 9,
   boostSec: 1.3,
 });
@@ -338,6 +338,7 @@ export const RACERS = Object.freeze([
     targetLoad: 14,
     linePref: 'dynamic',
     skill: 1.0,
+    craft: 1.0,
     throwAggro: 0.45,
   }),
   Object.freeze({
@@ -351,7 +352,8 @@ export const RACERS = Object.freeze([
     temperament: 'greedy',
     targetLoad: 18,
     linePref: 'value',
-    skill: 0.93,
+    skill: 1.0,
+    craft: 0.3,
     throwAggro: 0.35,
   }),
   Object.freeze({
@@ -365,7 +367,8 @@ export const RACERS = Object.freeze([
     temperament: 'bruiser',
     targetLoad: 17,
     linePref: 'value',
-    skill: 0.95,
+    skill: 0.99,
+    craft: 0.45,
     throwAggro: 0.72,
   }),
   Object.freeze({
@@ -379,7 +382,8 @@ export const RACERS = Object.freeze([
     temperament: 'express',
     targetLoad: 7,
     linePref: 'express',
-    skill: 0.97,
+    skill: 0.96,
+    craft: 0.6,
     throwAggro: 0.4,
   }),
   Object.freeze({
@@ -393,7 +397,8 @@ export const RACERS = Object.freeze([
     temperament: 'late-sweeper',
     targetLoad: 15,
     linePref: 'fast-then-value',
-    skill: 0.94,
+    skill: 0.98,
+    craft: 0.4,
     throwAggro: 0.5,
   }),
   Object.freeze({
@@ -407,7 +412,8 @@ export const RACERS = Object.freeze([
     temperament: 'drifter',
     targetLoad: 12,
     linePref: 'fast',
-    skill: 0.98,
+    skill: 0.965,
+    craft: 0.8,
     throwAggro: 0.25,
   }),
   Object.freeze({
@@ -421,7 +427,8 @@ export const RACERS = Object.freeze([
     temperament: 'scavenger',
     targetLoad: 13,
     linePref: 'dynamic',
-    skill: 0.94,
+    skill: 0.98,
+    craft: 0.45,
     throwAggro: 0.55,
   }),
   Object.freeze({
@@ -435,7 +442,8 @@ export const RACERS = Object.freeze([
     temperament: 'sprinter',
     targetLoad: 8,
     linePref: 'express',
-    skill: 1.0,
+    skill: 0.955,
+    craft: 1.0,
     throwAggro: 0.48,
   }),
 ]);
@@ -452,6 +460,7 @@ export const MR_STACKLEBY = Object.freeze({
   targetLoad: 12,
   linePref: 'express',
   skill: 1.0,
+  craft: 1.0,
   throwAggro: 0.58,
 });
 

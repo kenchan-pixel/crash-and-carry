@@ -28,8 +28,9 @@ const DRIVER_STYLES = Object.freeze({
   cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false, drifts: 1, boosts: true }),
   express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false, drifts: 1, boosts: true }),
   finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 1, boosts: true }),
-  // Drives a clean line and never touches the drift or boost key.
-  novice: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: false }),
+  // Drives a clean line and never drifts; the beginner does not press boost either.
+  beginner: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: false }),
+  novice: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: true }),
 });
 
 function rivalInMelonLane(player, racers) {
@@ -76,7 +77,7 @@ export function createScriptedInputProvider(mode) {
     const { spline } = circuit;
     const load = getBasketLoad(player.basket);
     const waypoint = style.takesExpress && load <= EXPRESS_LANE.maxLoad && getExpressWaypoint(player, circuit);
-    const good = (style.boosts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
+    const good = (style.boosts && style.drifts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
     const lookAhead = 7 + player.speed * 0.42;
     const s = player.trackS + (good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead);
     const side = dodgeSlicks(player, good ? good.side : racingLineOf(spline).sideAt(s), state);

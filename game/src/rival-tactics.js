@@ -4,12 +4,9 @@
 import { isBoostTime } from './cart-driver.js';
 import { cartInLine, endPlayerPeace } from './rival-throws.js';
 
-const PACE = Object.freeze({ from: 15, full: 70, easesOff: 0.06, pushesOn: 0.04 });
+const PACE = Object.freeze({ from: 10, full: 45, easesOff: 0.06, pushesOn: 0.04 });
 const CHARGE = Object.freeze({ nearest: 5, farthest: 13, sec: 1.4, restSec: 7 });
 const SWING_OUT = 2.6; // metres to the side of the cart in front once the pull is there
-
-// How well a rival drives, 0 to 1: the slowest rarely think of the bottle or a drift, the best ones always do.
-export const craftOf = ({ skill }) => Math.max(0, Math.min(1, (skill - 0.93) / 0.07));
 
 // 1 is a rival's own pace; at most 6% less far ahead of the player and 4% more far behind.
 export function paceFor(racer, { player, racers }) {
@@ -31,7 +28,7 @@ function startCharge(racer, state) {
 export function readTheField(racer, state, circuit, dt) {
   racer.chargeRest = Math.max(0, (racer.chargeRest ?? 2) - dt);
   let boostTap = false;
-  if (racer.fizz >= 1 && isBoostTime(racer, circuit) && state.rng.next() < 0.002 + 0.02 * craftOf(racer.spec)) {
+  if (racer.fizz >= 1 && isBoostTime(racer, circuit) && state.rng.next() < 0.002 + 0.02 * racer.spec.craft) {
     boostTap = true;
     if (racer.chargeRest === 0 && state.rng.next() < racer.spec.throwAggro) startCharge(racer, state);
   }
