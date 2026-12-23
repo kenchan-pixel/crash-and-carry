@@ -20,10 +20,14 @@ function elementFrom(html) {
 }
 
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
-function planPrintout(data, onRedeem) {
+function planPrintout(data, stamping) {
+  const stampCard = (wait) => {
+    const { card, thump } = createLoyaltyStamps(data, stamping);
+    return { element: card, wait, onPrinted: thump };
+  };
   if (data.diploma) {
     const lines = diplomaPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
-    if (data.stampsEarned > 0) lines.push({ element: createLoyaltyStamps(data, onRedeem), wait: 0.3 });
+    if (data.stampsEarned > 0) lines.push(stampCard(0.3));
     return lines;
   }
   if (data.trial) return timeTrialPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
@@ -40,13 +44,13 @@ function planPrintout(data, onRedeem) {
     line(shoppingListLine(data), 0.5),
     line(standingsTable(data.standings, isCup ? 3 : 5), 0.15),
     ...(isCup ? [line(cupTable(data.cupSummary), 0.15)] : []),
-    { element: createLoyaltyStamps(data, onRedeem), wait: 0.15, beep: 0 },
+    stampCard(0.15),
     line(timesLine(data), 0.1),
     line(barcodeFooter(data), 0.05),
   ];
 }
 
-export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onSelectUpgrade }) {
+export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBeep, onThump, onSelectUpgrade }) {
   container.innerHTML = `
     <aside class="receipt" role="dialog" aria-label="CHECKOUT RECEIPT" data-part="receipt">
       <div class="receipt-roll" data-part="roll"></div>
@@ -68,8 +72,9 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
   parts.roll.addEventListener('upgraded', () => parts.next.focus());
 
   function printNextLine() {
-    const { element, stampsRank } = waiting.shift();
+    const { element, stampsRank, onPrinted } = waiting.shift();
     parts.roll.append(element);
+    onPrinted?.();
     parts.roll.scrollTop = parts.roll.scrollHeight;
     if (stampsRank) parts.rank.hidden = false;
     if (waiting.length === 0) finishPrinting();
@@ -110,7 +115,7 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
   }
 
   function show(data) {
-    waiting = planPrintout(data, onSelectUpgrade);
+    waiting = planPrintout(data, { onRedeem: onSelectUpgrade, onThump });
     sinceLastLine = 0;
     parts.roll.replaceChildren();
     parts.receipt.classList.remove('is-complete');

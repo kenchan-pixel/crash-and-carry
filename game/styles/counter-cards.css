@@ -30,9 +30,11 @@
 .rule-picture { position: relative; width: 9rem; height: 9rem; }
 .rule-burst b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 3.6rem; }
 .rule-note { margin: 1.2rem 0; font-size: 1.9rem; line-height: 1.1; text-align: center; color: var(--tomato); }
-.key-list { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 0.8rem 1.6rem; font-size: 1.9rem; line-height: 1; }
-.key-list--thumbs { grid-template-columns: auto auto; }
+.key-list { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 0.8rem 2.4rem; font-size: 1.9rem; line-height: 1; }
 .key-list div { display: flex; align-items: center; gap: 1rem; }
+.trick-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 2.4rem; margin: 1.4rem 0 0; padding: 1.2rem 0 0; border-top: 0.3rem dashed var(--ink); list-style: none; font-size: 1.7rem; line-height: 1.1; }
+.trick-list b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; color: var(--teal); }
+.rule-tip { margin: 1.2rem 0 0; font-size: 1.7rem; line-height: 1.1; text-align: center; }
 .key-list kbd { padding: 0.4rem 0.8rem; background: var(--ink); color: var(--paper); font: inherit; }
 
 .album-prizes { display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; margin-bottom: 1.4rem; }
@@ -43,18 +45,6 @@
 .album-prize.is-won { cursor: pointer; border-style: solid; background: var(--paper-light); }
 .album-prize[aria-pressed='true'] { background: var(--gold); }
 .album-prize:focus-visible, .key-choice:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
-.album-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1rem; }
-.album-entry { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1rem 0.4rem; border: 0.3rem solid var(--ink); text-align: center; line-height: 1; }
-.album-entry b { font-size: 1.8rem; white-space: nowrap; }
-.album-entry small { font-size: 1.6rem; }
-.album-picture { width: 8rem; height: 8rem; }
-.album-picture.is-missing { opacity: 0.35; }
-.album-stamps { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; padding: 0 0.8rem; }
-.album-stamp { padding: 0.5rem 0; border: 0.2rem dashed var(--ink); font-size: 1.7rem; }
-.album-stamp.is-collected { border-style: solid; }
-.album-stamp--got.is-collected { background: var(--avocado); color: var(--paper); }
-.album-stamp--gold.is-collected { background: var(--gold); }
-.album-stamp--used.is-collected { background: var(--orange); color: var(--paper); }
 
 /* Phones on their side: the cards have room to spare, so print them bigger. */
 @media (max-height: 480px) {

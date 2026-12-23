@@ -2,8 +2,9 @@
 
 const isStill = () => document.body.classList.contains('reduced-motion');
 
-export function play(element, keyframes, ms, easing = 'ease-out') {
-  if (!isStill()) element.animate(keyframes, { duration: ms, easing });
+// Returns the running animation, or null for players who asked for less motion.
+export function play(element, keyframes, ms, easing = 'ease-out', delay = 0) {
+  return isStill() ? null : element.animate(keyframes, { duration: ms, easing, delay, fill: 'backwards' });
 }
 
 export function pop(element, size = 1.3, ms = 320) {

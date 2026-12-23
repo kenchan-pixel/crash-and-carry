@@ -41,7 +41,7 @@ const FRONT_PAGE = `
       <div class="flyer-links">
         <button type="button" class="print-btn print-btn--mustard" data-card="howToPlay">HOW TO PLAY</button>
         <button type="button" class="print-btn" data-part="trainAgain">FIRST DAY</button>
-        <button type="button" class="print-btn" data-card="album">GOODS ALBUM <span data-part="album"></span></button>
+        <button type="button" class="print-btn" data-card="album">ALBUM <span data-part="album"></span></button>
         <button type="button" class="print-btn" data-card="settings">SETTINGS</button>
         <button type="button" class="print-btn" data-card="credits">CREDITS</button>
       </div>

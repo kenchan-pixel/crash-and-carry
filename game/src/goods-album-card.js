@@ -4,16 +4,16 @@ import { listPrizes, togglePrize } from './album-prizes.js';
 import { getAlbumSummary } from './goods-album.js';
 import { goodsPicture } from './goods-pictures.js';
 import { dollars } from './price-lettering.js';
+import { ALBUM_FIELDS, printedStamp } from './printed-stamps.js';
 
-function albumStamp(label, collected, kind) {
-  return `<span class="album-stamp album-stamp--${kind}${collected ? ' is-collected' : ''}">${label}</span>`;
-}
-
+// Three stamps to a good: for picking it up, for a golden one and for using it.
 function albumEntry({ id, label, price, weight, normal, golden, hit }) {
+  const stamp = (kind, isStuck) => printedStamp({
+    picture: goodsPicture(id), field: ALBUM_FIELDS[kind], label: kind.toUpperCase(), isStuck, isPostmarked: kind === 'used', className: `stamp--${kind}`,
+  });
   return `<div class="album-entry">
-      <div class="album-picture${normal || golden || hit ? '' : ' is-missing'}">${goodsPicture(id)}</div>
       <b>${label}</b><small>${dollars(price)} · LOAD ${weight}</small>
-      <div class="album-stamps">${albumStamp('GOT', normal, 'got')}${albumStamp('GOLD', golden, 'gold')}${albumStamp('USED', hit, 'used')}</div>
+      <div class="album-stamps">${stamp('got', normal)}${stamp('gold', golden)}${stamp('used', hit)}</div>
     </div>`;
 }
 

@@ -129,6 +129,7 @@ const receipt = createCheckoutReceipt(receiptRoot, {
   onContinue: () => continueFromReceipt(),
   onMainMenu: () => returnToTitle(),
   onBeep: (price) => audio.playBeep(price),
+  onThump: () => audio.playKnock(),
   onSelectUpgrade: (slotKey) => {
     const res = applyStampUpgrade(ui.loadProgress(), slotKey);
     if (res.ok) {

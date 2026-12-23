@@ -1,0 +1,45 @@
+/* Printed stamps: the loyalty card on the receipt and the pages of the goods album. */
+
+.stamp { position: relative; display: block; aspect-ratio: 106 / 126; rotate: var(--crooked, 0deg); }
+.stamp svg { display: block; overflow: visible; }
+.stamp-paper { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--ink); stroke-width: 2.8; stroke-linejoin: round; }
+.stamp-paper path { fill: var(--paper); }
+.stamp.is-stuck .stamp-paper { filter: drop-shadow(0.2rem 0.25rem 0 var(--ink)); }
+.stamp-art { position: absolute; inset: 14% 14% 16%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stamp-art svg { width: 100%; height: 100%; }
+.stamp b { position: absolute; left: 0; right: 0; bottom: 11.5%; font-family: var(--font-body); font-weight: 800; font-size: 1.5rem; line-height: 1; text-align: center; }
+.stamp-postmark { position: absolute; left: 22%; top: 34%; width: 92%; rotate: -14deg; fill: none; stroke: var(--ink); stroke-width: 4; opacity: 0.62; pointer-events: none; }
+
+/* The picture to come, pencilled in */
+.stamp.is-empty .stamp-paper { opacity: 0.45; stroke-dasharray: 4 4; stroke-width: 2.4; }
+.stamp.is-empty .stamp-paper path, .stamp.is-empty .stamp-paper rect { fill: none; }
+.stamp.is-empty .stamp-paper rect { stroke: none; }
+.stamp.is-empty .stamp-art { opacity: 0.38; }
+.stamp.is-empty .stamp-art * { fill: none; }
+.stamp.is-empty .stamp-rays { display: none; }
+.stamp.is-empty b { opacity: 0.6; }
+
+.loyalty-card { position: relative; padding: 0.8rem 1rem 1rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
+.loyalty-head { display: flex; justify-content: space-between; margin-bottom: 0.7rem; font-size: 1.4rem; white-space: nowrap; }
+.loyalty-stamps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; }
+.stamp:nth-child(6n + 1) { --crooked: -4deg; }
+.stamp:nth-child(6n + 2) { --crooked: 3deg; }
+.stamp:nth-child(6n + 3) { --crooked: -2deg; }
+.stamp:nth-child(6n + 4) { --crooked: 5deg; }
+.stamp:nth-child(6n + 5) { --crooked: -3deg; }
+.stamp:nth-child(6n) { --crooked: 2deg; }
+.stamp:nth-child(even) .stamp-postmark { left: -8%; top: 22%; rotate: 11deg; }
+
+/* A full card: gold foil round the edge and a ribbon over the corner */
+.loyalty-card.is-full { border-color: transparent; background: linear-gradient(var(--paper-light), var(--paper-light)) padding-box, linear-gradient(115deg, var(--gold) 0 18%, var(--paper) 24%, var(--gold) 30% 52%, var(--mustard) 58%, var(--paper) 64%, var(--gold) 70%) border-box; border-width: 0.8rem; box-shadow: 0 0 0 0.3rem var(--ink), inset 0 0 0 0.2rem var(--ink); margin: 0.3rem; }
+.upgrade-ribbon { position: absolute; top: -1.3rem; right: 1.6rem; padding: 0.6rem 2.2rem 0.7rem 1.4rem; background: var(--tomato); color: var(--paper); font-family: var(--font-display); font-size: 1.9rem; line-height: 1; clip-path: polygon(0 0, 100% 0, calc(100% - 1.1rem) 50%, 100% 100%, 0 100%); rotate: 2deg; }
+
+.album-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.album-entry { padding: 0.9rem 0.6rem 1rem; border: 0.3rem solid var(--ink); text-align: center; line-height: 1; }
+.album-entry > b { margin-right: 0.8rem; font-size: 2rem; white-space: nowrap; }
+.album-entry > small { font-size: 1.6rem; }
+.album-stamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
+.album-stamps .stamp b { bottom: 12%; font-size: 1.6rem; }
+.album-stamps .stamp-art { inset: 13% 17% 28%; }
+.album-stamps .stamp-postmark, .album-stamps .stamp:nth-child(even) .stamp-postmark { left: 24%; top: 6%; width: 88%; rotate: -14deg; }
+.album-stamps .stamp--got.is-stuck b, .album-stamps .stamp--used.is-stuck b { color: var(--paper); }
