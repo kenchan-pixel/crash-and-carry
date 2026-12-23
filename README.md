@@ -8,17 +8,23 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard or phone in landscape)
 
-![Kit drifts a nearly full cart past the EXPRESS lane on lap 2, fourth of eight](screenshots/01-drift-past-express-lane.jpg)
+![Lap 2 of 3, fourth of eight: Kit drifts a nearly full cart towards a row of goods with two rivals alongside](screenshots/01-drift-for-the-row-of-goods.jpg)
 
 ## One rule runs the race
 
 Every good in your cart is money, weight and ammunition at once.
 
-- **Grab it** and it stacks up behind you. More load means a lower top speed, slower pickup and wider turns.
+- **Grab it** from the rows across the aisle, dearest nearest the shelf, and it stacks up behind you. More load means a lower top speed, slower pickup and wider turns.
 - **Throw it** with E and it leaves your bill: melons roll and spin a rival, soda boosts, oil slicks, a TV blocks one hit, toilet roll slows whoever follows, frozen turkey goes through two carts, flour leaves a cloud that slows, a vacuum cleaner pulls in goods from half the aisle for three seconds.
 - **Check out** and what is left is multiplied. First across gets x5. Everyone else starts at x3 and loses 0.5 every second.
 
+The next good up says what it does, and every hit says who hit whom and what fell out.
+
 So the leader is slow and rich, the chaser is light and armed, and the EXPRESS lane only opens for carts carrying 8 or less.
+
+| Eight carts on the grid | A melon spins a rival | First across by 0.08 s |
+| --- | --- | --- |
+| ![Eight carts wait under the CHECKOUT arch in Loading Bay](screenshots/02-eight-carts-on-the-grid.jpg) | ![Dash spins out in Frozen Vault and drops two goods](screenshots/03-melon-spins-a-rival.jpg) | ![The till prints a winning receipt in Closing Bell](screenshots/04-first-across-receipt.jpg) |
 
 ## How a race goes
 
@@ -30,7 +36,7 @@ So the leader is slow and rich, the chaser is light and armed, and the EXPRESS l
 Four departments with five tracks each, all twenty also raced in reverse: Fresh Hall, Frozen Vault with its ice patches, Loading Bay with forklifts crossing, and Closing Bell where the shutters come down. The new tracks are drawn as things from the store: a fish, a fork, a door key. The STORE DIRECTORY on the title page shows them all.
 
 - **Quick race**, a **five-race Cup** through the whole store, and one Cup per department.
-- **Last Basket**: four laps, and the two lowest baskets go home after each of the first three.
+- **Last Basket**: four laps, and the two lowest baskets go home after each of the first three. You are warned while there is still time to load up.
 - **Time Trial**: three laps alone against the ghost of your best run.
 
 Around them: stamps that buy cart parts, twelve shopping list goals, and a goods album of 24 stamps with three prizes: chrome paint, an air horn and a gold receipt.
@@ -39,7 +45,9 @@ Around them: stamps that buy cart parts, twelve shopping list goals, and a goods
 | --- | --- |
 | W A S D or arrows | drive and steer; tap W on the beat to push off |
 | Space or Shift | hop on at the start, then hold to drift |
-| E, F or click | throw the top good |
+| E or click | throw the top good; with S held, throw it behind you |
+| F | pop the bottle for a boost |
+| Q or wheel | swap to another good |
 | H | horn |
 | R, Esc | restart, pause; a pause in mid-race ends with a 3-2-1 count |
 
@@ -69,7 +77,7 @@ node tests/race-balance.mjs 20                                   # who wins, ove
 node tests/play-in-chrome.mjs game out "FRESH HALL"              # a full race in real Chrome with real keys
 ```
 
-The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `ice` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
+The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `melon` and `finish` on the game page run the same seeded race again, with a scripted shopper at the wheel, and stop on the same frame.
 
 ## Credits & Third-Party Licenses
 

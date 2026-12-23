@@ -70,7 +70,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
     const back = settingsRoot.querySelector('[data-action="back"]');
     back.addEventListener('click', closeCard);
     settingsRoot.hidden = false;
-    back.focus();
+    back.focus({ preventScroll: true }); // a tall card opens at its top, not at its button
   }
 
   function onPickTrack(circuitId) {
