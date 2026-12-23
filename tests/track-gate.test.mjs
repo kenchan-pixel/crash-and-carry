@@ -25,8 +25,8 @@ const LIMITS = {
   lapMetres: [650, 1050],
   aisleGap: 13, // metres between the edges of two roads
   gridBend: 0.4, // radians, from the last grid slot to 25 m past the line
-  goodsLoad: [70, 130],
-  goodsLoadOldest: [70, 160], // the four oldest circuits carry more
+  goodsLoad: [70, 190],
+  goodsLoadOldest: [70, 190], // the four oldest circuits carry more
   laneSaves: 10, // metres
   laneShare: 0.25, // of the lap: a longer lane would skip a lap checkpoint
 };

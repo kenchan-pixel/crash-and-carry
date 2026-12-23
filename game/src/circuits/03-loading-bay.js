@@ -3,6 +3,7 @@
 
 import { HEX, LOADING_BAY, PALETTE } from '../tuning.js';
 import { createTrackSpline } from '../track-spline.js';
+import { standInRow } from './goods-rows.js';
 
 // Right-handed Y-up Three.js loop: starting straight runs along +Z; -X is screen RIGHT.
 // Turn 1 Dock Turn sweeps RIGHT (-X), with EXPRESS cutting cleanly inside (+lateral).
@@ -40,22 +41,8 @@ function buildGoodsPlacements(spline) {
   let seq = 1;
 
   const addCluster = (sFrac, lateral, goodIds, goldenIndex = -1, tag = 'aisle') => {
-    const baseS = sFrac * L;
-    goodIds.forEach((goodId, idx) => {
-      const s = spline.wrapS(baseS + idx * 3.8);
-      const lat = lateral + (idx % 2 === 0 ? -0.4 : 0.4);
-      const pt = spline.pointAt(s, lat);
-      placements.push({
-        uid: `lb-good-${seq++}`,
-        goodId,
-        golden: idx === goldenIndex,
-        s,
-        lateral: lat,
-        x: pt.x,
-        z: pt.z,
-        tag,
-      });
-    });
+    const goods = goodIds.map((goodId, idx) => ({ goodId, golden: idx === goldenIndex }));
+    for (const good of standInRow(spline, sFrac * L, lateral, goods)) placements.push({ uid: `lb-good-${seq++}`, ...good, tag });
   };
 
   // Total load = 115 across track (tv:6, turkey:5, vacuum:5, watermelon:4, soda:3, oil:2, flour:2, tp:1)

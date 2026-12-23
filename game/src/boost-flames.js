@@ -78,7 +78,7 @@ export function createBoostFlames() {
       const run = (scatter(i + 0.1) + clock * (2.1 + scatter(i + 0.6))) % 1;
       const round = ((i + 0.5) / SLIP_LINES) * Math.PI;
       const bulge = 1 + 0.35 * Math.sin(run * Math.PI);
-      streaks.draw(racer, Math.cos(round) * 1.7 * bulge, 0.3 + Math.sin(round) * 2 * bulge, 5 - run * 5, 1.7 * racer.slipstream, 0.05, i % 3 ? HEX.teal : HEX.paper);
+      streaks.draw(racer, Math.cos(round) * 1.7 * bulge, 0.3 + Math.sin(round) * 2 * bulge, 5 - run * 5, 2.4 * racer.slipstream, 0.03, i % 3 ? HEX.teal : HEX.paper);
     }
   }
 

@@ -138,9 +138,9 @@ export const EXPRESS_LANE = Object.freeze({
 
 export const CAMERA = Object.freeze({
   chaseBack: 6.4, // standing still; the camera moves in as the lens opens, so the cart keeps its size
-  chaseHeight: 3.15,
+  chaseHeight: 3.45,
   chaseLookAhead: 9.0,
-  lookHeight: 0.55,
+  lookHeight: 0.1,
   boostPullBack: 1.0,
   yawPerSec: 9,
   lookIntoBendSec: 0.16,

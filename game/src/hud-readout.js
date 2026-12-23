@@ -48,6 +48,7 @@ export function readHud(state, circuit, houseRules) {
     totalLaps: state.totalLaps,
     rank: displayRank,
     racerCount: state.racers.length,
+    trackId: circuit.id,
     trackName: circuit.name,
     gapText,
     raceSec: state.raceElapsedSec,

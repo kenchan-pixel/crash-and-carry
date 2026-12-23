@@ -94,13 +94,13 @@ export function createCrashBursts() {
       }
       if (age < BURST_SEC) {
         const pop = Math.min(1, age * 12) * (1 + 0.12 * Math.sin(age * 40));
-        stickers.stick(crash.juicy ? 'SPLAT!' : 'CRASH!', crash.x, 0.75, crash.z, 1.25 * pop, -0.12, 3.2);
+        stickers.stick(crash.juicy ? 'SPLAT!' : 'CRASH!', crash.x, 0.75, crash.z, 1.6 * pop, -0.12, 3.2);
       }
     }
     for (const racer of racers) {
       if (!(racer.spinTimer > 0)) continue;
       const wobble = Math.sin(racer.spinTimer * 18) * 0.2;
-      stickers.stick('SPIN!', racer.x, 3.7 + Math.abs(wobble), racer.z, 0.95 + wobble * 0.4, wobble, 0.6);
+      stickers.stick('SPIN!', racer.x, 3.7 + Math.abs(wobble), racer.z, 1.25 + wobble * 0.4, wobble, 0.6);
     }
     chunks.count = chunkOutline.count = chunkCount;
     puddles.count = puddleCount;

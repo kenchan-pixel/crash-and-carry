@@ -18,7 +18,7 @@ import { CIRCUIT_LIST } from './circuits/index.js';
 import { DEPARTMENTS } from './circuits/departments.js';
 import { GOODS_CATALOG } from './tuning.js';
 
-const RIBBON_TEXT = `LOAD UP TO GET RICH · THROW IT TO GET AHEAD · ${CIRCUIT_LIST.length} TRACKS · ${CIRCUIT_LIST.length * 2} LAYOUTS · ${DEPARTMENTS.length} DEPARTMENTS · ${Object.keys(GOODS_CATALOG).length} GOODS`;
+const RIBBON_TEXT = `LOAD UP TO GET RICH · THROW IT TO GET AHEAD · ${CIRCUIT_LIST.length} TRACKS · ${Object.keys(GOODS_CATALOG).length} GOODS`;
 
 // onSwap: on touch screens a tap on the next-good card swaps the goods.
 export function createRaceHud(container, { touch, keyFor, onSwap }) {
@@ -32,7 +32,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     </div>
     <div class="map-corner">
       <div class="shopping-list paper-card" data-part="list"><small data-part="listHead"></small><span data-part="listGoal"></span></div>
-      <div class="aisle-map paper-card"><canvas data-part="map"></canvas><div class="aisle-map-name" data-part="aisle"></div></div>
+      <div class="aisle-map paper-card"><canvas data-part="map"></canvas><div class="aisle-map-name" data-part="aisle"></div><div class="aisle-map-number" data-part="aisleNumber"></div></div>
     </div>
     <div class="load-corner" data-part="load"></div>
     <div class="till-corner" data-part="till"></div>
@@ -95,6 +95,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     print(parts.listHead, race.shoppingList.done ? '✓ SHOPPING LIST' : 'SHOPPING LIST');
     print(parts.listGoal, race.shoppingList.label);
     print(parts.aisle, race.trackName);
+    print(parts.aisleNumber, `TRACK ${CIRCUIT_LIST.findIndex(({ id }) => id === race.trackId) + 1} OF ${CIRCUIT_LIST.length}`);
   }
 
   return {

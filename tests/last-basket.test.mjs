@@ -120,6 +120,25 @@ test('nobody waits longer than the count allows for a parked player, who gets la
   assert.equal(sim.getReceiptData().outAfterLap, 1);
 });
 
+test('a player with a light basket is warned on the way round and told on the receipt what was missing', () => {
+  const sim = openRace(9);
+  const drive = createScriptedInputProvider('beginner');
+  const seen = [];
+  while (sim.state.phase !== 'finished') {
+    // Drops everything it picks up, so the basket stays too light
+    for (const event of sim.step({ ...drive(sim), useItem: sim.state.tick % 2 === 0 }, SIM.fixedDt)) {
+      if (event.type === 'basket-in-danger') seen.push(event);
+      if (event.type === 'baskets-counted' && event.out.some((cart) => cart.isPlayer)) seen.push(event);
+    }
+  }
+  assert.equal(seen[0].type, 'basket-in-danger');
+  assert.ok(seen[0].needs > 0);
+  assert.equal(seen.at(-1).type, 'baskets-counted');
+  assert.equal(seen.filter(({ type, round }) => type === 'basket-in-danger' && round === seen.at(-1).round).length, 1);
+  const { neededToStay, goodsValue } = sim.getReceiptData();
+  assert.ok(neededToStay > goodsValue, `${neededToStay} needed, had ${goodsValue}`);
+});
+
 test('carts sent home stay parked and are never hit again', () => {
   const sim = openRace(3);
   const pressKeys = createScriptedInputProvider('finish');

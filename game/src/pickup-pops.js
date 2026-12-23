@@ -35,7 +35,7 @@ export function createPickupPops() {
     stars.clear();
     for (const pop of pops) {
       const t = (clock - pop.bornAt) / POP_SEC;
-      const size = 0.75 * Math.min(1, t * 7, (1 - t) * 5);
+      const size = 0.5 * Math.min(1, t * 7, (1 - t) * 5);
       if (pop.key) stickers.stick(pop.key, pop.x, 1.9 + t * 1.7, pop.z, size, Math.sin(t * 9) * 0.15, 0.8);
       ringOfStars(pop, t);
     }

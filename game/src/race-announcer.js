@@ -33,7 +33,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         audio.playCountdown(ev.step, ev.isGo);
         if (ev.isGo) {
           audio.startMusic(1);
-          hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
+          if (sim.state.lastBasket) hud.showToast('LAST BASKET!', 'EVERY LAP THE LOWEST 2 BASKETS LEAVE', PALETTE.tomato);
+          else hud.showToast('DOORS OPEN!', sim.state.timeTrial ? 'TRAVEL LIGHT & DRIFT!' : 'GRAB GOODS & DRIFT!', PALETTE.orange);
         }
       } else if (ev.type === 'push-hop' && ev.isPlayer) {
         if (ev.accurate) {
@@ -120,6 +121,9 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
           lapTime ? `LAP TIME ${stopwatch(lapTime)}` : lapNote,
           ev.isFinalLap ? PALETTE.tomato : PALETTE.teal
         );
+      } else if (ev.type === 'basket-in-danger') {
+        audio.playKnock();
+        hud.showToast('BASKET TOO LIGHT!', `GRAB $${ev.needs} MORE OR LEAVE AT THE LINE`, PALETTE.tomato);
       } else if (ev.type === 'baskets-counted') {
         announceCount(ev);
       } else if (ev.type === 'shopping-list-swap' && !sim.state.timeTrial) {

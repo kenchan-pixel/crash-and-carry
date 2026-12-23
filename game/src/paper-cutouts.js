@@ -83,9 +83,10 @@ export function cloudCutout() {
   );
 }
 
-export function starCutout(points = 5, waist = 0.48) {
+// `filling` is how far the coloured star reaches into the ink one behind it.
+export function starCutout(points = 5, waist = 0.48, filling = 0.7) {
   const star = (scale) => (i) => scale * (i % 2 ? waist : 1);
-  return layeredGeometry([{ radiusAt: star(1), hex: HEX.ink }, { radiusAt: star(0.7) }], points * 2);
+  return layeredGeometry([{ radiusAt: star(1), hex: HEX.ink }, { radiusAt: star(filling) }], points * 2);
 }
 
 export function createCutoutBatch(geometry, capacity) {

@@ -36,12 +36,12 @@ export function goodsLines(items, mostLines) {
   return lines.length > 0 ? lines : [{ html: row('EMPTY CART', '$0'), price: 0 }];
 }
 
-export function subtotalLine({ goodsValue }) {
-  return row('GOODS', dollars(goodsValue), 'is-subtotal');
+export function subtotalLine({ goodsValue, neededToStay }) {
+  return row(neededToStay ? `GOODS · ${dollars(neededToStay)} NEEDED TO STAY` : 'GOODS', dollars(goodsValue), 'is-subtotal');
 }
 
 export function multiplierLine({ finishOrder, multiplier, standings, timedOut, outAfterLap }) {
-  if (outAfterLap) return row(`OUT AFTER LAP ${outAfterLap}`, times(multiplier), 'is-multiplier');
+  if (outAfterLap) return row(`LAP ${outAfterLap}: LOWEST 2 BASKETS LEAVE`, 'OUT', 'is-multiplier');
   if (timedOut) return row('CHECKOUT CLOSED', times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
   const player = standings.find((shopper) => shopper.isPlayer);

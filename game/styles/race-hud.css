@@ -59,9 +59,10 @@
 .aisle-map { border-top: 0; }
 .aisle-map canvas { display: block; width: 100%; height: 22rem; }
 .aisle-map-name { padding: 0.4rem 0; background: var(--teal); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.06em; }
+.aisle-map-number { padding: 0.35rem 0 0.3rem; background: var(--ink); color: var(--mustard); text-align: center; font-size: 1.5rem; line-height: 1; letter-spacing: 0.05em; }
 
 /* Bottom left: load, EXPRESS limit, speed. */
-.load-corner { position: absolute; left: 1.4rem; bottom: 3.6rem; width: 31rem; }
+.load-corner { position: absolute; left: 1.4rem; bottom: 4.7rem; width: 31rem; }
 .load-card { padding: 0.9rem 1.1rem 0.8rem; }
 .load-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 0.6rem; }
 .load-count { font-family: var(--font-display); font-size: 2.6rem; line-height: 0.9; }
@@ -102,7 +103,7 @@
 @keyframes key-ready { 50% { transform: translateY(-0.4rem); } }
 
 /* Bottom centre: the signature sum. */
-.till-corner { position: absolute; left: 50%; bottom: 2.3rem; transform: translateX(-50%); }
+.till-corner { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); }
 .total-due-sum { position: relative; display: flex; align-items: center; gap: 0.9rem; padding: 0.2rem 1.8rem 0.5rem; border-bottom: 0; white-space: nowrap; }
 .total-due-sum .print-label { font-size: 1.4rem; }
 .sum-part { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
@@ -125,7 +126,7 @@
 @keyframes price-drop { 50% { transform: scale(1.08); } }
 
 /* Bottom right: the good on top of the cart. */
-.next-good-corner { position: absolute; right: 1.8rem; bottom: 3.6rem; width: 32rem; }
+.next-good-corner { position: absolute; right: 1.8rem; bottom: 4.7rem; width: 32rem; }
 .next-good { position: relative; height: 13.4rem; }
 .next-good-picture { position: absolute; inset: 0 auto 0 0; width: 12.4rem; background: var(--teal); border-right: 0.3rem solid var(--ink); }
 .next-good.is-golden .next-good-picture { background: var(--gold); }
@@ -153,7 +154,7 @@
 .stacked-good.is-landing { transform: translate(0, -10rem); opacity: 0; }
 
 /* Drift pips sit on the left shoulder of the sum, clear of the cart. */
-.drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 11.1rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
+.drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 12.2rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
 .drift-pip { position: relative; width: 3.4rem; height: 1.8rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
 .drift-pip i { position: absolute; inset: 0; transform-origin: left; background: var(--mustard); }
 .drift-meter[data-tier='2'] i { background: var(--orange); }
@@ -163,7 +164,7 @@
 #hud-root, #touch-root { bottom: var(--below-hud, 0px); }
 
 /* The push-start strip takes the sum's place: there is nothing to add up yet. */
-.push-start { position: absolute; left: 50%; bottom: 2.3rem; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 0.8rem 1.6rem; border-bottom: 0; }
+.push-start { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 0.8rem 1.6rem; border-bottom: 0; }
 .push-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.7rem; width: 17rem; height: 9.4rem; }
 .push-order { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.05; }
 .push-start.is-hop .push-order { color: var(--orange); }
@@ -192,4 +193,4 @@
 .first-tip { position: absolute; left: 50%; top: 10.8rem; transform: translateX(-50%); padding: 0.6rem 1.4rem; background: var(--mustard); font-size: 2.2rem; line-height: 1; white-space: nowrap; }
 
 /* Bottom printed flyer ribbon: tagline and truthful counts derived from game registries. */
-.flyer-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 2.3rem; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper); font-family: var(--font-body); font-size: 1.45rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1; white-space: nowrap; overflow: hidden; border-top: 0.2rem solid var(--mustard); }
+.flyer-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 3.4rem; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper); font-family: var(--font-body); font-size: 2.3rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1; white-space: nowrap; overflow: hidden; border-top: 0.2rem solid var(--mustard); }
