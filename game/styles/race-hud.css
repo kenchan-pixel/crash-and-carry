@@ -82,6 +82,8 @@
 .express-note, .load-warning { position: absolute; top: 0.5rem; font-size: 1.7rem; line-height: 1; white-space: nowrap; }
 .express-note { right: calc(100% - var(--express-at) + 0.6rem); }
 .express-note.is-open { color: var(--teal); }
+.smash-note { position: absolute; top: 0.5rem; right: calc(100% - var(--smash-at) + 0.6rem); font-size: 1.7rem; line-height: 1; white-space: nowrap; }
+.smash-note.is-ready { color: var(--tomato); }
 .load-warning { right: 0; color: var(--tomato); }
 .speed-row { position: absolute; left: 0; bottom: calc(100% + 0.9rem); display: flex; align-items: flex-end; gap: 1.2rem; }
 .speed-tag { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 1rem 0.4rem; background: var(--teal); color: var(--paper); font-size: 1.6rem; line-height: 1; transform-origin: 0 100%; transition: transform 0.16s; }
@@ -236,6 +238,7 @@
 .flyer-ribbon b { align-self: stretch; display: flex; align-items: center; padding: 0 1.6rem; background: var(--tomato); color: var(--paper); font-family: var(--font-display); font-size: 2.2rem; font-weight: 400; letter-spacing: 0.02em; }
 .flyer-ribbon span { flex: 1; text-align: center; }
 
+.aisle-map-key.is-open { background: var(--tomato); }
 .aisle-map-key { padding: 0.35rem 0 0.3rem; background: var(--avocado); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.04em; }
 .till-rank { display: flex; align-items: center; gap: 0.8rem; width: 26.5rem; padding: 0.35rem 0.8rem 0.4rem; white-space: nowrap; }
 .till-rank b { font-family: var(--font-display); font-weight: 400; font-size: 3.4rem; line-height: 1; color: var(--tomato); }

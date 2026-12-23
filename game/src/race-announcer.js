@@ -1,6 +1,6 @@
 // Turns simulation events into what the shopper hears and reads: till beeps, chimes and paper notices.
 
-import { PALETTE } from './tuning.js';
+import { EXPRESS_LANE, PALETTE, SMASH } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { reportHit } from './hit-reports.js';
 import { ordinal, shortName, stopwatch } from './price-lettering.js';
@@ -110,7 +110,16 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         hud.showToast('STUNT!', 'BIGGER BOOST ON LANDING', PALETTE.mustard);
       } else if (ev.type === 'express-blocked' && ev.isPlayer) {
         audio.playKnock();
-        hud.showToast('TOO HEAVY TO FLY!', 'RAMP LANE: LOAD 8 OR LESS', PALETTE.tomato);
+        const isHeavyEnough = getBasketLoad(sim.state.player.basket) >= SMASH.minLoad;
+        hud.showToast(
+          isHeavyEnough ? 'TOO SLOW TO SMASH IT!' : 'TOO HEAVY TO FLY!',
+          isHeavyEnough ? 'HIT THE GATE AT SPEED' : `LOAD ${EXPRESS_LANE.maxLoad} OR LESS FLIES, ${SMASH.minLoad}+ SMASHES`,
+          PALETTE.tomato
+        );
+      } else if (ev.type === 'gate-smashed') {
+        const { name } = sim.state.racers.find((racer) => racer.id === ev.racerId);
+        if (ev.isPlayer) learned.smash = true;
+        hud.showToast(ev.isPlayer ? 'SMASHED OPEN!' : `${shortName(name)} SMASHED A GATE!`, `EVERYONE CAN CUT ${ev.savedMeters} M NOW`, ev.isPlayer ? PALETTE.mustard : PALETTE.teal);
       } else if (ev.type === 'lap-advance' && ev.isPlayer && sim.state.spree) {
         lapClock.crossLine(sim.state.raceElapsedSec); // the till has its own notice: 'rung-up'
       } else if (ev.type === 'rung-up' && ev.isPlayer) {

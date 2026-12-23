@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { assembleRig } from './cart-models.js';
 import { expressLanesOf } from './express-lane.js';
+import { isSmashed } from './smashed-gate.js';
 import { flightOver } from './ramp-jump.js';
 import { HEX, RACERS } from './tuning.js';
 
@@ -59,12 +60,12 @@ export function createGhostCart(scene) {
     if (rig) rig.group.visible = false;
   }
 
-  function follow(pose, { player, circuit }, dt) {
+  function follow(pose, { player, circuit, smashes }, dt) {
     if (!rig) return;
     const distance = pose ? Math.hypot(pose.x - player.x, pose.z - player.z) : 0;
     shown.value = THREE.MathUtils.smoothstep(distance, HIDDEN_WITHIN, FULL_BEYOND);
     rig.group.visible = shown.value > 0.02;
-    if (pose) rig.updateVisuals(Object.assign(pretendRacer, pose, flightOver(expressLanesOf(circuit), pose.x, pose.z)), dt);
+    if (pose) rig.updateVisuals(Object.assign(pretendRacer, pose, flightOver(expressLanesOf(circuit).filter((lane) => !isSmashed(smashes, lane)), pose.x, pose.z)), dt);
   }
 
   return { prepare, follow };

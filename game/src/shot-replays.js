@@ -77,7 +77,7 @@ export function createScriptedInputProvider(mode) {
     const { spline } = circuit;
     const load = getBasketLoad(player.basket);
     const mayTake = (lane) =>
-      isSmashed(state.smashes, lane) || (load <= EXPRESS_LANE.maxLoad ? style.takesExpress : style.smashes && load >= SMASH.minLoad && player.speed >= SMASH.minSpeed);
+      (isSmashed(state.smashes, lane) && load >= style.targetLoad * 0.6) || (load <= EXPRESS_LANE.maxLoad ? style.takesExpress : style.smashes && load >= SMASH.minLoad && player.speed >= SMASH.minSpeed);
     const waypoint = getExpressWaypoint(player, circuit, mayTake);
     const good = (style.boosts && style.drifts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
     const lookAhead = 7 + player.speed * 0.42;

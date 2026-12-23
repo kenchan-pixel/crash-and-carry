@@ -38,7 +38,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     </div>
     <div class="map-corner">
       <div class="shopping-list paper-card" data-part="list"><small data-part="listHead"></small><span data-part="listGoal"></span></div>
-      <div class="aisle-map paper-card"><canvas data-part="map"></canvas><div class="aisle-map-key">EXPRESS SHORTCUT</div><div class="aisle-map-name" data-part="aisle"></div><div class="aisle-map-number" data-part="aisleNumber"></div></div>
+      <div class="aisle-map paper-card"><canvas data-part="map"></canvas><div class="aisle-map-key" data-part="mapKey">EXPRESS SHORTCUT</div><div class="aisle-map-name" data-part="aisle"></div><div class="aisle-map-number" data-part="aisleNumber"></div></div>
     </div>
     <div class="load-corner" data-part="load"></div>
     <div class="till-corner" data-part="till"></div>
@@ -84,7 +84,9 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     lastSec = race.raceSec;
     const totals = liveTotals.read(race.racers, race);
 
-    minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose); // first: it asks for its size
+    parts.mapKey.classList.toggle('is-open', race.smashes?.size > 0);
+    print(parts.mapKey, race.smashes?.size > 0 ? 'SMASHED: OPEN TO ALL' : 'EXPRESS SHORTCUT');
+    minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose, race.smashes); // first: it asks for its size
     position.update(race);
     container.classList.toggle('is-time-trial', Boolean(race.timeTrial));
     container.classList.toggle('is-first-day', Boolean(race.firstDay));

@@ -7,7 +7,7 @@ import { createCutoutBatch, starCutout } from './paper-cutouts.js';
 
 const POP_SEC = 0.75;
 const WORD_SEC = 0.45;
-const WORDS = { ram: ['BAM!', 1.9, 1.15], jump: ['AIR!', 4.4, 1.2], landing: ['THUD!', 1.5, 1.05] }; // word, height, size
+const WORDS = { ram: ['BAM!', 1.9, 1.15], jump: ['AIR!', 4.4, 1.2], landing: ['THUD!', 1.5, 1.05], 'gate-smashed': ['SMASH!', 4.2, 2.3] }; // word, height, size
 const MOST = 8;
 const FOAM = 9;
 

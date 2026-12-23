@@ -25,7 +25,7 @@ function listStickers() {
     });
   }
   const word = (text, fill, rim) => ({ key: text, text, points: 12, depth: 0.7, fill, ink: PALETTE.paper, rim });
-  return [...stickers, word('SPIN!', PALETTE.tomato, PALETTE.mustard), word('SPLAT!', PALETTE.tomato, PALETTE.paper), word('CRASH!', PALETTE.orange, PALETTE.mustard),
+  return [...stickers, word('SPIN!', PALETTE.tomato, PALETTE.mustard), word('SPLAT!', PALETTE.tomato, PALETTE.paper), word('CRASH!', PALETTE.orange, PALETTE.mustard), word('SMASH!', PALETTE.tomato, PALETTE.mustard),
     word('BAM!', PALETTE.teal, PALETTE.mustard), word('FIZZ!', PALETTE.tomato, PALETTE.paper),
     word('AIR!', PALETTE.teal, PALETTE.paper), word('THUD!', PALETTE.orange, PALETTE.paper)];
 }

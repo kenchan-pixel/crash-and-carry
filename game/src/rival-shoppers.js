@@ -66,8 +66,9 @@ function chooseTarget(racer, state, circuit, fieldSide) {
   const likesExpress = spec.linePref === 'express' || spec.temperament === 'sprinter' || racer.lap >= 3 || (racer.lap === 1 && spec.craft >= 0.6);
   const isInside = Math.abs(racer.lateralOffset) > spline.sampleAtS(trackS).halfWidth - 0.8;
   const isLight = load <= EXPRESS_LANE.maxLoad && (likesExpress || isInside);
-  const hasShopped = likesExpress || isInside || load >= appetite(racer) * 0.6;
-  const mayTake = (lane) => isLight || (isSmashed(state.smashes, lane) ? hasShopped : wouldSmash(racer, load));
+  // An open lane has no goods in it: only the full carts that were kept out before go looking for it
+  const isFull = spec.linePref === 'value' && load >= appetite(racer) * 0.8;
+  const mayTake = (lane) => isLight || (isSmashed(state.smashes, lane) ? isInside || isFull : wouldSmash(racer, load));
   const waypoint = getExpressWaypoint(racer, circuit, mayTake);
   if (waypoint) return besideWaypoint(racer, waypoint);
 

@@ -77,6 +77,7 @@ export function createRaceSession(ctx) {
       drift: ctx.sim.state.player.drift,
       racers: ctx.sim.state.racers,
       circuit: ctx.circuit,
+      smashes: ctx.sim.state.smashes,
       firstTip: readFirstTip(dt),
     };
   }

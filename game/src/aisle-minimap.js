@@ -1,6 +1,8 @@
-// Aisle map, top right: track outline, EXPRESS shortcut and VALUE LINE printed once, eight dots every frame.
+// Aisle map, top right: track outline, EXPRESS shortcut and VALUE LINE printed once and again when a gate goes down,
+// eight dots every frame.
 
 import { expressLanesOf } from './express-lane.js';
+import { isSmashed } from './smashed-gate.js';
 import { inkOf } from './sliding-rows.js';
 import { PALETTE } from './tuning.js';
 import { valueLinesOf } from './value-line.js';
@@ -36,14 +38,15 @@ function strokeThrough(ctx, points, color, thickness, closed) {
   ctx.stroke();
 }
 
-function printAisles(ctx, circuit, place, unit) {
+function printAisles(ctx, circuit, place, unit, smashes) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const { spline } = circuit;
-  for (const { entryPos, midPos, exitPos } of expressLanesOf(circuit)) {
+  for (const lane of expressLanesOf(circuit)) {
+    const { entryPos, midPos, exitPos } = lane;
     const shortcut = [entryPos, midPos, exitPos].map(place);
     strokeThrough(ctx, shortcut, PALETTE.ink, unit * 1.6, false);
-    strokeThrough(ctx, shortcut, PALETTE.avocado, unit, false);
+    strokeThrough(ctx, shortcut, isSmashed(smashes, lane) ? PALETTE.tomato : PALETTE.avocado, unit, false);
   }
   const loop = spline.samples.map(place);
   strokeThrough(ctx, loop, PALETTE.ink, unit * 1.9, true);
@@ -75,25 +78,28 @@ export function createAisleMinimap(canvas) {
   const ctx = canvas.getContext('2d');
   const sheet = document.createElement('canvas');
   let printedCircuit = null;
+  let printedSmashes = 0;
   let place = null;
   let unit = 1;
 
-  function preparePrint(circuit) {
+  function preparePrint(circuit, smashes) {
     const density = window.devicePixelRatio || 1;
     const width = Math.round(canvas.clientWidth * density);
     const height = Math.round(canvas.clientHeight * density);
-    if (circuit === printedCircuit && width === sheet.width && height === sheet.height) return;
+    const openLanes = smashes?.size ?? 0;
+    if (circuit === printedCircuit && openLanes === printedSmashes && width === sheet.width && height === sheet.height) return;
     printedCircuit = circuit;
+    printedSmashes = openLanes;
     canvas.width = sheet.width = width;
     canvas.height = sheet.height = height;
     unit = width / 26;
     place = fitTrack(circuit, width, height);
-    printAisles(sheet.getContext('2d'), circuit, place, unit);
+    printAisles(sheet.getContext('2d'), circuit, place, unit, smashes);
   }
 
-  function update(circuit, racers, ghostPose = null) {
+  function update(circuit, racers, ghostPose = null, smashes = null) {
     if (!canvas.clientWidth) return;
-    preparePrint(circuit);
+    preparePrint(circuit, smashes);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(sheet, 0, 0);
     if (ghostPose) drawDot(ctx, place(ghostPose), unit * 1.05, PALETTE.teal, unit * 0.4);

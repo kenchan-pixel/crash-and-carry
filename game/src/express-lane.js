@@ -2,9 +2,10 @@
 // it the lane jumps over the stock, see ramp-jump.js. A cart heavy and fast enough smashes gate, ramp and stock
 // out of the way, see smashed-gate.js: from then on the lane is a flat road for any load.
 
-import { CART, EXPRESS_LANE, RAMP } from './physics-tuning.js';
-import { canSmash, isSmashed, smashGate } from './smashed-gate.js';
+import { CART, EXPRESS_LANE, RAMP, SMASH } from './physics-tuning.js';
+import { canSmash, hasTheWeight, isSmashed, smashGate } from './smashed-gate.js';
 import { getBasketLoad } from './cart-load.js';
+import { applyBoost } from './drift-boost.js';
 import { endJump, placeInLane, rampOf, stepJump } from './ramp-jump.js';
 
 // Most tracks have one EXPRESS lane, a few have two.
@@ -25,6 +26,7 @@ export function evaluateExpressLane(racer, circuit, dt = 1 / 60, input = {}, sma
 
 function leaveLane(racer) {
   racer.laneTaken = null;
+  racer.laneAlong = null;
   if (racer.height > 0 || racer.isFlying) endJump(racer);
 }
 
@@ -57,12 +59,14 @@ function evaluateLane(racer, lane, isOnRoad, dt, input, smashes) {
   const gateDist = Math.hypot(racer.x - lane.gatePos.x, racer.z - lane.gatePos.z);
   const isFlat = isSmashed(smashes, lane) && !(racer.height > 0); // whoever is in the air still comes down
   const isTooHeavy = load > EXPRESS_LANE.maxLoad && !wasTaken && !isFlat;
+  // Whoever has left the road for it at full tilt takes the whole gate along, posts and all
+  const smashReach = gateReach + (isOnRoad ? 0 : SMASH.sideReach);
+  if (isTooHeavy && smashes && gateDist < smashReach && canSmash(racer, lane, load)) {
+    smashGate(smashes, racer, lane);
+    racer.laneTaken = lane;
+    return { inExpress: true, hitBarrier: false, smashed: lane };
+  }
   if (gateDist < gateReach && isTooHeavy) {
-    if (smashes && canSmash(racer, lane, load)) {
-      smashGate(smashes, racer, lane);
-      racer.laneTaken = lane;
-      return { inExpress: true, hitBarrier: false, smashed: lane };
-    }
     bounceOffGate(racer, lane, gateReach);
     return { inExpress: false, hitBarrier: true };
   }
@@ -70,7 +74,7 @@ function evaluateLane(racer, lane, isOnRoad, dt, input, smashes) {
   const place = placeInLane(lane, racer.x, racer.z);
   const isBeside = place.share > -0.15 && place.share < 1.15 && place.off <= lane.halfWidth + LANE_REACH;
   // Whoever is through the gate stays in the lane, whatever lands in the basket on the way
-  const hasRunUp = isTooHeavy && smashes && place.along < rampOf(lane).gateAt && canSmash(racer, lane, load);
+  const hasRunUp = isTooHeavy && smashes && place.along < rampOf(lane).gateAt && hasTheWeight(racer, load);
   if (!isBeside || (isTooHeavy && !hasRunUp)) return { inExpress: false, hitBarrier: false };
 
   // Guide light carts along the short cut without snagging them at its mouths or on the road beside it
@@ -86,7 +90,7 @@ function evaluateLane(racer, lane, isOnRoad, dt, input, smashes) {
 
   if (isFlat) {
     if (place.along > ramp.gateAt && !isOnRoad) racer.laneTaken = lane;
-    return { inExpress: true, hitBarrier: false };
+    return { inExpress: true, hitBarrier: false, jump: stepLanePad(racer, ramp, place.along) };
   }
   const isAtGate = place.along > ramp.gateAt && place.along < ramp.lipAt && place.off < lane.halfWidth + 1.5;
   if (!wasTaken && isAtGate) racer.laneTaken = lane;
@@ -100,6 +104,15 @@ function evaluateLane(racer, lane, isOnRoad, dt, input, smashes) {
   if (place.along > ramp.footAt && place.along < ramp.landAt) turnAlongLane(racer, place.heading);
   const jump = stepJump(racer, ramp, place.along, Boolean(input.hopTap), dt);
   return { inExpress: true, hitBarrier: false, jump };
+}
+
+// Arrows light up where the jump used to land: the open road pays for the loads that could never fly.
+function stepLanePad(racer, ramp, along) {
+  const before = racer.laneAlong ?? along;
+  racer.laneAlong = along;
+  if (racer.laneTaken === null || !(before < ramp.landAt && along >= ramp.landAt)) return null;
+  applyBoost(racer.drift, SMASH.padSec, SMASH.padSpeed);
+  return { type: 'boost-pad' };
 }
 
 function pushOutOfPile(racer, { heading }) {
@@ -122,13 +135,15 @@ export function getExpressMidpointS(lane, spline) {
   return spline.wrapS(lane.startS + spline.wrapS(lane.endS - lane.startS) * 0.54);
 }
 
+const LINES_UP_BEFORE = 40; // metres
+
 // Waypoint stages only ever advance (entry -> mid -> exit) while a racer is inside the
 // shortcut window, so a rival can never turn back toward an earlier waypoint and loop.
 export function getExpressWaypoint(racer, circuit, mayTake = () => true) {
   for (const lane of expressLanesOf(circuit)) {
     if (!mayTake(lane)) continue;
     const { rel, span } = getExpressProgress(racer.trackS, lane, circuit.spline);
-    if (rel >= -24 && rel <= span) return nextWaypoint(racer, lane, rel, span);
+    if (rel >= -LINES_UP_BEFORE && rel <= span) return nextWaypoint(racer, lane, rel, span);
   }
   racer.expressStage = 0;
   return null;

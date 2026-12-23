@@ -14,7 +14,7 @@ test('the receipt counts what the player did, not what was done to them', () => 
     { type: 'drift-boost', racerId: 'kit', tier: 1 },
   ], 'kit');
   tallyTrip(tally, [{ type: 'drift-boost', racerId: 'kit', tier: 3 }], 'kit');
-  assert.deepEqual(tally, { jumps: 1, rivalsHit: 1, topDrifts: 2 });
+  assert.deepEqual(tally, { jumps: 1, smashes: 0, rivalsHit: 1, topDrifts: 2 });
   assert.equal(tripInWords(tally), '1 JUMP · 1 HIT · 2 TOP DRIFTS');
   assert.equal(tripInWords(createTripTally()), null);
 });

@@ -8,7 +8,7 @@ import { walkMenu } from './menu-keys.js';
 const RACE_TAP_OF = { A: 'drive', RT: 'drive', LB: 'drift', RB: 'drift', X: 'boost', Y: 'swap', B: 'throw' };
 const HELD_CONTROLS = ['drive', 'brake', 'drift'];
 const RUMBLE_OF = { // what the player feels: [strong, weak, ms]
-  'spin-hit': [1, 0.7, 320], landing: [0.5, 0.3, 140], 'wall-bump': [0.45, 0.2, 90], 'fizz-boost': [0.2, 0.6, 180],
+  'spin-hit': [1, 0.7, 320], landing: [0.5, 0.3, 140], 'gate-smashed': [1, 0.8, 380], 'wall-bump': [0.45, 0.2, 90], 'fizz-boost': [0.2, 0.6, 180],
 };
 
 const noop = () => {};

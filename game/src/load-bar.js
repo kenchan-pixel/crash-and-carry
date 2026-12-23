@@ -3,7 +3,7 @@
 
 import { createFizzBottle } from './fizz-bottle.js';
 import { findParts, print } from './price-lettering.js';
-import { EXPRESS_LANE } from './tuning.js';
+import { EXPRESS_LANE, SMASH } from './tuning.js';
 
 const NEARLY_FULL = 0.85;
 
@@ -24,6 +24,8 @@ export function createLoadBar(corner, keyFor) {
       <div class="express-scale" data-part="scale">
         <i class="express-tick" data-part="tick"></i>
         <span class="express-note" data-part="express">EXPRESS ≤${EXPRESS_LANE.maxLoad}</span>
+        <i class="express-tick" data-part="smashTick"></i>
+        <span class="smash-note" data-part="smash">SMASH ${SMASH.minLoad}+</span>
         <span class="load-warning" data-part="warning"></span>
       </div>
     </div>`;
@@ -36,6 +38,9 @@ export function createLoadBar(corner, keyFor) {
     const limitAt = `${(EXPRESS_LANE.maxLoad / capacity) * 100}%`;
     parts.tick.style.left = limitAt;
     parts.scale.style.setProperty('--express-at', limitAt);
+    const smashAt = `${(SMASH.minLoad / capacity) * 100}%`;
+    parts.smashTick.style.left = smashAt;
+    parts.scale.style.setProperty('--smash-at', smashAt);
   }
 
   function update({ load, loadCap, kmh, isBoosting, fizz }) {
@@ -51,7 +56,8 @@ export function createLoadBar(corner, keyFor) {
     [...parts.bar.children].forEach((cell, i) => cell.classList.toggle('is-filled', i < load));
     parts.count.innerHTML = `${load}<small>/${loadCap}</small>`;
     parts.express.classList.toggle('is-open', weight === 'light');
-    print(parts.warning, load === loadCap ? 'CART FULL' : weight === 'full' ? 'NEARLY FULL' : '');
+    parts.smash.classList.toggle('is-ready', load >= SMASH.minLoad);
+    print(parts.warning, load === loadCap ? 'FULL' : '');
   }
 
   return { update, refuseBoost: bottle.refuse };

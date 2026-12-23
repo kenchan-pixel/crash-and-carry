@@ -15,17 +15,17 @@ const ARROW = [[0, 2.7], [2.1, 0.1], [0.95, 0.1], [0.95, -2.3], [-0.95, -2.3], [
 const ARROW_TRIANGLES = [[0, 6, 1], [5, 4, 2], [2, 4, 3]];
 const PRINTS = [[1.34, HEX.ink], [1.2, HEX.paper], [0.9, HEX.tomato]];
 
-function paintPanel() {
+function paintPanel(isOpen) {
   return paintTexture(512, 512, (ctx) => {
     ctx.fillStyle = css(HEX.ink);
     ctx.fillRect(0, 0, 512, 512);
     ctx.fillStyle = css(HEX.paper);
     ctx.fillRect(14, 14, 484, 484);
-    ctx.fillStyle = css(HEX.avocado);
+    ctx.fillStyle = css(isOpen ? HEX.tomato : HEX.avocado);
     ctx.fillRect(34, 34, 444, 444);
     paintWord(ctx, 'EXPRESS', 256, 122, 112, HEX.paper, 412);
     paintBurst(ctx, 256, 328, 148, 116, 14, HEX.mustard);
-    paintWord(ctx, '≤8', 256, 328, 132, HEX.ink, 210);
+    paintWord(ctx, isOpen ? 'OPEN' : '≤8', 256, 328, isOpen ? 84 : 132, HEX.ink, 210);
   });
 }
 
@@ -59,10 +59,12 @@ export function buildExpressApproach(circuit, lane) {
   const at = spotBefore(PANEL.before);
   const [half, reach] = [PANEL.width / 2, PANEL.length / 2];
   panel.quad(at(-half, -reach, FLOOR_Y), at(half, -reach, FLOOR_Y), at(half, reach, FLOOR_Y), at(-half, reach, FLOOR_Y), 0xffffff, { u0: 0, v0: 0, u1: 1, v1: 1 });
+  const prints = [false, true].map(paintPanel);
+  const panelPaint = createFlyerMaterial(prints[0], { side: THREE.DoubleSide });
   const group = new THREE.Group();
   group.add(
     arrows.toMesh(createFlyerMaterial(null, { side: THREE.DoubleSide }), { receiveShadow: true }),
-    panel.toMesh(createFlyerMaterial(paintPanel(), { side: THREE.DoubleSide }), { receiveShadow: true })
+    panel.toMesh(panelPaint, { receiveShadow: true })
   );
-  return group;
+  return { group, setOpen: (isOpen) => { panelPaint.map = prints[Number(isOpen)]; } };
 }

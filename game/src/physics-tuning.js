@@ -151,7 +151,11 @@ export const EXPRESS_LANE = Object.freeze({
 export const SMASH = Object.freeze({
   minLoad: 14,
   minSpeed: 15,
-  speedKept: 0.6, // the crash costs the one who does it
+  sideReach: 2.2, // metres beside the gate that still count as a hit
+  speedKept: 0.9, // the crash costs the one who does it
+  fizz: 1, // boosts it shakes into their bottle
+  padSec: 0.9, // the arrow pad at the end of an open lane
+  padSpeed: 7,
   rivalsFromLap: 2, // the player gets the first lap to find out
 });
 

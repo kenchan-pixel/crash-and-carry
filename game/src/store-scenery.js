@@ -94,10 +94,12 @@ export function buildStoreScenery(scene, circuit) {
     ...department.parts
   );
 
-  const expressBarriers = expressLanesOf(circuit).map((lane) => {
-    const { expressGroup, expressBarrierMesh } = buildExpressLaneGate(lane);
-    group.add(expressGroup, buildExpressApproach(circuit, lane), buildRampAndPile(lane, circuit.departmentId ?? circuit.id));
-    return expressBarrierMesh;
+  const shortCuts = expressLanesOf(circuit).map((lane) => {
+    const gate = buildExpressLaneGate(lane);
+    const approach = buildExpressApproach(circuit, lane);
+    const jump = buildRampAndPile(lane, circuit.departmentId ?? circuit.id);
+    group.add(gate.expressGroup, approach.group, jump.group);
+    return { lane, gate, approach, jump, isOpen: false };
   });
 
   let pyramidGroup = null;
@@ -118,6 +120,22 @@ export function buildStoreScenery(scene, circuit) {
 
   let barrierAngle = BARRIER_OPEN;
 
+  // The gate stands or it lies about, see smashed-gate.js.
+  function followShortCut(shortCut, { smashes, raceElapsedSec, player }) {
+    const smash = smashes?.get(shortCut.lane);
+    shortCut.gate.expressBarrierMesh.rotation.z = barrierAngle;
+    if (shortCut.isOpen !== Boolean(smash)) {
+      shortCut.isOpen = Boolean(smash);
+      shortCut.gate.setOpen(shortCut.isOpen);
+      shortCut.approach.setOpen(shortCut.isOpen);
+      shortCut.gate.showCrash(null);
+      shortCut.jump.showCrash(null, player);
+    }
+    if (!smash) return;
+    shortCut.gate.showCrash(raceElapsedSec - smash.atSec);
+    shortCut.jump.showCrash(raceElapsedSec - smash.atSec, player);
+  }
+
   function updateScenery(raceState, dt) {
     const { player } = raceState;
     aimSkylightSun(sun, player.x + Math.sin(player.heading) * SHADOW_LEAD, player.z + Math.cos(player.heading) * SHADOW_LEAD);
@@ -125,7 +143,7 @@ export function buildStoreScenery(scene, circuit) {
 
     const target = raceState.playerLoad > EXPRESS_LANE.maxLoad ? 0 : BARRIER_OPEN;
     barrierAngle += (target - barrierAngle) * Math.min(1, dt * 10);
-    for (const barrier of expressBarriers) barrier.rotation.z = barrierAngle;
+    for (const shortCut of shortCuts) followShortCut(shortCut, raceState);
     if (pyramidGroup) pyramidGroup.userData.melonsStack.visible = !raceState.pyramidCollapsed;
     department.update(raceState, dt);
   }

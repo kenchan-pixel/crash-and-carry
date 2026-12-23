@@ -63,6 +63,13 @@ export function createRaceSound(ctx) {
       crashes.touchDown(out);
       if (event.isPlayer) crashes.boostKick(out, event.hasStunt ? 2 : 1);
     },
+    'gate-smashed'(out, event) {
+      crashes.ram(out);
+      crashes.clang(out);
+      crashes.avalanche(out);
+      crashes.goodsClatter(out, 5);
+      if (event.isPlayer) desk.duckMusic(0.3, 0.8);
+    },
     restock: (out) => crashes.setDownGood(out),
     'belt-delivery': (out) => crashes.setDownGood(out),
     'item-used': (out, event) => !event.isPlayer && crashes.throwGood(out, event.goodId),

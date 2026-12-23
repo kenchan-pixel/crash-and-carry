@@ -4,7 +4,7 @@ import { goodsPicture } from './goods-pictures.js';
 import { keyName } from './key-bindings.js';
 import { priceBurst } from './price-burst.js';
 import { isTouchDevice } from './touch-controls.js';
-import { EXPRESS_LANE, GOODS_CATALOG } from './tuning.js';
+import { EXPRESS_LANE, GOODS_CATALOG, SMASH } from './tuning.js';
 
 function listKeys(bindings) {
   const key = (control) => keyName(bindings[control][0]);
@@ -48,7 +48,7 @@ export const howToPlayCard = {
         ${trick('PUSH-START', `TAP ${go} ON THE THREE BEEPS, ${hop} ON GO.`)}
         ${trick('SLIPSTREAM', 'STAY RIGHT BEHIND A CART: IT PULLS YOU ALONG.')}
         ${trick('ARROW PADS', 'DRIVE OVER THEM FOR FREE SPEED.')}
-        ${trick('EXPRESS RAMP', `WITH LOAD ${EXPRESS_LANE.maxLoad} OR LESS YOU FLY OVER THE STOCK. ${stunt} IN THE AIR: STUNT.`)}
+        ${trick('EXPRESS GATE', `LOAD ${EXPRESS_LANE.maxLoad} OR LESS FLIES OVER IT (${stunt}: STUNT). ${SMASH.minLoad}+ AT SPEED SMASHES IT OPEN FOR ALL.`)}
       </ul>
       ${isTouchDevice ? '' : '<p class="rule-tip">GAMEPAD: STICK STEERS, A GO, LT BRAKE, RB DRIFT, X BOOST, Y SWAP, B THROW.</p>'}
       <p class="rule-tip">STEERING TOO QUICK OR TOO SLOW? THERE IS A SLIDER IN SETTINGS.</p>`;

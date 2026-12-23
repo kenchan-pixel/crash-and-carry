@@ -1,9 +1,11 @@
 // The jump in an EXPRESS lane: a striped ramp, the pile of stock a light cart flies over, and a landing target.
+// Once a heavy cart has been through, all that is gone and its wreck lies along the lane.
 
 import * as THREE from 'three';
 import { HEX } from '../tuning.js';
 import { heightInLane, pointInLane, rampOf } from '../ramp-jump.js';
 import { createFlyerMaterial, createFlyerMesh, placeInFrame } from './flyer-mesh.js';
+import { buildGateWreck } from './gate-wreck.js';
 import { LABEL_COUNT, labelOf, printGoodsSheet } from './goods-print-sheet.js';
 import { css, paintDisc, paintTexture, paintWord } from './sign-painter.js';
 
@@ -95,17 +97,48 @@ function buildTarget(lane, { landAt }) {
   return mesh.toMesh(createFlyerMaterial(paintTarget()), { receiveShadow: true });
 }
 
+// Where the jump used to land, arrows on a tomato runner shoot every cart out of the open lane.
+function buildExitArrows(lane, { landAt }) {
+  const mesh = createFlyerMesh();
+  const at = (x, along, y) => placeInFrame(frameInLane(lane, along), x, y, 0);
+  const runner = (half, from, to, y, hex) => mesh.quad(at(-half, from, y), at(half, from, y), at(half, to, y), at(-half, to, y), hex);
+  runner(2.4, landAt - 1, landAt + 7, 0.075, HEX.ink);
+  runner(2.2, landAt - 0.8, landAt + 6.8, 0.08, HEX.tomato);
+  for (let i = 0; i < 3; i++) {
+    const tail = landAt - 0.2 + i * 2.3;
+    for (const [half, thick, y, hex] of [[1.9, 1.5, 0.09, HEX.ink], [1.6, 1.1, 0.1, HEX.mustard]]) {
+      const from = tail + (1.5 - thick) / 2;
+      mesh.quad(at(-half, from, y), at(0, from + 1.1, y), at(0, from + 1.1 + thick, y), at(-half, from + thick, y), hex);
+      mesh.quad(at(0, from + 1.1, y), at(half, from, y), at(half, from + thick, y), at(0, from + 1.1 + thick, y), hex);
+    }
+  }
+  return mesh.toMesh(createFlyerMaterial(), { receiveShadow: true });
+}
+
 export function buildRampAndPile(lane, departmentId) {
   const ramp = rampOf(lane);
   const wood = createFlyerMesh({ sunLift: 1.4 });
   const crates = createFlyerMesh({ sunLift: 2 });
   addRamp(wood, lane, ramp);
   addPile(crates, lane, ramp, PILE_COLOURS[departmentId]);
-  const group = new THREE.Group();
-  group.add(
+  const names = PILE_COLOURS[departmentId];
+  const wreck = buildGateWreck(lane, Object.fromEntries(names.map((name) => [name, PLAIN[name]])));
+  const jump = new THREE.Group();
+  jump.add(
     wood.toMesh(createFlyerMaterial(), { castShadow: true, receiveShadow: true }),
     crates.toMesh(createFlyerMaterial(printGoodsSheet()), { castShadow: true, receiveShadow: true }),
     buildTarget(lane, ramp)
   );
-  return group;
+  const group = new THREE.Group();
+  const exitArrows = buildExitArrows(lane, ramp);
+  group.add(jump, wreck.group, exitArrows);
+
+  // Seconds since the crash, or null while the gate stands.
+  function showCrash(sinceSec, player = null) {
+    jump.visible = sinceSec === null;
+    exitArrows.visible = sinceSec !== null;
+    wreck.update(sinceSec, player);
+  }
+  showCrash(null);
+  return { group, showCrash };
 }

@@ -8,11 +8,10 @@ import { SMASH } from './physics-tuning.js';
 export const createSmashes = () => new Map();
 export const isSmashed = (smashes, lane) => Boolean(smashes?.has(lane));
 
-// Only from the front: the gate is built against the traffic of its own lane.
-export function canSmash(racer, { gatePos }, load) {
-  const isFacingIt = Math.cos(racer.heading - gatePos.heading) > 0.5;
-  return load >= SMASH.minLoad && racer.speed >= SMASH.minSpeed && isFacingIt && !(racer.spinTimer > 0);
-}
+export const hasTheWeight = (racer, load) => load >= SMASH.minLoad && racer.speed >= SMASH.minSpeed && !(racer.spinTimer > 0);
+
+// Not from behind: the gate is built against the traffic of its own lane.
+export const canSmash = (racer, { gatePos }, load) => hasTheWeight(racer, load) && Math.cos(racer.heading - gatePos.heading) > 0.1;
 
 export function smashGate(smashes, racer, lane) {
   smashes.set(lane, { byId: racer.id, atSec: 0, speed: racer.speed });
