@@ -1,4 +1,5 @@
-// Grabbing something: its price tag jumps up out of the cart with a ring of little stars.
+// Grabbing something: its price tag jumps up out of the cart with a ring of little stars. A shelf spot that is
+// stocked again gets the ring without the tag.
 
 import { HEX } from './tuning.js';
 import { createCutoutBatch, starCutout } from './paper-cutouts.js';
@@ -23,6 +24,8 @@ export function createPickupPops() {
 
   function update(events, clock, stickers) {
     for (const event of events) {
+      if (event.type === 'restock') pops.push({ bornAt: clock, x: event.x, z: event.z, golden: false });
+      while (pops.length > MAX_POPS) pops.shift();
       if (event.type !== 'pickup' && event.type !== 'pickup-dropped') continue;
       if (pops.length === MAX_POPS) pops.shift();
       pops.push({ bornAt: clock, x: event.x, z: event.z, golden: event.golden, key: priceSticker(event.goodId, event.golden) });
@@ -33,7 +36,7 @@ export function createPickupPops() {
     for (const pop of pops) {
       const t = (clock - pop.bornAt) / POP_SEC;
       const size = 0.75 * Math.min(1, t * 7, (1 - t) * 5);
-      stickers.stick(pop.key, pop.x, 1.9 + t * 1.7, pop.z, size, Math.sin(t * 9) * 0.15, 0.8);
+      if (pop.key) stickers.stick(pop.key, pop.x, 1.9 + t * 1.7, pop.z, size, Math.sin(t * 9) * 0.15, 0.8);
       ringOfStars(pop, t);
     }
     stars.print();

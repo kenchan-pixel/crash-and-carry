@@ -7,6 +7,7 @@ import { createCrashBursts } from './crash-bursts.js';
 import { createDriftSmokeAndSparks } from './drift-smoke-and-sparks.js';
 import { createEdgeStreaks } from './edge-streaks.js';
 import { createFinishConfetti } from './finish-confetti.js';
+import { createFizzPops } from './fizz-pops.js';
 import { createGoodsCrowd } from './goods-crowd.js';
 import { createPickupPops } from './pickup-pops.js';
 import { createSkidMarks } from './skid-marks.js';
@@ -19,6 +20,7 @@ export function createEffectsManager(scene) {
   const flames = createBoostFlames();
   const crashBursts = createCrashBursts();
   const pickupPops = createPickupPops();
+  const fizzPops = createFizzPops();
   const wallScrapes = createWallScrapePuffs();
   const confetti = createFinishConfetti();
   const edgeStreaks = createEdgeStreaks();
@@ -27,7 +29,7 @@ export function createEffectsManager(scene) {
 
   const group = new THREE.Group();
   group.name = 'race_effects';
-  for (const effect of [smokeAndSparks, skidMarks, flames, crashBursts, pickupPops, wallScrapes, confetti, edgeStreaks, goods]) {
+  for (const effect of [smokeAndSparks, skidMarks, flames, crashBursts, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
     group.add(effect.group);
   }
   group.add(comicWords.mesh);
@@ -46,6 +48,7 @@ export function createEffectsManager(scene) {
     skidMarks.update(racers, clock);
     flames.update(racers, clock, reducedMotion);
     pickupPops.update(events, clock, comicWords);
+    fizzPops.update(events, clock, comicWords);
     wallScrapes.update(events, clock);
     goods.setCrashes(crashBursts.update(racers, events, clock, comicWords));
     confetti.update(racers, clock, reducedMotion);
@@ -55,7 +58,7 @@ export function createEffectsManager(scene) {
 
   function reset() {
     clock = 0;
-    for (const effect of [smokeAndSparks, skidMarks, crashBursts, pickupPops, wallScrapes, edgeStreaks]) effect.reset();
+    for (const effect of [smokeAndSparks, skidMarks, crashBursts, pickupPops, fizzPops, wallScrapes, edgeStreaks]) effect.reset();
   }
 
   return { update, reset };

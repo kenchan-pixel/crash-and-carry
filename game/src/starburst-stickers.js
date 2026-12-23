@@ -7,7 +7,7 @@ import { GOLDEN_GOOD_MULTIPLIER, GOODS_CATALOG, PALETTE } from './tuning.js';
 
 const CELL = 256;
 const COLUMNS = 5;
-const ROWS = 4;
+const ROWS = 5;
 const INK_OF_TIER = { red: PALETTE.tomato, yellow: PALETTE.mustard, paper: PALETTE.paper };
 
 export const priceSticker = (goodId, golden) => `${goodId}${golden ? ' gold' : ''}`;
@@ -25,7 +25,8 @@ function listStickers() {
     });
   }
   const word = (text, fill, rim) => ({ key: text, text, points: 12, depth: 0.7, fill, ink: PALETTE.paper, rim });
-  return [...stickers, word('SPIN!', PALETTE.tomato, PALETTE.mustard), word('SPLAT!', PALETTE.tomato, PALETTE.paper), word('CRASH!', PALETTE.orange, PALETTE.mustard)];
+  return [...stickers, word('SPIN!', PALETTE.tomato, PALETTE.mustard), word('SPLAT!', PALETTE.tomato, PALETTE.paper), word('CRASH!', PALETTE.orange, PALETTE.mustard),
+    word('BAM!', PALETTE.teal, PALETTE.mustard), word('FIZZ!', PALETTE.tomato, PALETTE.paper)];
 }
 
 const STICKERS = listStickers();
