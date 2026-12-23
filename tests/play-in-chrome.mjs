@@ -87,11 +87,10 @@ const handsFor = (style) => `(async () => {
     if (sim.state.phase === 'finished') { for (const c of [...down]) key(c, false); stats.done = true; return; }
     const want = think(sim);
     key('KeyA', want.steer < -0.3); key('KeyD', want.steer > 0.3);
-    if (sim.state.player.push.mode === 'pushing') {
-      const tap = Math.abs(sim.state.player.push.beatTimer) < 0.05;
-      const hop = sim.state.player.push.stepIndex === sim.state.player.push.totalSteps - 1;
-      key('KeyW', tap && !hop); key('Space', tap && hop);
+    if (sim.state.phase === 'grid' || (sim.state.player.push.mode !== 'seated' && want.hopTap)) {
+      key('KeyW', want.pushTap); key('Space', want.hopTap);
     } else { key('KeyW', true); key('Space', want.drift); }
+    if (sim.state.player.fizz >= 1 && !want.steer && now - lastUse > 900) { lastUse = now; key('KeyF', true); key('KeyF', false); }
     if (want.useItem && now - lastUse > 400) { lastUse = now; key('KeyE', true); key('KeyE', false); }
     requestAnimationFrame(loop);
   };
@@ -125,7 +124,8 @@ for (const [index, department] of departments.entries()) {
       if (map) { map.click(); return true; }
     }
     return false; })()`);
-  await clickButton(process.env.START ?? 'START');
+  // On a first visit the race button says QUICK RACE and FIRST DAY is the big one
+  if (!(await clickButton(process.env.START ?? 'START'))) await clickButton('QUICK RACE');
   await sleep(600);
   await run(handsFor((process.env.STYLES ?? '').split(',')[index] || 'finish'));
   const repeats = departments.slice(0, index).filter((name) => name === department).length;

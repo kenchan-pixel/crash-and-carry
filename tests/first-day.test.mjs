@@ -112,3 +112,14 @@ test('tips come one at a time and never about something already done', () => {
   assert.equal(tips.read(state, 0.1, null), '');
   for (let i = 0; i < 200; i++) assert.doesNotMatch(tips.read(state, 0.1, null), /DRIFT|GOODS TO STACK/);
 });
+
+test('a tip names the key it is about', () => {
+  const learned = { ...nothingLearned(), pickup: true };
+  const state = { player: { x: 0, z: 0, heading: 0, fizz: 2, liveRank: 1, basket: { items: [{ goodId: 'tp' }] } }, racers: [], circuit: { boostPads: [{}] } };
+  const read = () => createFirstTips(learned).read(state, 0.1, (control) => `<${control}>`);
+  assert.match(read(), /HOLD <drift>/);
+  learned.drift = true;
+  assert.match(read(), /TAP <boost>/);
+  learned.boost = true;
+  assert.match(read(), /TAP <throw>/);
+});

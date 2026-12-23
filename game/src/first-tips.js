@@ -29,17 +29,17 @@ function cartNear({ player, racers }, side, reach) {
 
 const hasGoods = ({ player }) => player.basket.items.length > 0;
 
-// In order of importance. say(keys) gets the printed name of every key, or null on touch screens.
+// In order of importance. say(keyFor) can ask for the printed name of a key; keyFor is null on touch screens.
 const TIPS = [
   { id: 'pickup', isTime: () => true, say: () => 'DRIVE INTO GOODS TO STACK YOUR CART' },
-  { id: 'drift', isTime: () => true, say: (keys) => `HOLD ${keys?.drift ?? 'DRIFT'} IN A BEND, LET GO TO SHOOT OUT` },
-  { id: 'boost', isTime: ({ player }) => player.fizz >= 1, say: (keys) => `THE BOTTLE FIZZES: TAP ${keys?.boost ?? 'BOOST'} FOR SPEED` },
-  { id: 'throwItem', isTime: hasGoods, say: (keys) => `TAP ${keys?.throw ?? 'THROW'} TO THROW THE TOP GOOD` },
+  { id: 'drift', isTime: () => true, say: (keyFor) => `HOLD ${keyFor?.('drift') ?? 'DRIFT'} IN A BEND, LET GO TO SHOOT OUT` },
+  { id: 'boost', isTime: ({ player }) => player.fizz >= 1, say: (keyFor) => `THE BOTTLE FIZZES: TAP ${keyFor?.('boost') ?? 'BOOST'} FOR SPEED` },
+  { id: 'throwItem', isTime: hasGoods, say: (keyFor) => `TAP ${keyFor?.('throw') ?? 'THROW'} TO THROW THE TOP GOOD` },
   { id: 'slipstream', isTime: (state) => cartNear(state, 1, 16), say: () => 'TUCK IN BEHIND THAT CART: IT PULLS YOU ALONG' },
-  { id: 'throwBack', isTime: (state) => hasGoods(state) && cartNear(state, -1, 14), say: (keys) => (keys ? `SOMEONE BEHIND? HOLD ${keys.brake} AND TAP ${keys.throw}` : 'SOMEONE BEHIND? PULL THROW DOWN') },
+  { id: 'throwBack', isTime: (state) => hasGoods(state) && cartNear(state, -1, 14), say: (keyFor) => (keyFor ? `SOMEONE BEHIND? HOLD ${keyFor('brake')} AND TAP ${keyFor('throw')}` : 'SOMEONE BEHIND? PULL THROW DOWN') },
   { id: 'pad', isTime: ({ circuit }) => circuit.boostPads?.length > 0, say: () => 'DRIVE OVER THE ARROW PADS FOR FREE SPEED' },
   { id: 'light', isTime: ({ player, racers }) => player.liveRank > racers.length / 2 && getBasketLoad(player.basket) >= HEAVY_LOAD, say: () => 'TOO FAR BACK? THROW GOODS: A LIGHT CART IS FASTER' },
-  { id: 'swap', isTime: ({ player }) => player.basket.items.length > 2, say: (keys) => `TAP ${keys?.swap ?? 'THE GOODS CARD'} TO PICK ANOTHER GOOD` },
+  { id: 'swap', isTime: ({ player }) => player.basket.items.length > 2, say: (keyFor) => `TAP ${keyFor?.('swap') ?? 'THE GOODS CARD'} TO PICK ANOTHER GOOD` },
 ];
 
 export function createFirstTips(learned) {
@@ -56,11 +56,11 @@ export function createFirstTips(learned) {
   }
 
   // The words to show now, or ''.
-  function read(state, dt, keys) {
+  function read(state, dt, keyFor) {
     noticeWeight(state);
     if (current) {
       onScreenSec += dt;
-      if (!learned[current.id] && onScreenSec < SHOW_SEC) return current.say(keys);
+      if (!learned[current.id] && onScreenSec < SHOW_SEC) return current.say(keyFor);
       current = null;
       restSec = REST_SEC;
     }
@@ -70,7 +70,7 @@ export function createFirstTips(learned) {
     if (!current) return '';
     timesShown.set(current.id, (timesShown.get(current.id) ?? 0) + 1);
     onScreenSec = 0;
-    return current.say(keys);
+    return current.say(keyFor);
   }
 
   function startOver() {
