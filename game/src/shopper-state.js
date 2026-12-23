@@ -6,7 +6,7 @@ import { computeCartUpgradeMods } from './cart-upgrades.js';
 import { createDriftState } from './drift-boost.js';
 import { createPushState } from './push-start.js';
 import { computeShopperGearMods } from './shopper-gear.js';
-import { MULTIPLIER } from './tuning.js';
+import { FIZZ, MULTIPLIER } from './tuning.js';
 
 export function createRacerState(spec, slot, gridIndex, upgrades) {
   const cartMods = computeCartUpgradeMods(upgrades);
@@ -39,6 +39,16 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     gearMods,
     throwWindup: 0,
     aiPushJitter,
+    fizz: FIZZ.atStart, // 0..3 in the soda bottle
+    slipstream: 0, // 0..1, how hard the cart in front pulls this one along
+    feltSlipstream: false,
+    onPad: null,
+    ramRest: 0,
+    wobbleTimer: 0,
+    shoveX: 0,
+    shoveZ: 0,
+    pace: 1, // rivals ease off or push on a little, see rival-shoppers.js
+    throwsBack: false,
     shieldActive: false,
     spinTimer: 0,
     spinVisualAngle: 0,
@@ -58,7 +68,7 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     finalGoodsValue: 0,
     finalTotalDue: 0,
     timesSpun: 0,
-    melonHitsLanded: 0,
+
     itemsPickedCount: 0,
     itemsUsedCount: 0,
     itemUseByGood: {},

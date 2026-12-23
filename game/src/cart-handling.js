@@ -2,7 +2,7 @@
 // the EXPRESS gate, carts leaning on each other, and a way out for a cart that got stuck.
 // racer.heading is the way the cart TRAVELS. In a drift the nose points elsewhere, see drift-boost.js.
 
-import { CART, DRIFT, EXPRESS_LANE, SURFACE } from './tuning.js';
+import { CART, DRIFT, EXPRESS_LANE, RAM, SLIPSTREAM, SURFACE } from './tuning.js';
 import { computeLoadPerformance, computeTurnRate, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
 import { isInZone, slideOnIce } from './floor-zones.js';
@@ -15,13 +15,30 @@ function normalizeAngle(rad) {
   return a;
 }
 
+// What a ram does to the cart it hit: a sideways shove that fades and a wobble, never a spin.
+function rideOutShove(racer, dt) {
+  if (racer.ramRest > 0) racer.ramRest = Math.max(0, racer.ramRest - dt);
+  if (racer.wobbleTimer > 0) racer.wobbleTimer = Math.max(0, racer.wobbleTimer - dt);
+  if (!racer.shoveX && !racer.shoveZ) return;
+  racer.x += racer.shoveX * dt;
+  racer.z += racer.shoveZ * dt;
+  const left = Math.hypot(racer.shoveX, racer.shoveZ) < 0.3 ? 0 : Math.exp(-RAM.shoveFadePerSec * dt);
+  racer.shoveX *= left;
+  racer.shoveZ *= left;
+}
+
+// A boost pushes off harder the stronger it is; a fading one ends as a plain push of the pedals.
+function pushRateOf(accelRate, boostBonus) {
+  return accelRate + Math.max(0, DRIFT.boostKick - accelRate) * Math.min(1, boostBonus / DRIFT.boostSpeeds[0]);
+}
+
 export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
   const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
   const onConveyor = isInZone(racer, circuit.conveyorZones, circuit.totalLength);
   const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
-  const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1);
+  const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1) * (racer.pace ?? 1);
   const grip = perf.grip * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
   const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
@@ -60,13 +77,12 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     const totalSpinDur = 0.9 + (cartMods.extraSpinSec ?? 0);
     racer.spinVisualAngle = (1 - racer.spinTimer / Math.max(0.2, totalSpinDur)) * Math.PI * 2;
     if (prevSpinTimer > 0 && racer.spinTimer === 0 && racer.push) {
-      beginPostSpinPush(racer.push, racer.gearMods);
+      beginPostSpinPush(racer.push);
       racer.invulnTimer = Math.max(racer.invulnTimer, 1.4);
     }
   } else if (pushing) {
     racer.spinVisualAngle = 0;
-    // During push-start/vaulting, speed comes from rhythmic push impulses with gentle roll decay
-    racer.speed = Math.max(0, racer.speed - CART.coastDecel * 0.25 * dt);
+    // On foot the speed comes from push-start.js
     const speedFactor = Math.min(1, Math.abs(racer.speed) / 5.0);
     racer.drift.turnRate = input.steer * computeTurnRate(racer.speed, grip) * 0.65 * speedFactor;
     racer.heading = normalizeAngle(racer.heading - racer.drift.turnRate * dt);
@@ -74,15 +90,13 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     racer.spinVisualAngle = 0;
 
     const activeSlow = racer.slowTimer > 0 ? racer.slowFactor : 1.0;
-    const stumbleMult = racer.push && racer.push.stumbleTimer > 0 ? 0.78 : 1.0;
-    const conveyorBonus = onConveyor ? SURFACE.conveyorBoostSpeed : 0;
     const { boostBonus } = racer.drift;
-    const maxForward = (effectiveTopSpeed + boostBonus + conveyorBonus) * activeSlow * stumbleMult;
+    const pull = (onConveyor ? SURFACE.conveyorBoostSpeed : 0) + (racer.slipstream ?? 0) * SLIPSTREAM.speed;
+    const maxForward = (effectiveTopSpeed + boostBonus + pull) * activeSlow;
 
     if (input.throttle > 0 || (boostBonus > 0 && !(input.brake > 0))) {
       if (racer.speed <= maxForward) {
-        const pushRate = boostBonus > 0 ? DRIFT.boostKick : perf.accelRate * input.throttle;
-        racer.speed = Math.min(maxForward, racer.speed + pushRate * dt);
+        racer.speed = Math.min(maxForward, racer.speed + pushRateOf(perf.accelRate * input.throttle, boostBonus) * dt);
       } else {
         const ease = activeSlow < 1 ? CART.slowedEase : CART.overspeedEase;
         racer.speed += (maxForward - racer.speed) * Math.min(1, dt * ease);
@@ -120,6 +134,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const vz = Math.cos(moveHeading) * racer.speed;
   racer.x += vx * dt;
   racer.z += vz * dt;
+  rideOutShove(racer, dt);
 
   // Check EXPRESS lane shortcut corridor before main spline wall clamp
   const expressResult = expressCheckFn
@@ -229,7 +244,7 @@ export function resolveCartToCartBumps(racers) {
         a.z -= nz * overlap * shareA * 2;
         b.x += nx * overlap * shareB * 2;
         b.z += nz * overlap * shareB * 2;
-        bumps.push({ a: a.id, b: b.id, x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 });
+        bumps.push({ a, b, nx, nz });
       }
     }
   }

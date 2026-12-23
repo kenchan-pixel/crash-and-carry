@@ -46,7 +46,7 @@ export function runBalanceSimulation({ races = 30000, seed = 1978, playerUpgrade
       const gearTimeDelta =
         (cart.straightSpeedMult - 1) * -90 +
         (cart.cornerTurnMult - 1) * -6.0 -
-        (gear.pushImpulse - 2.6) * 0.45;
+        gear.fasterRun * 0.06;
       const hitCount = rng.next() < 0.22 ? 1 : 0;
       const hitLossSec = hitCount * (1.1 + cart.extraSpinSec);
 
