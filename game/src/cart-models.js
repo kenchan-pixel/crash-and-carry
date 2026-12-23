@@ -109,7 +109,7 @@ export function assembleRig(spec, levels) {
 // Rigs are parked and reused between races, so restarting never uploads new geometry or textures.
 export function createCartRig(racerSpec, upgrades = {}) {
   const levels = { ...sanitizeUpgrades(upgrades), chromePaint: Boolean(upgrades.chromePaint) };
-  const key = `${racerSpec.id}:${Object.values(levels).join('')}`;
+  const key = `${racerSpec.id}:${racerSpec.isPlayer}:${Object.values(levels).join('')}`;
   const parked = parkedRigs.get(key);
   if (parked && !parked.group.parent) return parked;
   const rig = assembleRig(racerSpec, levels);

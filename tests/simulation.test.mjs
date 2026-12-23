@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CART, SIM, EXPRESS_LANE } from '../game/src/tuning.js';
+import { CART, RACERS, SIM, EXPRESS_LANE } from '../game/src/tuning.js';
 import { createFreshHallCircuit } from '../game/src/circuits/01-fresh-hall.js';
 import { createCircuit } from '../game/src/circuits/index.js';
 import { CUP_SCHEDULE, createCupState, getCurrentCupEvent, recordCupRaceResult } from '../game/src/cup-progress.js';
@@ -25,8 +25,9 @@ import {
 import { evaluateExpressLane } from '../game/src/express-lane.js';
 import { createRaceSimulation } from '../game/src/race-rules.js';
 import { createScriptedInputProvider } from '../game/src/shot-replays.js';
-import { applyStampUpgrade, getStampCardView } from '../game/src/stamp-card.js';
+import { UPGRADE_SPECS, applyStampUpgrade, getStampCardView } from '../game/src/stamp-card.js';
 import { computeCartUpgradeMods } from '../game/src/cart-upgrades.js';
+import { computeShopperGearMods } from '../game/src/shopper-gear.js';
 
 test('a basket holds 20 load, and every bit of it costs speed', () => {
   const basket = createBasket(CART.loadCap);
@@ -277,7 +278,7 @@ test('regression I4: Oil slick and TP trail TV shield-block events include isPla
   assert.equal(tpBlock?.isPlayer, true);
 });
 
-test('stamp card spends 6 stamps per upgrade and cart upgrades never boost top straight speed', () => {
+test('stamp card spends 6 stamps per upgrade, and every level gives more than the one before', () => {
   let prog = { totalStamps: 7, spentStamps: 0, upgrades: { wheels: 0, basket: 0, sneakers: 0, gloves: 0 } };
   const view1 = getStampCardView(prog);
   assert.equal(view1.readyCount, 1);
@@ -292,10 +293,46 @@ test('stamp card spends 6 stamps per upgrade and cart upgrades never boost top s
   assert.equal(res2.ok, false);
   assert.equal(res2.reason, 'insufficient-stamps');
 
-  // Verify zero top-speed gain even at max level
-  const maxMods = computeCartUpgradeMods({ wheels: 3, basket: 3 });
-  assert.ok(maxMods.straightSpeedMult <= 1.0, 'Upgrades must NEVER increase straight top speed');
-  assert.equal(maxMods.basketCapacity, 23);
+  const strengthOf = (slot, level) => {
+    const cart = computeCartUpgradeMods({ [slot]: level });
+    const gear = computeShopperGearMods({ [slot]: level });
+    return cart.cornerTurnMult + cart.driftChargeMult + cart.basketCapacity + cart.pickupReach - cart.spinSec - cart.spillLoad + gear.topSpeedMult + gear.sodaMult;
+  };
+  for (const slot of Object.keys(UPGRADE_SPECS)) {
+    for (const level of [1, 2, 3]) {
+      assert.ok(strengthOf(slot, level) > strengthOf(slot, level - 1), `${slot} ${level}`);
+      assert.notEqual(UPGRADE_SPECS[slot].gives(level), UPGRADE_SPECS[slot].gives(level - 1));
+    }
+  }
+});
+
+test('only a good thrown by somebody else knocks goods out of a cart', () => {
+  const circuit = createCircuit('fresh-hall');
+  const lost = (attackerId, sourceKind, upgrades) => {
+    const sim = createRaceSimulation(circuit, { seed: 3, upgrades });
+    const { player } = sim.state;
+    for (let i = 0; i < 6; i++) player.basket.items.push({ uid: `t${i}`, goodId: 'tp', golden: false });
+    applySingleSpinHit(player, attackerId, sourceKind, sim.state.droppedGoods, circuit, createSeededRandom(1));
+    assert.ok(player.spinTimer > 0);
+    return 6 - player.basket.items.length;
+  };
+  assert.ok(lost('olga', 'watermelon') > 0);
+  assert.equal(lost(null, 'forklift'), 0);
+  assert.equal(lost('kit', 'watermelon'), 0);
+  assert.equal(lost('olga', 'watermelon', { bumper: 3 }), 0);
+});
+
+test('whichever shopper is driven, all eight start and the driver starts last', () => {
+  const circuit = createCircuit('fresh-hall');
+  for (const { id } of RACERS) {
+    const { state } = createRaceSimulation(circuit, { seed: 3, playerId: id });
+    assert.equal(state.player.id, id);
+    assert.equal(state.racers.at(-1).id, id);
+    assert.equal(new Set(state.racers.map((racer) => racer.id)).size, 8);
+    assert.equal(state.racers.filter((racer) => racer.isPlayer).length, 1);
+  }
+  const final = createRaceSimulation(circuit, { seed: 3, playerId: 'dash', managerBoss: true }).state;
+  assert.deepEqual([final.racers[0].id, final.player.id], ['stackleby', 'dash']);
 });
 
 test('all 4 departments + reversed Fresh Hall run cleanly with goods conservation and zero NaNs', () => {

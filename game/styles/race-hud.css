@@ -206,4 +206,11 @@
 .flyer-ribbon span { flex: 1; text-align: center; }
 
 .aisle-map-key { padding: 0.35rem 0 0.3rem; background: var(--avocado); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.04em; }
-.is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }
+.till-rank { display: flex; align-items: center; gap: 0.8rem; width: 26.5rem; padding: 0.35rem 0.8rem 0.4rem; white-space: nowrap; }
+.till-rank b { font-family: var(--font-display); font-weight: 400; font-size: 3.4rem; line-height: 1; color: var(--tomato); }
+.till-rank div { display: flex; flex-direction: column; gap: 0.15rem; }
+.till-rank .print-label { font-size: 1.35rem; }
+.till-hint { font-family: var(--font-body); font-weight: 800; font-size: 1.65rem; line-height: 1; }
+.till-rank.is-winning { background: var(--avocado); color: var(--paper); }
+.till-rank.is-winning b { color: var(--paper); }
+.is-on-grid .till-rank, .is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }

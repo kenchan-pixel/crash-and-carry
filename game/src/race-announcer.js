@@ -86,9 +86,9 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'boost-pad' && ev.isPlayer) {
         learned.pad = true;
       } else if (ev.type === 'ram' && ev.byPlayer) {
-        hud.showToast('RAMMED!', ev.goodId ? `KNOCKED OUT A ${getGoodSpec(ev.goodId).label}` : 'THEY FELT THAT', PALETTE.mustard);
+        hud.showToast('RAMMED!', 'HALF A BOOST FOR YOUR BOTTLE', PALETTE.mustard);
       } else if (ev.type === 'ram' && ev.isPlayer) {
-        hud.showToast('YOU WERE RAMMED!', ev.goodId ? `LOST 1 ${getGoodSpec(ev.goodId).label} -$${ev.price}` : 'HOLD ON TO YOUR GOODS', PALETTE.tomato);
+        hud.showToast('YOU WERE RAMMED!', 'GOODS ARE SAFE: RAM THEM BACK', PALETTE.tomato);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
         learned.drift = true;
@@ -131,7 +131,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
               : sim.state.circuit.departmentId === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
-        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.thawLoss > 0 ? `YOUR TURKEY THAWS: -$${ev.thawLoss}` : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
+        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.thawLoss > 0 ? `YOUR TURKEY THAWS: -$${ev.thawLoss}` : `TUNED UP: FASTER, +1 BOOST${ev.isFinalLap ? '' : ` · ${lap2Note}`}`;
         const lapTime = sim.state.timeTrial?.lapTimes.at(-1);
         hud.showToast(
           ev.isFinalLap ? `FINAL LAP ${ev.lap}/${sim.state.totalLaps}!` : `LAP ${ev.lap}/${sim.state.totalLaps}`,

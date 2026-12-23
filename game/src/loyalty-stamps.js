@@ -7,14 +7,14 @@ import { MAX_UPGRADE_LEVEL, STAMPS_PER_ROW, UPGRADE_SPECS, getStampCardView } fr
 const THUMP_MS = 170;
 const BETWEEN_THUMPS_MS = 330;
 
-// One button per slot: the level on offer, what it gives and, in the last line, what it costs.
+// One button per slot: the level on offer and what it gives.
 function upgradeButton(slot, ownedLevel) {
-  const { label, gives, costs } = UPGRADE_SPECS[slot];
+  const { label, gives } = UPGRADE_SPECS[slot];
   if (ownedLevel >= MAX_UPGRADE_LEVEL) {
-    return `<button type="button" class="upgrade-btn" data-slot="${slot}" disabled>${label} MAX<small>${gives(ownedLevel)}</small><small>${costs(ownedLevel)}</small></button>`;
+    return `<button type="button" class="upgrade-btn" data-slot="${slot}" disabled>${label} MAX<small>${gives(ownedLevel)}</small></button>`;
   }
   const next = ownedLevel + 1;
-  return `<button type="button" class="upgrade-btn" data-slot="${slot}">${label} ${next}<small>${gives(next)}</small><small>${costs(next)}</small></button>`;
+  return `<button type="button" class="upgrade-btn" data-slot="${slot}">${label} ${next}<small>${gives(next)}</small></button>`;
 }
 
 // Returns the card and thump(), to be called when it comes out of the till. onThump is the sound of one stamp.

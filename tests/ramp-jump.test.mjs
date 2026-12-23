@@ -141,7 +141,7 @@ test('in whole races everyone who takes off lands, and nobody ever snaps to anot
 
 test('a full bigger basket is no slower than a full standard one', () => {
   const { basketCapacity, weightShare } = computeCartUpgradeMods({ basket: 3 });
-  assert.equal(basketCapacity, 23);
+  assert.equal(basketCapacity, 26);
   assert.ok(Math.abs(computeLoadPerformance(basketCapacity * weightShare).topSpeed - computeLoadPerformance(CART.loadCap).topSpeed) < 1e-9);
 });
 

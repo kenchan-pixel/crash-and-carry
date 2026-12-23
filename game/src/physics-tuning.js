@@ -91,9 +91,10 @@ export const RAM = Object.freeze({
   shoveSpeed: 7,
   shoveFadePerSec: 7,
   restSec: 1.5,
-  goodFlies: 5,
-  ownerWaitsSec: 0.9,
 });
+
+// What the store does to every cart at the line, see lap-tune-up.js.
+export const TUNE_UP = Object.freeze({ topSpeed: 0.035, most: 2, fizz: 1 });
 
 export const SHELF_REFILL_SEC = 10;
 

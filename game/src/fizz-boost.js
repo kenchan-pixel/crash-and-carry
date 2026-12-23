@@ -22,7 +22,7 @@ export function stepFizz(racer, { wantsBoost, handsFree, racerCount, dt }) {
   const { id: racerId, isPlayer, x, z } = racer;
   if (racer.fizz < 1) return { type: 'fizz-empty', racerId, isPlayer, x, z };
   addFizz(racer, -1);
-  applyBoost(racer.drift, FIZZ.boostSec, FIZZ.boostSpeed);
+  applyBoost(racer.drift, FIZZ.boostSec * racer.gearMods.sodaMult, FIZZ.boostSpeed);
   return { type: 'fizz-boost', racerId, isPlayer, x, z };
 }
 

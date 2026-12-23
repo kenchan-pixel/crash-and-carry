@@ -1,48 +1,45 @@
-// Cart parts bought with loyalty stamps: wheels, basket, handlebar and bumper, three levels each.
-// Every part gives a little and costs a little, and none of them ever adds top speed.
-// Each list below reads by level: [no part, level 1, level 2, level 3].
+// Cart parts bought with loyalty stamps: wheels, basket, handlebar and bumper, three levels each. Every level is
+// meant to be felt on the next lap. Each list below reads by level: [no part, level 1, level 2, level 3].
 
 import { CART, SPIN_AND_DROP } from './physics-tuning.js';
+import { perkOf } from './shopper-perks.js';
 
-const WHEELS = { cornerGrip: [0, 0.02, 0.04, 0.06], extraSpinSec: [0, 0.02, 0.04, 0.05] };
-const BASKET = { extraLoad: [0, 1, 2, 3] }; // of lighter wire: a full one is as heavy as a full basket without the part
-const HANDLEBAR = { extraReach: [0, 0.05, 0.1, 0.15], throwDelaySec: [0, 0.03, 0.06, 0.1] };
-const BUMPER = { softHits: [0, 1, 2, Infinity], straightLoss: [0, 0.0002, 0.0004, 0.0006] };
+const WHEELS = { cornerGrip: [0, 0.06, 0.12, 0.18], driftCharge: [0, 0.12, 0.24, 0.36] };
+const BASKET = { extraLoad: [0, 2, 4, 6] }; // of lighter wire: a full one is as heavy as a full basket without the part
+const HANDLEBAR = { extraReach: [0, 0.25, 0.5, 0.75] };
+const BUMPER = { shorterSpin: [0, 0.15, 0.3, 0.45], spillsLess: [0, 1, 2, SPIN_AND_DROP.dropTargetLoad] };
 
-const percent = (share) => `${+(share * 100).toFixed(2)}%`;
+export const percent = (share) => `${Math.round(share * 100)}%`;
 
 export const CART_UPGRADE_SPECS = Object.freeze({
   wheels: Object.freeze({
     label: 'WHEELS',
-    gives: (level) => `+${percent(WHEELS.cornerGrip[level])} CORNER GRIP`,
-    costs: (level) => `SPINS +${WHEELS.extraSpinSec[level]}S`,
+    gives: (level) => `GRIP +${percent(WHEELS.cornerGrip[level])}, DRIFT CHARGE +${percent(WHEELS.driftCharge[level])}`,
   }),
   basket: Object.freeze({
     label: 'BASKET',
-    gives: (level) => `HOLDS ${CART.loadCap + BASKET.extraLoad[level]} LOAD`,
-    costs: () => 'MORE TO LOSE',
+    gives: (level) => `HOLDS ${CART.loadCap + BASKET.extraLoad[level]} LOAD, NOT ${CART.loadCap}`,
   }),
   handlebar: Object.freeze({
     label: 'HANDLEBAR',
-    gives: (level) => `+${percent(HANDLEBAR.extraReach[level])} REACH`,
-    costs: (level) => `THROWS +${HANDLEBAR.throwDelaySec[level]}S`,
+    gives: (level) => `GRABS GOODS FROM ${percent(HANDLEBAR.extraReach[level])} FURTHER`,
   }),
   bumper: Object.freeze({
     label: 'BUMPER',
-    gives: (level) => `${['', '1ST HIT', '2 HITS', 'ALL HITS'][level]}: DROP 1 LESS`,
-    costs: (level) => `-${percent(BUMPER.straightLoss[level])} SPEED`,
+    gives: (level) => `SPINS ${percent(BUMPER.shorterSpin[level])} SHORTER, SPILLS ${level === 3 ? 'NOTHING' : 'LESS'}`,
   }),
 });
 
-export function computeCartUpgradeMods({ wheels = 0, basket = 0, handlebar = 0, bumper = 0 } = {}) {
+export function computeCartUpgradeMods({ wheels = 0, basket = 0, handlebar = 0, bumper = 0 } = {}, shopperId = null) {
+  const perk = perkOf(shopperId);
+  const capacity = CART.loadCap + BASKET.extraLoad[basket] + (perk.extraLoad ?? 0);
   return {
-    straightSpeedMult: 1 - BUMPER.straightLoss[bumper],
     cornerTurnMult: 1 + WHEELS.cornerGrip[wheels],
-    extraSpinSec: WHEELS.extraSpinSec[wheels],
-    basketCapacity: CART.loadCap + BASKET.extraLoad[basket],
-    weightShare: CART.loadCap / (CART.loadCap + BASKET.extraLoad[basket]),
-    pickupReach: SPIN_AND_DROP.pickupRadius * (1 + HANDLEBAR.extraReach[handlebar]),
-    throwDelaySec: HANDLEBAR.throwDelaySec[handlebar],
-    softHits: BUMPER.softHits[bumper],
+    driftChargeMult: 1 + WHEELS.driftCharge[wheels] + (perk.driftCharge ?? 0),
+    basketCapacity: capacity,
+    weightShare: CART.loadCap / capacity,
+    pickupReach: SPIN_AND_DROP.pickupRadius * (1 + HANDLEBAR.extraReach[handlebar] + (perk.extraReach ?? 0)),
+    spinSec: SPIN_AND_DROP.spinDurationSec * (1 - BUMPER.shorterSpin[bumper] - (perk.shorterSpin ?? 0)),
+    spillLoad: Math.max(0, SPIN_AND_DROP.dropTargetLoad - BUMPER.spillsLess[bumper]),
   };
 }

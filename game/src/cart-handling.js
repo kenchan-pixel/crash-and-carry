@@ -2,11 +2,12 @@
 // the EXPRESS gate, carts leaning on each other, and a way out for a cart that got stuck.
 // racer.heading is the way the cart TRAVELS. In a drift the nose points elsewhere, see drift-boost.js.
 
-import { CART, DRIFT, EXPRESS_LANE, RAM, SLIPSTREAM, SURFACE } from './tuning.js';
+import { CART, DRIFT, EXPRESS_LANE, RAM, SLIPSTREAM, SPIN_AND_DROP, SURFACE } from './tuning.js';
 import { computeLoadPerformance, computeTurnRate, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
 import { endJump } from './ramp-jump.js';
 import { isInZone, slideOnIce } from './floor-zones.js';
+import { tuneUpOf } from './lap-tune-up.js';
 import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
 
 function normalizeAngle(rad) {
@@ -44,7 +45,7 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
   const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
   const onConveyor = isInZone(racer, circuit.conveyorZones, circuit.totalLength);
   const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
-  const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1) * (racer.pace ?? 1);
+  const effectiveTopSpeed = perf.topSpeed * (racer.gearMods?.topSpeedMult ?? 1) * tuneUpOf(racer.lap) * (racer.pace ?? 1);
   const grip = perf.grip * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
   const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
@@ -75,14 +76,13 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
     steerInput: steer,
     driftHeld: allowDrift,
     spinning,
-    chargeRateMult: onIce ? SURFACE.iceDriftChargeBonus : 1.0,
+    chargeRateMult: (cartMods.driftChargeMult ?? 1) * (onIce ? SURFACE.iceDriftChargeBonus : 1),
   });
 
   if (spinning) {
     racer.spinTimer = Math.max(0, racer.spinTimer - dt);
     racer.speed = Math.max(0, racer.speed - CART.brakeDecel * 0.55 * dt);
-    const totalSpinDur = 0.9 + (cartMods.extraSpinSec ?? 0);
-    racer.spinVisualAngle = (1 - racer.spinTimer / Math.max(0.2, totalSpinDur)) * Math.PI * 2;
+    racer.spinVisualAngle = (1 - racer.spinTimer / (cartMods.spinSec ?? SPIN_AND_DROP.spinDurationSec)) * Math.PI * 2;
     if (prevSpinTimer > 0 && racer.spinTimer === 0 && racer.push) {
       beginPostSpinPush(racer.push);
       racer.invulnTimer = Math.max(racer.invulnTimer, 1.4);

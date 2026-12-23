@@ -157,7 +157,7 @@ export function recordCupRaceResult(cupState, standings) {
       id: r.id,
       name: r.name,
       number: r.number,
-      isPlayer: r.isPlayer,
+      isPlayer: false, // whoever the standings say is being driven
     });
   }
 

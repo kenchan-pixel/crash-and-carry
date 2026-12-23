@@ -9,8 +9,8 @@ import { computeShopperGearMods } from './shopper-gear.js';
 import { FIZZ, MULTIPLIER } from './tuning.js';
 
 export function createRacerState(spec, slot, gridIndex, upgrades) {
-  const cartMods = computeCartUpgradeMods(upgrades);
-  const gearMods = computeShopperGearMods(upgrades);
+  const cartMods = computeCartUpgradeMods(upgrades, spec.id);
+  const gearMods = computeShopperGearMods(upgrades, spec.id);
   const aiPushJitter =
     spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.craft >= 0.6 ? 0.07 : 0.10;
   return {
@@ -37,9 +37,8 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     upgrades,
     cartMods,
     gearMods,
-    throwWindup: 0,
     aiPushJitter,
-    fizz: FIZZ.atStart, // 0..3 in the soda bottle
+    fizz: FIZZ.atStart + gearMods.startFizz, // 0..3 in the soda bottle
     slipstream: 0, // 0..1, how hard the cart in front pulls this one along
     feltSlipstream: false,
     onPad: null,

@@ -14,6 +14,7 @@ import { createSpreeCards } from './spree-cards.js';
 import { createStandingsStrip } from './standings-strip.js';
 import { createStoreNotices } from './store-notices.js';
 import { createTimeTrialCards } from './time-trial-cards.js';
+import { createTillRank } from './till-rank.js';
 import { createTotalDueSum } from './total-due-sum.js';
 import { CIRCUIT_LIST, SHORTCUT_COUNT } from './circuits/index.js';
 import { DEPARTMENTS } from './circuits/departments.js';
@@ -26,6 +27,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   container.innerHTML = `
     <div class="position-corner">
       <div class="position-row" data-part="position"></div>
+      <div class="till-rank paper-card" data-part="tillRank"></div>
       <div class="running-order paper-card" data-part="standings"></div>
       <div class="running-order paper-card" data-part="baskets" hidden></div>
       <div class="running-order paper-card" data-part="spreeOrder" hidden></div>
@@ -49,6 +51,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
 
   const position = createRacePositionCard(parts.position);
   const standings = createStandingsStrip(parts.standings);
+  const tillRank = createTillRank(parts.tillRank);
   const lastBasket = createLastBasketStrip(parts.baskets);
   const spree = createSpreeCards({ orderCard: parts.spreeOrder, tillCorner: parts.spreeTill });
   const timeTrial = createTimeTrialCards({ clockCorner: parts.trialClock, timesCard: parts.trialTimes });
@@ -66,7 +69,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   if (touch) parts.next.addEventListener('pointerdown', onSwap);
 
   function startOver() {
-    for (const card of [position, standings, lastBasket, spree, totalDue]) card.reset();
+    for (const card of [position, standings, tillRank, lastBasket, spree, totalDue]) card.reset();
   }
 
   function update(race) {
@@ -81,6 +84,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     container.classList.toggle('is-first-day', Boolean(race.firstDay));
     parts.coach.hidden = !race.firstDay;
     parts.standings.hidden = Boolean(race.lastBasket || race.spree || race.timeTrial || race.firstDay);
+    parts.tillRank.hidden = parts.standings.hidden;
     parts.baskets.hidden = !race.lastBasket;
     parts.spreeOrder.hidden = !race.spree;
     parts.spreeTill.hidden = !race.spree || Boolean(race.pushPrompt);
@@ -90,7 +94,10 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     else if (race.spree) spree.update(race, dt);
     else if (race.timeTrial) timeTrial.update(race.timeTrial);
     else if (race.firstDay) coach.update(race.firstDay);
-    else standings.update(totals, dt);
+    else {
+      standings.update(totals, dt);
+      tillRank.update(totals, dt);
+    }
     loadBar.update(race);
     totalDue.update(totals.find(({ racer }) => racer.isPlayer), race, dt);
     drift.update(race.drift);

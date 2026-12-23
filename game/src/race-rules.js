@@ -8,7 +8,8 @@ import { creditFizz, stepFizz } from './fizz-boost.js';
 import { computeRivalInput } from './rival-shoppers.js';
 import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings } from './checkout-gate.js';
 import { evaluateExpressLane } from './express-lane.js';
-import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
+import { createItemWorld, stepItemWorld, useTopGoodAsItem } from './goods-as-items.js';
+import { fillUpAtTheLine } from './lap-tune-up.js';
 import { ramCarts } from './ram.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
@@ -29,6 +30,17 @@ import { RACERS, MR_STACKLEBY, SIM } from './tuning.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
 
+// The grid from pole to the back, where the player starts. Whoever is not being driven races as a rival: KIT takes
+// the place of the shopper the player chose, and the manager takes pole in the Cup final.
+const GRID_ORDER = ['dash', 'twins', 'ines', 'theo', 'olga', 'gus', 'nan', 'kit'];
+
+function lineUp({ playerId = 'kit', managerBoss }) {
+  const chosen = GRID_ORDER.includes(playerId) ? playerId : 'kit';
+  const ids = GRID_ORDER.map((id) => (id === 'kit' ? chosen : id === chosen ? 'kit' : id));
+  const specs = ids.map((id) => ({ ...RACERS.find((racer) => racer.id === id), isPlayer: id === chosen }));
+  return managerBoss ? [MR_STACKLEBY, ...specs.slice(1)] : specs;
+}
+
 export function createRaceSimulation(circuit, options = {}) {
   circuit.boostPads ??= layBoostPads(circuit);
   const seed = options.seed ?? 1977;
@@ -37,18 +49,7 @@ export function createRaceSimulation(circuit, options = {}) {
   const totalLaps = options.totalLaps ?? houseRules?.totalLaps ?? SIM.totalLaps;
   const rng = createSeededRandom(seed);
 
-  // Place Dash (1) (or Mr Stackleby #99 in Closing Bell Cup Finale) in P1.. Kit in P8
-  const p1Spec = options.managerBoss ? MR_STACKLEBY : RACERS[7];
-  const orderedSpecs = [
-    p1Spec,    // Dash P1 (or Mr Stackleby #99)
-    RACERS[6], // The Twins P2
-    RACERS[5], // Ines P3
-    RACERS[3], // Theo P4
-    RACERS[2], // Olga P5
-    RACERS[4], // Gus P6
-    RACERS[1], // Coupon Nan P7
-    RACERS[0], // Kit (Player) P8
-  ];
+  const orderedSpecs = lineUp(options);
   if (options.houseRules?.playerGridIndex !== undefined) {
     orderedSpecs.splice(options.houseRules.playerGridIndex, 0, orderedSpecs.pop());
   }
@@ -181,7 +182,7 @@ export function createRaceSimulation(circuit, options = {}) {
         state.eventsQueue.push({ type: 'goods-swapped', racerId: racer.id, isPlayer: racer.isPlayer, goodId: peekTopItem(racer.basket).goodId });
       }
       if (input.useItem) racer.throwsBack = Boolean(input.aimBack);
-      if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
+      if (handsFree && input.useItem) {
         const useEv = useTopGoodAsItem(racer, state.itemWorld, { backwards: racer.throwsBack });
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
@@ -218,6 +219,7 @@ export function createRaceSimulation(circuit, options = {}) {
       if (crossing?.finishTime !== undefined) tickFinishers.push(crossing);
       else if (crossing) {
         const thawLoss = circuit.departmentId === 'frozen-vault' && !houseRules?.emptiesAtTill ? thawBasket(racer.basket) : 0;
+        fillUpAtTheLine(racer);
         state.eventsQueue.push({ ...crossing.event, thawLoss });
       }
     }
@@ -230,7 +232,7 @@ export function createRaceSimulation(circuit, options = {}) {
     state.eventsQueue.push(...stepBoostPads(circuit.boostPads, state.racers, circuit.spline));
 
     // 2. Carts that touch push each other apart; one on a boost rams the other
-    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers), state.droppedGoods));
+    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers)));
 
     // 3. Shelf pickups & watermelon pyramid collapse
     if (!houseRules?.fillsShelvesItself) state.eventsQueue.push(...refillEmptySpots(state.stock, state.racers, dt));

@@ -21,21 +21,6 @@ export function createItemWorld() {
   };
 }
 
-// A heavier handlebar (see cart-upgrades.js) puts a moment between the key press and the throw.
-// Returns true on the tick the good leaves the shopper's hand.
-export function stepThrowWindup(racer, handsFree, wantsThrow, dt) {
-  if (!handsFree) {
-    racer.throwWindup = 0;
-    return false;
-  }
-  if (racer.throwWindup > 0) {
-    racer.throwWindup = Math.max(0, racer.throwWindup - dt);
-    return racer.throwWindup === 0;
-  }
-  if (wantsThrow) racer.throwWindup = racer.cartMods.throwDelaySec;
-  return Boolean(wantsThrow) && racer.throwWindup === 0;
-}
-
 // `backwards` bowls a melon or a turkey at whoever is behind; every other good works the way it always does.
 export function useTopGoodAsItem(racer, itemWorld, { backwards = false } = {}) {
   if (racer.finished || racer.spinTimer > 0) return null;
