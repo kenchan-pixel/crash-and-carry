@@ -2,6 +2,7 @@
 // goal needs, the list swaps itself for the next goal that can still be done.
 
 import { getBasketValue, getGoodPrice } from './cart-load.js';
+import { expressLanesOf } from './express-lane.js';
 
 const TICKS_BETWEEN_SHELF_CHECKS = 30;
 const EXPRESS_MIDDLE_RADIUS = 6;
@@ -107,11 +108,10 @@ export function createTripDiary() {
       if (event.type === 'oil-slip') diary.hitsWith.oil += 1;
       if (event.type === 'tp-snag') diary.hitsWith.tp += 1;
     }
-    const lane = circuit.expressLane;
-    if (lane) {
-      if (Math.hypot(player.x - lane.midPos.x, player.z - lane.midPos.z) < EXPRESS_MIDDLE_RADIUS) diary.tookExpress = true;
-      diary.expressIsAhead = player.lap < totalLaps || player.trackS < lane.startS;
-    }
+    const lanes = expressLanesOf(circuit);
+    const isInMiddle = ({ midPos }) => Math.hypot(player.x - midPos.x, player.z - midPos.z) < EXPRESS_MIDDLE_RADIUS;
+    if (lanes.some(isInMiddle)) diary.tookExpress = true;
+    diary.expressIsAhead = lanes.some(({ startS }) => player.lap < totalLaps || player.trackS < startS);
     diary.looseHazards.clear();
     for (const hazards of [itemWorld.projectiles, itemWorld.slicks, itemWorld.trails]) {
       for (const { ownerId, kind } of hazards) if (ownerId === player.id) diary.looseHazards.add(kind);
