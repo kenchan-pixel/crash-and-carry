@@ -62,8 +62,7 @@ export function createRaceStage(scene, camera, effects) {
 
   function follow(state, dt, events, { scenery, reducedMotion }) {
     clock += Math.min(0.1, Math.max(0, dt));
-    padPaint.march(reducedMotion ? 0.35 : clock);
-
+    padPaint.march(reducedMotion ? 0.35 : clock, camera.position);
 
     // A shopper sent home in LAST BASKET is gone from state.racers; the player's own cart stays in view.
     const onStage = state.racers.includes(state.player) ? state.racers : [...state.racers, state.player];
