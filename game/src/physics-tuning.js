@@ -147,6 +147,14 @@ export const EXPRESS_LANE = Object.freeze({
   barrierShove: 9, // m/s back towards the road
 });
 
+// A heavy cart at speed goes through the gate and the stock behind it, and leaves a flat road for everybody.
+export const SMASH = Object.freeze({
+  minLoad: 14,
+  minSpeed: 15,
+  speedKept: 0.6, // the crash costs the one who does it
+  rivalsFromLap: 2, // the player gets the first lap to find out
+});
+
 // The jump in the lane, in metres from the gate on. A cart at leastSpeed or faster always clears the pile.
 export const RAMP = Object.freeze({
   behindGate: 2,

@@ -223,6 +223,7 @@ export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) 
     inExpress: expressResult.inExpress,
     hitBarrier,
     jump: expressResult.jump ?? null,
+    smashed: expressResult.smashed ?? null,
     onIce,
     onConveyor,
     perf,

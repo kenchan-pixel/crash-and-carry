@@ -8,6 +8,7 @@ import { creditFizz, stepFizz } from './fizz-boost.js';
 import { computeRivalInput } from './rival-shoppers.js';
 import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings } from './checkout-gate.js';
 import { evaluateExpressLane } from './express-lane.js';
+import { createSmashes } from './smashed-gate.js';
 import { createItemWorld, stepItemWorld, useTopGoodAsItem } from './goods-as-items.js';
 import { fillUpAtTheLine } from './lap-tune-up.js';
 import { kickLighterCart } from './comeback-throw.js';
@@ -92,6 +93,7 @@ export function createRaceSimulation(circuit, options = {}) {
     droppedGoods,
     shoppingList,
     trip: createTripTally(),
+    smashes: createSmashes(),
 
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
@@ -100,6 +102,7 @@ export function createRaceSimulation(circuit, options = {}) {
     eventsQueue: [],
   };
   houseRules?.openRace?.(state);
+  const checkLane = (racer, track, sec, input) => evaluateExpressLane(racer, track, sec, input, state.smashes);
   // Everyone who started, also those a house rule has taken off the track.
   const allRacers = () => houseRules?.allRacers?.(state) ?? state.racers;
 
@@ -194,7 +197,7 @@ export function createRaceSimulation(circuit, options = {}) {
       }
 
       const prevS = racer.trackS;
-      const phys = stepCartPhysics(racer, input, circuit, dt, evaluateExpressLane);
+      const phys = stepCartPhysics(racer, input, circuit, dt, checkLane);
 
       if (phys.releasedTier > 0) {
         state.eventsQueue.push({
@@ -209,6 +212,10 @@ export function createRaceSimulation(circuit, options = {}) {
       }
       if (phys.jump) {
         state.eventsQueue.push({ ...phys.jump, racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z });
+      }
+      if (phys.smashed) {
+        state.smashes.get(phys.smashed).atSec = state.raceElapsedSec;
+        state.eventsQueue.push({ type: 'gate-smashed', racerId: racer.id, isPlayer: racer.isPlayer, x: racer.x, z: racer.z, savedMeters: phys.smashed.savedMeters });
       }
       if (phys.hitBarrier) {
         state.eventsQueue.push({

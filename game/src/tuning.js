@@ -3,7 +3,7 @@
 export { PALETTE, HEX } from './store-palette.js';
 export {
   SIM, CART, DRIFT, FIZZ, SLIPSTREAM, BOOST_PAD, COMEBACK_THROW, RAM,
-  SHELF_REFILL_SEC, SPIN_AND_DROP, SURFACE, MULTIPLIER, EXPRESS_LANE, RAMP, CAMERA,
+  SHELF_REFILL_SEC, SPIN_AND_DROP, SURFACE, MULTIPLIER, EXPRESS_LANE, SMASH, RAMP, CAMERA,
 } from './physics-tuning.js';
 export { GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER } from './goods-catalog.js';
 export { RACERS, MR_STACKLEBY } from './shopper-roster.js';
