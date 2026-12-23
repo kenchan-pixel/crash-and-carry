@@ -3,10 +3,11 @@
 .is-in-garage :is(#title-root, #receipt-root, #pause-root) { visibility: hidden; }
 .counter--garage { justify-content: flex-start; background: none; cursor: grab; touch-action: none; }
 .counter--garage:active { cursor: grabbing; }
-.counter--garage .counter-card { width: 58vw; max-width: none; height: 100vh; max-height: none; gap: 1.2rem; padding-bottom: 1.6rem; border-width: 0 0.4rem 0 0; box-shadow: 0.8rem 0 0 var(--ink); cursor: default; touch-action: pan-y; scrollbar-width: none; }
+.counter--garage .counter-card { width: 58vw; max-width: none; height: 100vh; max-height: none; gap: 1.2rem; padding-bottom: 0; border-width: 0 0.4rem 0 0; box-shadow: 0.8rem 0 0 var(--ink); overflow: hidden; cursor: default; touch-action: pan-y; }
 .counter--garage .counter-title { margin-bottom: 0; }
-.counter--garage .counter-body { flex: 1; display: flex; flex-direction: column; gap: 1.2rem; }
-.counter--garage [data-action='back'] { flex: none; }
+.counter--garage .counter-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.2rem; margin: -0.9rem -0.9rem 0; padding: 0.9rem 0.9rem 1.6rem; overflow: hidden auto; scrollbar-width: none; }
+.counter--garage .counter-body > * { flex-shrink: 0; }
+.counter--garage [data-action='back'] { position: absolute; top: 0.9rem; right: 2.4rem; padding: 0.7rem 1.6rem; font-size: 1.8rem; }
 
 /* Eight carts in a row, each with its race number on its colour */
 .cart-tabs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.7rem; }
@@ -34,13 +35,13 @@
 .garage-page { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 0.8rem; background: var(--mustard); border: 0.3rem solid var(--ink); }
 
 .part-rows { flex: 1; display: grid; grid-auto-rows: 1fr; gap: 0.6rem; }
-.part-row { appearance: none; position: relative; display: grid; grid-template-columns: 17rem 1fr 1fr; align-items: center; gap: 1.2rem; min-height: 5.4rem; padding: 0.5rem 1.2rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.9rem; line-height: 1; text-align: left; text-transform: uppercase; }
+.part-row { appearance: none; position: relative; display: grid; grid-template-columns: 16.4rem 1fr 1fr; align-items: center; gap: 1rem; min-height: 5.4rem; padding: 0.4rem 1rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; text-align: left; text-transform: uppercase; }
 .part-name { display: flex; flex-direction: column; gap: 0.6rem; }
 .part-name b { font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; }
 .part-pips { display: flex; gap: 0.5rem; }
 .part-pips i { width: 3.6rem; height: 1.2rem; background: var(--paper); border: 0.3rem solid var(--ink); }
 .part-pips i.is-on { background: var(--tomato); }
-.part-now, .part-next { display: flex; flex-direction: column; gap: 0.4rem; }
+.part-now, .part-next { display: flex; flex-direction: column; gap: 0.3rem; }
 .part-row small { font-size: 1.4rem; }
 .part-next { color: var(--teal); }
 .part-next.is-max { color: var(--tomato); font-family: var(--font-display); font-size: 1.8rem; }
@@ -63,6 +64,12 @@
 .look-choice:disabled svg, .look-choice:disabled b { opacity: 0.55; }
 .look-choice span { color: var(--tomato); }
 
+.receipt-row.is-new-look { padding: 0.4rem 0.6rem; background: var(--teal); color: var(--paper); }
+.receipt-row.is-new-look span { overflow: hidden; text-overflow: ellipsis; }
+.upgrade-in-cart { width: 100%; margin-top: 0.9rem; }
+.receipt-actions { grid-template-columns: auto auto auto; gap: 0.9rem; }
+.receipt-actions .print-btn { padding-inline: 0.6rem; font-size: 1.6rem; }
+
 /* The way in, over the carts on the title page */
 .my-cart-btn { appearance: none; cursor: pointer; position: absolute; top: 2.4rem; right: 2.4rem; display: flex; flex-direction: column; gap: 0.6rem; padding: 1.2rem 1.8rem 1.3rem; background: var(--mustard); color: var(--ink); border: 0.4rem solid var(--ink); box-shadow: 0.5rem 0.5rem 0 var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.8rem; line-height: 1; text-align: center; text-transform: uppercase; }
 .my-cart-btn b { font-family: var(--font-display); font-weight: 400; font-size: 3.4rem; }
@@ -71,5 +78,36 @@
 .my-cart-btn:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.2rem; }
 
 @media (max-height: 480px) {
-  .counter--garage .counter-card { width: calc(58vw / 1.25); height: calc(100vh / 1.25); }
+  .counter--garage .counter-card { width: calc(58vw / 1.25); height: calc(100vh / 1.25); gap: 0.8rem; }
+  .counter--garage .counter-body { gap: 0.7rem; }
+  .counter--garage .counter-title { padding-block: 0.8rem; font-size: 2.8rem; }
+  .counter--garage [data-action='back'] { top: 0.5rem; padding: 0.5rem 1.4rem; font-size: 1.6rem; }
+  .cart-tab { gap: 0.3rem; padding: 0.4rem 0 0.5rem; }
+  .cart-tab i { height: 3.4rem; font-size: 2.1rem; }
+  .cart-head { padding: 0.6rem 1rem; }
+  .cart-name { gap: 0.5rem 1rem; }
+  .cart-name h2 { font-size: 2.8rem; }
+  .cart-name p { font-size: 1.7rem; }
+  .cart-stamps { width: 22rem; }
+  .cart-stamps > div { margin-bottom: 0.4rem; }
+  .cart-stamps > :last-child { font-size: 1.6rem; }
+  .cart-stamps.is-ready strong { padding: 0.3rem 0; }
+  .garage-tabs { margin-bottom: -1rem; }
+  .garage-tab { padding: 0.7rem 0; font-size: 1.8rem; }
+  .garage-page { padding: 0.6rem; }
+  .part-rows { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .part-row { grid-template-columns: 1fr; align-content: center; gap: 0.5rem; padding: 0.5rem 0.7rem; font-size: 1.5rem; }
+  .part-row:not(:disabled) { padding-right: 6.4rem; }
+  .part-row em { width: 5.8rem; font-size: 1.6rem; }
+  .part-name { flex-direction: row; align-items: center; justify-content: space-between; }
+  .part-name b { font-size: 1.6rem; }
+  .part-pips { gap: 0.3rem; }
+  .part-pips i { width: 1.8rem; height: 1.1rem; }
+  .part-row small { font-size: 1.2rem; }
+  .part-now, .part-next { flex-direction: row; align-items: baseline; gap: 0.6rem; }
+  .part-row small { flex: none; width: 4.6rem; }
+  .garage-note { margin-top: 0.5rem; font-size: 1.4rem; }
+  .look-row + .look-row { margin-top: 0.8rem; }
+  .look-choice { min-height: 9.2rem; font-size: 1.3rem; }
+  .look-choice b { font-size: 1.3rem; }
 }

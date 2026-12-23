@@ -9,6 +9,7 @@ import { BASKET, buildCartBody } from './cart-body-models.js';
 import { FRONT_AXLE, REAR_AXLE, buildAxle } from './cart-wheels.js';
 import { buildSilhouette } from './cart-silhouettes.js';
 import { USUAL_STRIPES, usualStyle } from './cart-style.js';
+import { buildOrnament } from './cart-ornaments.js';
 import { buildFlag } from './flag-on-pole.js';
 import { createNumberPlate } from './cart-number-plates.js';
 import { buildShopper } from './shopper-bodies.js';
@@ -33,6 +34,7 @@ function buildRacerGeometry(spec, levels) {
       ...buildCartBody(colors, levels),
       ...buildSilhouette(spec.id, colors),
       ...buildFlag(spec.flag ?? usualStyle(spec.id).flag, colors, spec.id),
+      ...buildOrnament(spec.ornament),
       ...buildAxle(FRONT_AXLE, { bone: 'frontAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildAxle(REAR_AXLE, { bone: 'rearAxle', nutHex: colors.mainHex, wheelsLevel: levels.wheels }),
       ...buildShopper(spec, { glovesLevel: levels.gloves, sneakersLevel: levels.sneakers }),
@@ -109,8 +111,8 @@ export function assembleRig(spec, levels) {
 // Rigs are parked and reused between races, so restarting never uploads new geometry or textures.
 export function createCartRig(racerSpec, upgrades = {}) {
   const levels = { ...sanitizeUpgrades(upgrades), chromePaint: Boolean(upgrades.chromePaint) };
-  const { id, isPlayer, colorHex, flag } = racerSpec;
-  const key = [id, isPlayer, ...Object.values(levels), colorHex, flag].join(':');
+  const { id, isPlayer, colorHex, flag, ornament } = racerSpec;
+  const key = [id, isPlayer, ...Object.values(levels), colorHex, flag, ornament].join(':');
   const parked = parkedRigs.get(key);
   if (parked && !parked.group.parent) return parked;
   const rig = assembleRig(racerSpec, levels);

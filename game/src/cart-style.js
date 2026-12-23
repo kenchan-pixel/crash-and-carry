@@ -39,15 +39,25 @@ const FLAGS = [
   { id: 'jolly', label: 'JOLLY TROLLEY', opens: wins(3) },
 ];
 
+const ORNAMENTS = [
+  { id: 'none', label: 'BARE NOSE' },
+  { id: 'pineapple', label: 'PINEAPPLE' },
+  { id: 'toaster', label: 'TOASTER' },
+  { id: 'duck', label: 'RUBBER DUCK', opens: races(1) },
+  { id: 'gnome', label: 'GARDEN GNOME', opens: total(1500) },
+  { id: 'horns', label: 'BULL HORNS', opens: wins(1) },
+];
+
 // kind -> its printed name and its choices, in the order the card lays them out.
 export const CART_STYLES = Object.freeze({
   paint: { label: 'PAINT', options: PAINTS },
   flag: { label: 'FLAG', options: FLAGS },
+  ornament: { label: 'ON THE NOSE', options: ORNAMENTS },
 });
 
 // KIT has always raced under a flag; the others hang one up when they like.
 export function usualStyle(cartId) {
-  return { paint: 'own', flag: cartId === 'kit' ? 'halves' : 'none' };
+  return { paint: 'own', flag: cartId === 'kit' ? 'halves' : 'none', ornament: 'none' };
 }
 
 // The records that open things up. Stamps count over all carts together, spent or not.
@@ -67,10 +77,10 @@ export function cleanStyle(raw, cartId, records) {
   }));
 }
 
-// The names of everything that opened up between two readings of the progress.
+// The names of everything that opened up between two readings of the progress, the toys first.
 export function newlyOpened(before, after) {
   const [then, now] = [readRecords(before), readRecords(after)];
-  return Object.values(CART_STYLES).flatMap(({ options }) => options.filter((option) => !isOpen(option, then) && isOpen(option, now)).map(({ label }) => label));
+  return Object.values(CART_STYLES).reverse().flatMap(({ options }) => options.filter((option) => !isOpen(option, then) && isOpen(option, now)).map(({ label }) => label));
 }
 
 // The two inks a paint stands for on this shopper's cart.

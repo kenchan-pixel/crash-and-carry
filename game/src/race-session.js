@@ -215,7 +215,7 @@ export function createRaceSession(ctx) {
   }
 
   function showCartChange(what) {
-    showroom.showChange(ui.loadProgress());
+    showroom.showChange(ui.loadProgress(), what);
     audio.playKnock();
     if (what !== 'look') audio.playBeep(what === 'part' ? 90 : 30);
   }

@@ -84,6 +84,14 @@ function tillCells({ outAfterLap, multiplier, totalDue, tillTrips }) {
   return outAfterLap ? `<td>LAP ${outAfterLap}</td><td>OUT</td>` : `<td>${times(multiplier)}</td><td>${totalDue}</td>`;
 }
 
+// What this race opened up in the DRESS UP side of MY CART
+export function newAtMyCartLine({ newAtMyCart = [] }) {
+  const [first, ...others] = newAtMyCart;
+  if (!first) return '';
+  const words = others.length > 1 ? `${first} + ${others.length} MORE` : [first, ...others].join(' + ');
+  return `<div class="receipt-row is-new-look"><span>NEW AT MY CART: ${words}</span></div>`;
+}
+
 export function standingsTable(standings, howMany) {
   const rows = standings.slice(0, howMany).map((shopper) => `
     <tr class="${shopper.isPlayer ? 'is-player' : ''}"><td>${ordinal(shopper.rank)}</td><td>${shopper.name}</td>

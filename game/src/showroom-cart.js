@@ -12,10 +12,11 @@ import { block, mergePainted, painted, tube } from './toy-shapes.js';
 
 const TURN_PER_SEC = 0.55;
 const TABLE_HEIGHT = 0.2;
-const FIRST_LOOK = 0.75; // radians: a three-quarter view from the front
+const FROM_THE_FRONT = 0.75; // radians: a three-quarter view
+const FROM_BEHIND = Math.PI - 0.55; // where most bought parts hang
 const HOP_SEC = 0.42;
 const HOP_HEIGHT = 0.55;
-const WHIRL = 7; // extra turn speed right after a change, so that every side of it comes past
+const WHIRL_PER_SEC = 2.4; // share of the way still to go: a change whirls the cart round to the side it is on
 
 function buildTurntable() {
   const studs = Array.from({ length: 24 }, (_, i) => {
@@ -49,6 +50,8 @@ export function createShowroom(scene) {
   let rig = null;
   let sinceChange = Infinity;
   let turned = 0;
+  let toWhirl = 0;
+  let straight = 0;
   const pose = { id: 'showroom', isPlayer: true, x: 0, z: 0, heading: 0, height: 0, speed: 0, basket: { items: [] } };
 
   function putUp(progress) {
@@ -65,7 +68,9 @@ export function createShowroom(scene) {
     open(circuit, progress) {
       const { x, z, heading } = garageSpot(circuit);
       Object.assign(pose, { x, z, height: TABLE_HEIGHT });
-      turned = heading + FIRST_LOOK;
+      straight = heading;
+      turned = straight + FROM_THE_FRONT;
+      toWhirl = 0;
       sinceChange = Infinity;
       table ??= buildTurntable();
       table.position.set(x, 0, z);
@@ -73,8 +78,11 @@ export function createShowroom(scene) {
       putUp(progress);
     },
 
-    showChange(progress) {
+    // what: 'cart', 'part' or 'look'
+    showChange(progress, what) {
       if (!rig) return;
+      const view = straight + (what === 'part' ? FROM_BEHIND : FROM_THE_FRONT) - turned;
+      toWhirl = THREE.MathUtils.euclideanModulo(view, Math.PI * 2) + (what === 'look' ? 0 : Math.PI * 2);
       sinceChange = 0;
       putUp(progress);
     },
@@ -96,7 +104,9 @@ export function createShowroom(scene) {
     follow(dt, isCalm) {
       sinceChange += dt;
       const hop = isCalm ? 0 : Math.sin(Math.min(1, sinceChange / HOP_SEC) * Math.PI) * HOP_HEIGHT;
-      if (!isCalm) turned += dt * (TURN_PER_SEC + WHIRL * Math.exp(-sinceChange * 2.4));
+      const whirled = isCalm ? toWhirl : toWhirl * (1 - Math.exp(-WHIRL_PER_SEC * dt));
+      toWhirl -= whirled;
+      turned += whirled + (isCalm ? 0 : dt * TURN_PER_SEC);
       pose.heading = turned;
       pose.height = TABLE_HEIGHT + hop;
       table.rotation.y = turned;

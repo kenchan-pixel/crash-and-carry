@@ -2,6 +2,7 @@
 
 import { listPrizes, prizesInUse } from './album-prizes.js';
 import { CUP_SCHEDULE, createCupState, recordCupRaceResult } from './cup-progress.js';
+import { newlyOpened } from './cart-style.js';
 import { recordAlbumEvent } from './goods-album.js';
 
 export function fileRaceResult(sim, menus, isCupRace) {
@@ -32,8 +33,8 @@ export function fileRaceResult(sim, menus, isCupRace) {
       topStandings: cupRes.standings.slice(0, 4),
     };
   }
-  menus.saveProgress(savePatch);
-  return { ...rec, cupSummary, goldPaper: prizesInUse(prevProg).goldReceipt };
+  const newAtMyCart = newlyOpened(prevProg, menus.saveProgress(savePatch));
+  return { ...rec, cupSummary, newAtMyCart, goldPaper: prizesInUse(prevProg).goldReceipt };
 }
 
 // The training counts for no record. Whoever sees it through for the first time gets one stamp as a welcome.
