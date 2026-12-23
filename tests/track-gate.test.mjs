@@ -124,42 +124,39 @@ onEveryLayout('the offer strips keep off the grid, the ice, the shutters and the
   }
 });
 
-// Lap two of a time trial, driven by the replay shopper: how long it takes, where it is slowest, and how often the
-// throttle stays down without a brake or a drift. A cart that was hit by something does not count as slow.
+// Lap two of a time trial, driven by the replay shopper: how long it takes, where it is slowest, and how many
+// non-overlapping 3 s flat-out stretches fit on the circular lap (merging any single straight that spans the line).
 function driveCleanLap(circuit) {
   const sim = createRaceSimulation(circuit, { seed: 1977, houseRules: createTimeTrial() });
   const pressKeys = createScriptedInputProvider('finish');
   const { player } = sim.state;
-  let [flatOut, straights, slowest, recovering] = [0, 0, Infinity, 0];
-  let lapTwoEnded = false;
-  let countingWrap = false;
+  const flatTicks = [];
+  let [slowest, recovering] = [Infinity, 0];
   while (sim.state.phase !== 'finished' && sim.state.tick < 60 * 200) {
     const keys = pressKeys(sim);
     sim.step(keys, SIM.fixedDt);
-    if (player.lap === 2) {
-      countingWrap = true;
-    } else if (player.lap === 3 && !lapTwoEnded) {
-      lapTwoEnded = true;
-      if (flatOut <= 0) countingWrap = false;
-    }
-    if (!countingWrap) continue;
-    const isStraight = keys.throttle > 0 && !keys.brake && !player.drift.active;
-    if (player.lap === 3 && !isStraight) break;
-    flatOut = isStraight ? flatOut + SIM.fixedDt : 0;
-    if (flatOut >= LIMITS.flatOutSec) {
-      straights += 1;
-      flatOut = 0;
-      if (player.lap === 3) break;
-    }
-    if (player.lap === 2) {
-      if (player.spinTimer > 0 || player.slowTimer > 0 || player.push.mode !== 'seated') recovering = 1.5;
-      else recovering -= SIM.fixedDt;
-      if (recovering <= 0) slowest = Math.min(slowest, player.speed);
+    if (player.lap !== 2) continue;
+    flatTicks.push(keys.throttle > 0 && !keys.brake && !player.drift.active);
+    if (player.spinTimer > 0 || player.slowTimer > 0 || player.push.mode !== 'seated') recovering = 1.5;
+    else recovering -= SIM.fixedDt;
+    if (recovering <= 0) slowest = Math.min(slowest, player.speed);
+  }
+  const runs = [];
+  let current = 0;
+  for (const ok of flatTicks) {
+    if (ok) current += 1;
+    else if (current > 0) {
+      runs.push(current);
+      current = 0;
     }
   }
-  while (sim.state.phase !== 'finished' && sim.state.tick < 60 * 200) {
-    sim.step(pressKeys(sim), SIM.fixedDt);
+  if (current > 0) runs.push(current);
+  // Merge once across the start/finish line if the same straight runs through it (never double-counting any tick).
+  if (runs.length > 1 && flatTicks[0] && flatTicks[flatTicks.length - 1]) {
+    runs[0] += runs.pop();
   }
+  const needTicks = Math.round(LIMITS.flatOutSec / SIM.fixedDt);
+  const straights = runs.reduce((sum, len) => sum + Math.floor(len / needTicks), 0);
   return { straights, slowest, lapSec: sim.getReceiptData().trial.lapTimes[1] };
 }
 

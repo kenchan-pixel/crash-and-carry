@@ -32,10 +32,12 @@ function pushRateOf(accelRate, boostBonus) {
   return accelRate + Math.max(0, DRIFT.boostKick - accelRate) * Math.min(1, boostBonus / DRIFT.boostSpeeds[0]);
 }
 
+const finiteOrZero = (v) => (Number.isFinite(v) ? v : 0);
+
 export function stepCartPhysics(racer, input = {}, circuit, dt, expressCheckFn) {
-  const throttle = input.throttle || 0;
-  const brake = input.brake || 0;
-  const steer = input.steer || 0;
+  const throttle = finiteOrZero(input.throttle);
+  const brake = finiteOrZero(input.brake);
+  const steer = finiteOrZero(input.steer);
   const perf = computeLoadPerformance(getBasketLoad(racer.basket));
   const cartMods = racer.cartMods ?? {};
   const onIce = isInZone(racer, circuit.iceZones, circuit.totalLength);
