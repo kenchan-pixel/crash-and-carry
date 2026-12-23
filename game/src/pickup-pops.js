@@ -24,7 +24,7 @@ export function createPickupPops() {
 
   function update(events, clock, stickers) {
     for (const event of events) {
-      if (event.type === 'restock') pops.push({ bornAt: clock, x: event.x, z: event.z, golden: false });
+      if (event.type === 'restock' || event.type === 'belt-delivery') pops.push({ bornAt: clock, x: event.x, z: event.z, golden: false });
       while (pops.length > MAX_POPS) pops.shift();
       if (event.type !== 'pickup' && event.type !== 'pickup-dropped') continue;
       if (pops.length === MAX_POPS) pops.shift();

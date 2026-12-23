@@ -25,6 +25,7 @@ import { createResumeCount } from './resume-count.js';
 import { createShopperControls } from './shopper-controls.js';
 import { createChaseCamera } from './chase-camera.js';
 import { createFramePace } from './frame-pace.js';
+import { drawAhead, flowOfTime } from './between-ticks.js';
 import { createRaceHud } from './race-hud.js';
 import { createCheckoutReceipt } from './checkout-receipt.js';
 import { createStoreMenus } from './store-menus.js';
@@ -157,10 +158,11 @@ if (replayReq) {
   function frame(nowMs) {
     requestAnimationFrame(frame);
     if (ctx.sim?.state.phase === 'racing' && !ctx.paused) framePace.noteFrame(nowMs - lastFrameMs);
-    const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
+    const settings = ui.getSettings();
+    const flow = ctx.sim && !ctx.paused ? flowOfTime(ctx.sim.state, settings.reducedMotion) : 1;
+    const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000)) * flow;
     lastFrameMs = nowMs;
 
-    const settings = ui.getSettings();
     let frameEvents = [];
 
     if (!ctx.paused && ctx.sim && ['grid', 'racing', 'settling'].includes(ctx.sim.state.phase)) {
@@ -185,9 +187,12 @@ if (replayReq) {
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(ctx.paused ? null : ctx.sim.state, frameEvents);
 
-    session.showRace(rawDt, frameEvents);
-    chaseCamera.update(session.getCameraMode(settings.reducedMotion), ctx.sim.state.player, ctx.circuit, rawDt, settings.reducedMotion);
-    renderer.render(scene, camera);
+    const { state } = ctx.sim;
+    drawAhead(state.racers, state.phase === 'racing' && !ctx.paused ? ctx.accumulator : 0, () => {
+      session.showRace(rawDt, frameEvents);
+      chaseCamera.update(session.getCameraMode(settings.reducedMotion), state.player, ctx.circuit, rawDt, settings.reducedMotion);
+      renderer.render(scene, camera);
+    });
   }
   requestAnimationFrame(frame);
 }

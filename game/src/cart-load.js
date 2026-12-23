@@ -3,6 +3,8 @@
 import { CART, SPIN_AND_DROP } from './physics-tuning.js';
 import { GOODS_CATALOG, GOLDEN_GOOD_MULTIPLIER } from './goods-catalog.js';
 
+const THAW_PER_LAP = 0.1;
+
 export function getGoodSpec(goodId) {
   const spec = GOODS_CATALOG[goodId];
   if (!spec) throw new Error(`Unknown goodId: ${goodId}`);
@@ -10,8 +12,15 @@ export function getGoodSpec(goodId) {
 }
 
 export function getGoodPrice(item) {
-  const base = getGoodSpec(item.goodId).price;
-  return item.golden ? base * GOLDEN_GOOD_MULTIPLIER : base;
+  const base = getGoodSpec(item.goodId).price * (item.golden ? GOLDEN_GOOD_MULTIPLIER : 1);
+  return Math.round(base * (1 - THAW_PER_LAP * (item.lapsThawed ?? 0)));
+}
+
+// Frozen goods lose value with every lap they ride round the Frozen Vault. Returns the dollars lost.
+export function thawBasket(basket) {
+  const before = getBasketValue(basket);
+  for (const item of basket.items) if (item.goodId === 'turkey') item.lapsThawed = (item.lapsThawed ?? 0) + 1;
+  return before - getBasketValue(basket);
 }
 
 export function getGoodWeight(item) {
@@ -47,6 +56,7 @@ export function pushBasketItem(basket, item) {
     uid: item.uid,
     goodId: item.goodId,
     golden: Boolean(item.golden),
+    ...(item.lapsThawed ? { lapsThawed: item.lapsThawed } : {}),
   });
   return true;
 }

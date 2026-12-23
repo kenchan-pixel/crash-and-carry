@@ -120,7 +120,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
               : sim.state.circuit.departmentId === 'closing-bell'
                 ? 'SHUTTERS DROPPING · LIGHTS DIM!'
                 : 'PRODUCE PYRAMID LIVE!';
-        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
+        const lapNote = sim.state.lastBasket ? 'LOWEST 2 BASKETS GO HOME' : ev.thawLoss > 0 ? `YOUR TURKEY THAWS: -$${ev.thawLoss}` : ev.isFinalLap ? 'EVERYTHING MUST GO FAST!' : lap2Note;
         const lapTime = sim.state.timeTrial?.lapTimes.at(-1);
         hud.showToast(
           ev.isFinalLap ? `FINAL LAP ${ev.lap}/${sim.state.totalLaps}!` : `LAP ${ev.lap}/${sim.state.totalLaps}`,

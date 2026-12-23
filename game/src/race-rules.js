@@ -12,6 +12,7 @@ import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } fro
 import { ramCarts } from './ram.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
+import { createBeltDeliveries, stepBeltDeliveries } from './belt-deliveries.js';
 import { createShoppingList } from './shopping-list.js';
 import { writeBill } from './checkout-bill.js';
 import { layBoostPads, stepBoostPads } from './boost-pads.js';
@@ -21,7 +22,7 @@ import { followLap } from './lap-checkpoints.js';
 import { createShelfStock, refillEmptySpots, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { readHud } from './hud-readout.js';
 import { createRacerState } from './shopper-state.js';
-import { getBasketLoad, moveTopToBottom, peekTopItem } from './cart-load.js';
+import { getBasketLoad, moveTopToBottom, peekTopItem, thawBasket } from './cart-load.js';
 import { createSeededRandom } from './seeded-random.js';
 import { RACERS, MR_STACKLEBY, SIM } from './tuning.js';
 
@@ -90,6 +91,7 @@ export function createRaceSimulation(circuit, options = {}) {
 
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
+    beltDeliveries: createBeltDeliveries(),
     fastForwardTicks: 0,
     eventsQueue: [],
   };
@@ -212,7 +214,10 @@ export function createRaceSimulation(circuit, options = {}) {
 
       const crossing = followLap(racer, prevS, circuit, state, dt);
       if (crossing?.finishTime !== undefined) tickFinishers.push(crossing);
-      else if (crossing) state.eventsQueue.push(crossing.event);
+      else if (crossing) {
+        const thawLoss = circuit.departmentId === 'frozen-vault' ? thawBasket(racer.basket) : 0;
+        state.eventsQueue.push({ ...crossing.event, thawLoss });
+      }
     }
 
     if (tickFinishers.length > 0) {
@@ -249,7 +254,8 @@ export function createRaceSimulation(circuit, options = {}) {
     // 4b. Loading Bay forklifts & Closing Bell shutters
     stepDepartmentHazards(state, circuit, dt, (racer) => onSpinHit(racer, null, 'forklift'));
 
-    // 5. Floor-scattered dropped goods
+    // 5. Goods on the belts and on the floor
+    stepBeltDeliveries(state, circuit, dt);
     const dropEvs = stepDroppedGoods(
       state.droppedGoods,
       state.racers,

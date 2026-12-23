@@ -59,6 +59,7 @@ export function createRaceSound(ctx) {
       if (event.isPlayer) crashes.boostKick(out, event.hasStunt ? 2 : 1);
     },
     restock: (out) => crashes.setDownGood(out),
+    'belt-delivery': (out) => crashes.setDownGood(out),
     'item-used': (out, event) => !event.isPlayer && crashes.throwGood(out, event.goodId),
   };
 
