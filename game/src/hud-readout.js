@@ -2,6 +2,7 @@
 
 import { getBasketLoad, getBasketValue, peekTopItem } from './cart-load.js';
 import { rankStandings } from './checkout-bill.js';
+import { readPushPrompt } from './push-start.js';
 import { computeLiveMultiplierForRacer, computeTotalDue } from './time-multiplier.js';
 import { SIM } from './tuning.js';
 
@@ -26,7 +27,7 @@ export function readHud(state, circuit, houseRules) {
 
   let countdownText = '';
   if (state.phase === 'grid') {
-    const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
+    const stepNum = Math.min(SIM.countdownBeeps, Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval));
     countdownText = stepNum > 0 ? `DOORS OPEN IN ${stepNum}` : 'DOORS OPEN!';
   }
 
@@ -42,18 +43,6 @@ export function readHud(state, circuit, houseRules) {
     if (idx >= 0) displayRank = idx + 1;
   }
 
-  let pushPrompt = null;
-  if (state.phase === 'racing' && (p.push.mode === 'pushing' || p.push.mode === 'vaulting')) {
-    const clampedStep = Math.min(p.push.totalSteps, p.push.stepIndex + 1);
-    const progress = Math.max(0, Math.min(1, 1 - p.push.beatTimer / Math.max(0.1, p.push.stepInterval)));
-    pushPrompt = {
-      step: clampedStep,
-      totalSteps: p.push.totalSteps,
-      isHopStep: clampedStep === p.push.totalSteps,
-      progress,
-      feedback: p.push.lastFeedbackTimer > 0 ? p.push.lastFeedback : '',
-    };
-  }
 
   return {
     lap: p.lap,
@@ -73,7 +62,7 @@ export function readHud(state, circuit, houseRules) {
     speed: Math.round(Math.max(0, p.speed)),
     phase: state.phase,
     countdownText,
-    pushPrompt,
+    pushPrompt: readPushPrompt(state),
     shoppingList: {
       label: state.shoppingList.label,
       done: state.shoppingList.isDone(p),

@@ -1,235 +1,158 @@
-// Push-Start & Post-Spin Push-Back-On rhythm mechanic.
-// Start: 4 rhythmic steps (3x W, 4th Space jump-on). Post-spin: 2 steps (W, Space jump-on).
-// Holding W continuously still walks & auto-hops for beginners (slower, no hop boost).
+// The push-start: tap along with the countdown, run behind the cart at GO, hop on. Every good tap makes the
+// launch faster, a missed one costs nothing else. After a spin there is a shorter run and no beat to hit.
 
-import { CART } from './tuning.js';
+import { applyBoost } from './drift-boost.js';
+import { CART, SIM } from './tuning.js';
 
-export const PUSH_TUNING = Object.freeze({
-  startSteps: 4,
-  postSpinSteps: 2,
-  baseStepIntervalSec: 0.35,
-  goodWindowSec: 0.10,
-  hopWindowSec: 0.12,
-  goodImpulse: 2.6,
-  missImpulse: 1.5,
-  hopBoostDurationSec: 0.5,
-  hopBoostSpeed: 5.0,
-  stumbleSlowSec: 0.35,
-  maxAutoStepGrace: 5,
+export const PUSH_START = Object.freeze({
+  tapWindowSec: 0.2, // either side of a beep
+  goWindowSec: 0.25,
+  runSec: 1.0,
+  runSpeed: 11,
+  backOnRunSec: 0.35,
+  backOnSpeed: 9,
+  runAccel: 16,
+  vaultSec: 0.35,
+  launchPerTap: 1.75, // m/s, fading away over launchSec
+  launchSec: 1.2,
+  rockSec: 0.3,
 });
+
+const BEEPS = SIM.countdownBeeps;
+const START_VERDICTS = ['', 'GOOD START', 'GREAT START', 'FLYING START', 'PERFECT START'];
+const VERDICT_SEC = 0.7;
+
+// Seconds before GO at which a beat sounds; the last beat is GO itself.
+const beatAt = (beat) => (BEEPS - beat) * SIM.countdownBeepInterval;
+const windowOf = (beat, gearMods) => (beat === BEEPS ? PUSH_START.goWindowSec : PUSH_START.tapWindowSec) + (gearMods.widerTapSec ?? 0);
 
 export function createPushState() {
   return {
     mode: 'stand-hold', // 'stand-hold' | 'pushing' | 'vaulting' | 'seated'
-    totalSteps: PUSH_TUNING.startSteps,
-    stepIndex: 0,       // 0..totalSteps-1 (0..2 = push W, 3 = hop Space)
-    beatTimer: 0,
-    stepInterval: PUSH_TUNING.baseStepIntervalSec,
+    marks: new Array(BEEPS + 1).fill(null), // 'good' | 'miss' for every beat of the countdown that is over
+    isBackOn: false, // running back after a spin, not starting
+    runLeft: 0,
     vaultTimer: 0,
-    stumbleTimer: 0,
-    stepConsumed: false,
-    perfectSteps: 0,
-    hopQuality: 'none', // 'perfect' | 'ok' | 'stumble' | 'none'
+    rockTimer: 0, // the cart rocks forward at every tap
     stridePhase: 0,
-    requireSpaceRelease: false,
-    lastFeedback: '',
-    lastFeedbackTimer: 0,
+    requireSpaceRelease: false, // the hop press must not start a drift
+    verdict: '',
+    verdictSec: 0,
   };
 }
 
-export function beginStartPush(push, gearMods = {}) {
-  push.mode = 'pushing';
-  push.totalSteps = PUSH_TUNING.startSteps;
-  push.stepIndex = 0;
-  push.stepInterval = gearMods.stepIntervalSec ?? PUSH_TUNING.baseStepIntervalSec;
-  push.beatTimer = push.stepInterval * 0.65; // first beat arrives quickly after GO chime
-  push.vaultTimer = 0;
-  push.stumbleTimer = 0;
-  push.stepConsumed = false;
-  push.perfectSteps = 0;
-  push.hopQuality = 'none';
-  push.lastFeedback = 'GET READY!';
-  push.lastFeedbackTimer = 0.7;
+function say(push, verdict) {
+  push.verdict = verdict;
+  push.verdictSec = VERDICT_SEC;
 }
 
-export function beginPostSpinPush(push, gearMods = {}) {
+function markTap({ push, id, isPlayer }, beat, accurate) {
+  push.rockTimer = PUSH_START.rockSec;
+  if (accurate) push.marks[beat] = 'good';
+  return { type: 'push-tap', racerId: id, isPlayer, accurate, step: beat + 1 };
+}
+
+// A rival, or a player who lets the cart push itself, answers a beat the moment it sounds.
+export function answerBeat(racer, beat, isGood) {
+  if (!isGood) racer.push.marks[beat] = 'miss';
+  return markTap(racer, beat, isGood);
+}
+
+// The player's own taps. secToGo counts down to GO and is below zero after it.
+export function tapAlong(racer, secToGo, { pushTap, hopTap }, gearMods = {}) {
+  const { push } = racer;
+  const events = [];
+  const lateBy = (beat) => beatAt(beat) - secToGo;
+  push.marks.forEach((mark, beat) => {
+    if (mark === null && lateBy(beat) > windowOf(beat, gearMods)) push.marks[beat] = 'miss';
+  });
+  const isTapped = (beat) => (beat === BEEPS ? hopTap : pushTap);
+  const wasTapped = push.marks.findIndex((mark, beat) => mark === null && isTapped(beat) && Math.abs(lateBy(beat)) <= windowOf(beat, gearMods));
+  if (wasTapped >= 0) {
+    say(push, 'GOOD!');
+    events.push(markTap(racer, wasTapped, true));
+  } else if (pushTap && Number.isFinite(secToGo) && secToGo > 0) {
+    const next = push.marks.indexOf(null);
+    say(push, 'WAIT FOR THE BEEP');
+    events.push(markTap(racer, Math.max(0, next), false));
+  }
+  return events;
+}
+
+export function beginStartRun(push) {
   push.mode = 'pushing';
-  push.totalSteps = PUSH_TUNING.postSpinSteps;
-  push.stepIndex = 0;
-  push.stepInterval = gearMods.stepIntervalSec ?? PUSH_TUNING.baseStepIntervalSec;
-  push.beatTimer = push.stepInterval * 0.55;
-  push.vaultTimer = 0;
-  push.stumbleTimer = 0;
-  push.stepConsumed = false;
-  push.perfectSteps = 0;
-  push.hopQuality = 'none';
-  push.lastFeedback = 'BACK ON!';
-  push.lastFeedbackTimer = 0.7;
+  push.isBackOn = false;
+  push.runLeft = PUSH_START.runSec;
+  push.requireSpaceRelease = true;
+}
+
+export function beginPostSpinPush(push) {
+  push.mode = 'pushing';
+  push.isBackOn = true;
+  push.runLeft = PUSH_START.backOnRunSec;
+  push.requireSpaceRelease = true;
 }
 
 export function forceSeatImmediately(push) {
   push.mode = 'seated';
   push.vaultTimer = 0;
-  push.stumbleTimer = 0;
-  push.stepConsumed = false;
 }
 
-export function stepPushMechanic(
-  racer,
-  { dt, wPressed, wHeld, spacePressed, autoPush = false, aiTimingError = null, load = 0, gearMods = {} }
-) {
-  const push = racer.push;
-  if (push.lastFeedbackTimer > 0) {
-    push.lastFeedbackTimer = Math.max(0, push.lastFeedbackTimer - dt);
-  }
-  if (push.stumbleTimer > 0) {
-    push.stumbleTimer = Math.max(0, push.stumbleTimer - dt);
-  }
+export function countGoodTaps(push, isHolding) {
+  const taps = push.marks.filter((mark) => mark === 'good').length;
+  return isHolding ? Math.max(1, taps) : taps;
+}
 
-  if (push.mode === 'stand-hold' || push.mode === 'seated') {
-    if (push.requireSpaceRelease && !spacePressed) {
-      push.requireSpaceRelease = false;
-    }
-    return { active: push.mode !== 'seated', event: null };
+function hopOn(racer, isHolding, gearMods) {
+  const { push, id, isPlayer } = racer;
+  push.mode = 'vaulting';
+  push.vaultTimer = PUSH_START.vaultSec;
+  const goodTaps = push.isBackOn ? 0 : countGoodTaps(push, isHolding);
+  if (goodTaps > 0) {
+    say(push, START_VERDICTS[goodTaps]);
+    const { launchPerTap, launchSec, vaultSec } = PUSH_START;
+    applyBoost(racer.drift, launchSec + vaultSec, launchPerTap * goodTaps * (gearMods.launchShare ?? 1), { fades: true });
   }
+  return { type: 'push-hop', racerId: id, isPlayer, goodTaps, isBackOn: push.isBackOn, accurate: goodTaps === push.marks.length };
+}
 
-  if (push.mode === 'vaulting') {
+// Runs with the cart and hops on. Speed on foot comes from here, not from the wheels.
+export function stepPushRun(racer, { dt, isHolding, hopTap, driftHeld, load = 0, gearMods = {} }) {
+  const { push } = racer;
+  push.rockTimer = Math.max(0, push.rockTimer - dt);
+  push.verdictSec = Math.max(0, push.verdictSec - dt);
+  if (push.mode === 'pushing') {
+    const top = (push.isBackOn ? PUSH_START.backOnSpeed : PUSH_START.runSpeed) + (gearMods.fasterRun ?? 0);
+    const wanted = top * (1 - load * CART.pushPenaltyPerLoad);
+    racer.speed = Math.max(racer.speed, Math.min(wanted, racer.speed + PUSH_START.runAccel * dt));
+    push.stridePhase += dt * (9 + racer.speed * 0.9);
+    push.runLeft -= dt;
+    if (push.runLeft <= 0 || (push.isBackOn && hopTap)) return hopOn(racer, isHolding, gearMods);
+  } else if (push.mode === 'vaulting') {
     push.vaultTimer = Math.max(0, push.vaultTimer - dt);
-    if (push.vaultTimer <= 0) {
+    if (push.vaultTimer === 0) {
       push.mode = 'seated';
-      return { active: false, event: { type: 'push-seated', racerId: racer.id, isPlayer: racer.isPlayer } };
+      return { type: 'push-seated', racerId: racer.id, isPlayer: racer.isPlayer };
     }
-    return { active: true, event: null };
+  } else if (push.requireSpaceRelease && !driftHeld) {
+    push.requireSpaceRelease = false;
   }
+  return null;
+}
 
-  // Active pushing phase
-  const interval = push.stepInterval;
-  const goodWindow = PUSH_TUNING.goodWindowSec;
-  const hopWindow = gearMods.hopWindowSec ?? PUSH_TUNING.hopWindowSec;
-  const baseGoodImpulse = gearMods.pushImpulse ?? PUSH_TUNING.goodImpulse;
-  const hopBoostDur = gearMods.hopBoostDurationSec ?? PUSH_TUNING.hopBoostDurationSec;
-  const loadScale = Math.max(0.68, 1 - load * CART.pushPenaltyPerLoad);
-  const isHopStep = push.stepIndex === push.totalSteps - 1;
-
-  push.beatTimer -= dt;
-  push.stridePhase += dt * (Math.PI * 2 / interval);
-
-  const distToBeat = Math.abs(push.beatTimer);
-  let emitted = null;
-
-  // Determine effective player / auto / AI trigger for current beat
-  let triggerPush = wPressed;
-  let triggerHop = spacePressed;
-
-  if (autoPush || aiTimingError !== null) {
-    // Auto-push uses medium accuracy (~0.08s error); AI uses per-racer timing jitter
-    const err = aiTimingError !== null ? aiTimingError : 0.085;
-    if (!push.stepConsumed && push.beatTimer <= err * 0.5) {
-      if (isHopStep) triggerHop = true;
-      else triggerPush = true;
-    }
-  }
-
-  // Early Space before the final hop step = stumble penalty (cannot skip steps!)
-  if (triggerHop && !isHopStep && !push.stepConsumed) {
-    push.stumbleTimer = PUSH_TUNING.stumbleSlowSec;
-    push.lastFeedback = 'TOO EARLY!';
-    push.lastFeedbackTimer = 0.55;
-    racer.speed = Math.max(0, racer.speed * 0.88);
-  }
-
-  if (!push.stepConsumed) {
-    if (!isHopStep && triggerPush) {
-      const accurate =
-        aiTimingError !== null
-          ? Math.abs(aiTimingError) <= goodWindow
-          : autoPush
-            ? true
-            : distToBeat <= goodWindow;
-      const impulse = (accurate ? baseGoodImpulse : PUSH_TUNING.missImpulse) * loadScale;
-      racer.speed = Math.min(CART.baseTopSpeed, racer.speed + impulse);
-      if (accurate) push.perfectSteps += 1;
-      push.stepConsumed = true;
-      push.lastFeedback = accurate ? 'GOOD PUSH!' : 'OFF BEAT';
-      push.lastFeedbackTimer = 0.45;
-      emitted = {
-        type: 'push-step',
-        racerId: racer.id,
-        isPlayer: racer.isPlayer,
-        step: push.stepIndex + 1,
-        totalSteps: push.totalSteps,
-        accurate,
-      };
-    } else if (isHopStep && triggerHop) {
-      const accurate =
-        aiTimingError !== null
-          ? Math.abs(aiTimingError) <= hopWindow
-          : autoPush
-            ? true
-            : distToBeat <= hopWindow;
-      const impulse = (accurate ? baseGoodImpulse : PUSH_TUNING.missImpulse) * loadScale;
-      racer.speed = Math.min(CART.baseTopSpeed, racer.speed + impulse);
-      push.hopQuality = accurate ? 'perfect' : 'ok';
-      push.mode = 'vaulting';
-      push.vaultTimer = 0.35;
-      push.requireSpaceRelease = true;
-      if (!accurate) {
-        push.stumbleTimer = PUSH_TUNING.stumbleSlowSec;
-        push.lastFeedback = 'CLUMSY HOP';
-      } else {
-        push.lastFeedback = 'PERFECT VAULT!';
-      }
-      push.lastFeedbackTimer = 0.7;
-      emitted = {
-        type: 'push-hop',
-        racerId: racer.id,
-        isPlayer: racer.isPlayer,
-        accurate,
-        boostDuration: accurate ? hopBoostDur : 0,
-        boostSpeed: accurate ? PUSH_TUNING.hopBoostSpeed : 0,
-      };
-      return { active: true, event: emitted };
-    }
-  }
-
-  // Beat elapsed: advance step (holding W auto-advances gently with missImpulse so beginners never stall!)
-  if (push.beatTimer <= -goodWindow) {
-    if (!push.stepConsumed) {
-      const fallbackImpulse = (wHeld ? PUSH_TUNING.missImpulse : PUSH_TUNING.missImpulse * 0.75) * loadScale;
-      racer.speed = Math.min(CART.baseTopSpeed, racer.speed + fallbackImpulse);
-      if (isHopStep) {
-        // Missed Space on final step -> auto-climb onto seat smoothly without boost
-        push.hopQuality = 'ok';
-        push.mode = 'vaulting';
-        push.vaultTimer = 0.35;
-        push.lastFeedback = 'CLIMBED IN';
-        push.lastFeedbackTimer = 0.6;
-        return {
-          active: true,
-          event: {
-            type: 'push-hop',
-            racerId: racer.id,
-            isPlayer: racer.isPlayer,
-            accurate: false,
-            boostDuration: 0,
-            boostSpeed: 0,
-          },
-        };
-      }
-      emitted = {
-        type: 'push-step',
-        racerId: racer.id,
-        isPlayer: racer.isPlayer,
-        step: push.stepIndex + 1,
-        totalSteps: push.totalSteps,
-        accurate: false,
-      };
-    }
-
-    push.stepIndex += 1;
-    push.stepConsumed = false;
-    push.beatTimer += interval;
-  }
-
-  return { active: true, event: emitted };
+// What the push card shows, or null when there is nothing to tap along with.
+export function readPushPrompt({ phase, gridTimer, raceElapsedSec, player: { push } }) {
+  if (push.isBackOn || push.mode === 'seated' || (phase !== 'grid' && phase !== 'racing')) return null;
+  const secToGo = phase === 'grid' ? gridTimer : -raceElapsedSec;
+  const open = push.marks.indexOf(null);
+  const current = open < 0 ? BEEPS : open;
+  return {
+    beats: BEEPS,
+    done: [...push.marks],
+    current,
+    toNextBeatSec: secToGo - beatAt(current),
+    beatGapSec: SIM.countdownBeepInterval,
+    isHopStep: current === BEEPS,
+    verdict: push.verdictSec > 0 ? push.verdict : '',
+  };
 }

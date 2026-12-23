@@ -8,6 +8,7 @@ import { EXPRESS_LANE, SIM } from './tuning.js';
 import { createDriverHands, driveToward } from './cart-driver.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 import { getExpressWaypoint } from './express-lane.js';
+import { readPushPrompt } from './push-start.js';
 import { racingLineOf } from './racing-line.js';
 
 export const SHOT_REPLAYS = Object.freeze({
@@ -56,10 +57,11 @@ function findGoodAhead(player, state, reach) {
   return best;
 }
 
-function pushRhythmKeys(push) {
-  const onBeat = push.mode === 'pushing' && Math.abs(push.beatTimer) < 0.035;
-  const lastStep = push.stepIndex === push.totalSteps - 1;
-  return { pushTap: onBeat && !lastStep, hopTap: onBeat && lastStep };
+// Taps on every beat of the countdown, a little after it as a person would.
+function countdownTaps(state) {
+  const prompt = readPushPrompt(state);
+  const isTime = Boolean(prompt) && prompt.done[prompt.current] === null && Math.abs(prompt.toNextBeatSec + 0.05) < 0.03;
+  return { pushTap: isTime && !prompt.isHopStep, hopTap: isTime && prompt.isHopStep };
 }
 
 export function createScriptedInputProvider(mode) {
@@ -85,7 +87,7 @@ export function createScriptedInputProvider(mode) {
       ((style.bowlsMelons && top?.goodId === 'watermelon' && rivalInMelonLane(player, state.racers)) ||
         (style.sodaWhenBehind && top?.goodId === 'soda' && player.liveRank > 1 && player.lap === 3 && player.drift.boostTimer <= 0));
 
-    return { ...keys, useItem: Boolean(useItem), ...pushRhythmKeys(player.push) };
+    return { ...keys, useItem: Boolean(useItem), ...countdownTaps(state) };
   };
 }
 

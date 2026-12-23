@@ -145,11 +145,11 @@ test('refilled spots hold new goods of the same kind and the accounting expects 
   assert.equal(verifyGoodsConservation(stock, [], [], 0).balanced, false);
 });
 
-test('a normal race knows nothing about counts and never refills a shelf', () => {
+test('a normal race knows nothing about counts', () => {
   const sim = createRaceSimulation(createCircuit('fresh-hall'), { seed: 571 });
   assert.equal(driveToTheEnd(sim).length, 0);
   assert.equal('lastBasket' in sim.state, false);
-  assert.equal('restockedCount' in sim.state.stock, false);
+
   assert.equal(sim.state.totalLaps, 3);
   assert.equal(sim.state.racers.length, 8);
 });

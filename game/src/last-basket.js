@@ -50,6 +50,7 @@ function parkForGood(racer) {
 export function createLastBasket() {
   const rules = {
     totalLaps: LAST_BASKET.laps,
+    fillsShelvesItself: true,
     playerGridIndex: LAST_BASKET.playerGridIndex,
     openRace, afterTick, allRacers, standings, hudFields, receiptFields,
   };

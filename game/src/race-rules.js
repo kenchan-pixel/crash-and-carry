@@ -5,25 +5,30 @@ import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } fro
 import { evaluateExpressLane } from './express-lane.js';
 import { computeCheckoutMultiplier, computeTotalDue } from './time-multiplier.js';
 import { computeRivalInput } from './rival-shoppers.js';
+import { layBoostPads, stepBoostPads } from './boost-pads.js';
 import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
 import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
-import { beginStartPush, stepPushMechanic } from './push-start.js';
-import { applyBoost } from './drift-boost.js';
+import { answerBeat, beginStartRun, stepPushRun, tapAlong } from './push-start.js';
+import { creditFizz, stepFizz } from './fizz-boost.js';
+import { ramCarts } from './ram.js';
+import { stepSlipstream } from './slipstream.js';
 import { followLap } from './lap-checkpoints.js';
-import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
+import { createShelfStock, refillEmptySpots, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { createShoppingList } from './shopping-list.js';
 import { writeBill } from './checkout-bill.js';
 import { readHud } from './hud-readout.js';
 import { createRacerState } from './shopper-state.js';
-import { getBasketLoad, getBasketValue } from './cart-load.js';
+import { getBasketLoad, getBasketValue, moveTopToBottom, peekTopItem } from './cart-load.js';
 import { createSeededRandom } from './seeded-random.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER } from './tuning.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
+const RIVAL_BEAT_WINDOW = 0.33; // of their own jitter a rival may be off and still hit the beat
 
 export function createRaceSimulation(circuit, options = {}) {
+  circuit.boostPads ??= layBoostPads(circuit);
   const seed = options.seed ?? 1977;
   // House rules turn a race into another mode (last-basket.js, time-trial.js). A normal race has none.
   const houseRules = options.houseRules ?? null;
@@ -70,7 +75,7 @@ export function createRaceSimulation(circuit, options = {}) {
     rng,
     phase: options.startInTitle ? 'title' : 'grid',
     tick: 0,
-    gridTimer: SIM.countdownBeeps * SIM.countdownBeepInterval,
+    gridTimer: SIM.countdownLeadInSec + SIM.countdownBeeps * SIM.countdownBeepInterval,
     lastBeepStep: SIM.countdownBeeps + 1,
     raceElapsedSec: 0,
     firstFinishTime: null,
@@ -82,7 +87,7 @@ export function createRaceSimulation(circuit, options = {}) {
     itemWorld,
     droppedGoods,
     shoppingList,
-    playerLaunchBoostUsed: false,
+
     forkliftStates: createForkliftStates(circuit.forkliftCrossings),
     shutterCooldowns: new Map(),
     fastForwardTicks: 0,
@@ -144,6 +149,16 @@ export function createRaceSimulation(circuit, options = {}) {
     }
   }
 
+  // Everybody answers a beat of the countdown: rivals as well as they can, the player with the keys.
+  function soundBeat(beat, playerInput) {
+    const { player: { id }, eventsQueue } = state;
+    eventsQueue.push({ type: 'push-beat', racerId: id, isPlayer: true, step: beat + 1, total: SIM.countdownBeeps + 1 });
+    for (const racer of state.racers) {
+      if (!racer.isPlayer) eventsQueue.push(answerBeat(racer, beat, state.rng.next() < 1 - racer.aiPushJitter / RIVAL_BEAT_WINDOW));
+      else if (playerInput.autoPush && beat < SIM.countdownBeeps) eventsQueue.push(answerBeat(racer, beat, true));
+    }
+  }
+
   function step(playerInput, dt = SIM.fixedDt) {
     state.eventsQueue = [];
     state.tick += 1;
@@ -183,13 +198,15 @@ export function createRaceSimulation(circuit, options = {}) {
       if (stepNum < state.lastBeepStep && stepNum > 0) {
         state.lastBeepStep = stepNum;
         state.eventsQueue.push({ type: 'countdown-beep', step: stepNum, isGo: false });
+        soundBeat(SIM.countdownBeeps - stepNum, playerInput);
       }
+      state.eventsQueue.push(...tapAlong(state.player, state.gridTimer, playerInput, state.player.gearMods));
+      for (const racer of state.racers) stepPushRun(racer, { dt });
       if (state.gridTimer <= 0) {
         state.phase = 'racing';
         state.eventsQueue.push({ type: 'countdown-beep', step: 0, isGo: true });
-        for (const r of state.racers) {
-          beginStartPush(r.push, r.gearMods);
-        }
+        soundBeat(SIM.countdownBeeps, playerInput);
+        for (const { push } of state.racers) beginStartRun(push);
       }
       return state.eventsQueue;
     }
@@ -214,28 +231,30 @@ export function createRaceSimulation(circuit, options = {}) {
           ? { throttle: 0.2, brake: 0, steer: 0, drift: false, useItem: false }
           : computeRivalInput(racer, state, circuit, dt);
 
-      // Step push-start / post-spin push-back-on for both player and AI rivals identically
-      const pushRes = stepPushMechanic(racer, {
+      if (racer.isPlayer && racer.push.mode !== 'seated') {
+        state.eventsQueue.push(...tapAlong(racer, -state.raceElapsedSec, input, racer.gearMods));
+      }
+      const pushEvent = stepPushRun(racer, {
         dt,
-        wPressed: racer.isPlayer ? Boolean(input.pushTap) : false,
-        wHeld: racer.isPlayer ? input.throttle > 0.2 : true,
-        spacePressed: racer.isPlayer ? Boolean(input.hopTap) : false,
-        autoPush: racer.isPlayer ? Boolean(input.autoPush) : false,
-        aiTimingError: racer.isPlayer ? null : state.rng.range(-racer.aiPushJitter, racer.aiPushJitter),
+        isHolding: !racer.isPlayer || input.throttle > 0.2,
+        hopTap: Boolean(input.hopTap),
+        driftHeld: input.drift,
         load: getBasketLoad(racer.basket),
         gearMods: racer.gearMods,
       });
-      if (pushRes.event) {
-        state.eventsQueue.push(pushRes.event);
-        if (pushRes.event.type === 'push-hop' && pushRes.event.boostDuration > 0) {
-          applyBoost(racer.drift, pushRes.event.boostDuration, pushRes.event.boostSpeed);
-        }
-      }
+      if (pushEvent) state.eventsQueue.push(pushEvent);
 
-      const isPushingNow = racer.push.mode === 'pushing' || racer.push.mode === 'vaulting';
-      const handsFree = !racer.finished && !isPushingNow;
+      const handsFree = !racer.finished && racer.push.mode === 'seated';
+      const pull = stepSlipstream(racer, state.racers, dt);
+      if (pull) state.eventsQueue.push(pull);
+      const pop = stepFizz(racer, { wantsBoost: input.boostTap, handsFree, racerCount: state.racers.length, dt });
+      if (pop) state.eventsQueue.push(pop);
+      if (input.swapTap && handsFree && moveTopToBottom(racer.basket)) {
+        state.eventsQueue.push({ type: 'goods-swapped', racerId: racer.id, isPlayer: racer.isPlayer, goodId: peekTopItem(racer.basket).goodId });
+      }
+      if (input.useItem) racer.throwsBack = Boolean(input.aimBack);
       if (stepThrowWindup(racer, handsFree, input.useItem, dt)) {
-        const useEv = useTopGoodAsItem(racer, state.itemWorld);
+        const useEv = useTopGoodAsItem(racer, state.itemWorld, { backwards: racer.throwsBack });
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
           racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
@@ -274,10 +293,13 @@ export function createRaceSimulation(circuit, options = {}) {
       for (const { racer, finishTime } of tickFinishers) finishRacer(racer, finishTime);
     }
 
-    // 2. Cart-to-cart bumps (push apart only, never spin!)
-    resolveCartToCartBumps(state.racers);
+    state.eventsQueue.push(...stepBoostPads(circuit.boostPads, state.racers, circuit.spline));
+
+    // 2. Carts that touch push each other apart; one on a boost rams the other
+    state.eventsQueue.push(...ramCarts(resolveCartToCartBumps(state.racers), state.droppedGoods));
 
     // 3. Shelf pickups & watermelon pyramid collapse
+    if (!houseRules?.fillsShelvesItself) state.eventsQueue.push(...refillEmptySpots(state.stock, state.racers, dt));
     const shelfEvs = resolveShelfPickups(state.stock, state.racers);
     state.eventsQueue.push(...shelfEvs);
 
@@ -310,6 +332,7 @@ export function createRaceSimulation(circuit, options = {}) {
     );
     state.eventsQueue.push(...dropEvs);
 
+    creditFizz(state.eventsQueue, state.racers);
     houseRules?.afterTick?.(state);
     updateRankings();
     const listSwap = state.shoppingList.follow(state.eventsQueue, state);
