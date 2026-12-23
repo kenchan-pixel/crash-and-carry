@@ -10,6 +10,7 @@ import { closeCheckoutGate, fastForwardToCheckout, finishRacer, updateRankings }
 import { evaluateExpressLane } from './express-lane.js';
 import { createItemWorld, stepItemWorld, useTopGoodAsItem } from './goods-as-items.js';
 import { fillUpAtTheLine } from './lap-tune-up.js';
+import { kickLighterCart } from './comeback-throw.js';
 import { ramCarts } from './ram.js';
 import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
 import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
@@ -187,6 +188,8 @@ export function createRaceSimulation(circuit, options = {}) {
         if (useEv) state.eventsQueue.push(useEv);
         if (useEv && useEv.type === 'item-used') {
           racer.itemUseByGood[useEv.goodId] = (racer.itemUseByGood[useEv.goodId] ?? 0) + 1;
+          const kick = kickLighterCart(racer, useEv, state.racers.length);
+          if (kick) state.eventsQueue.push(kick);
         }
       }
 

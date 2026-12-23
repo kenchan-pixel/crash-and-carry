@@ -72,6 +72,8 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         fileStamp(ev.goodId, 'hit');
         if (ev.behind) learned.throwBack = true;
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
+      } else if (ev.type === 'lighter' && ev.isPlayer) {
+        hud.showToast('LIGHTER! +SPEED', 'HEAVY GOODS GIVE A KICK WHEN YOU ARE BEHIND', PALETTE.mustard);
       } else if (ev.type === 'fizz-boost' && ev.isPlayer) {
         learned.boost = true;
       } else if (ev.type === 'fizz-empty' && ev.isPlayer) {

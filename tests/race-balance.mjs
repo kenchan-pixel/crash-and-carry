@@ -3,7 +3,8 @@
 // automatic unstick resets, lap/finish times and rival item use per circuit direction.
 //
 // Usage: node tests/race-balance.mjs [seedCount=20] [firstSeed=1977] [--json]
-//        node tests/race-balance.mjs [seedCount] --players      a novice, a good driver, and one who is last after lap 1
+//        node tests/race-balance.mjs [seedCount] --players      a novice, a good driver, and one who is last after lap 1,
+//                                                       with and without the comeback throw
 //        node tests/race-balance.mjs [seedCount] --upgrades [--brief]   win rate stock vs fully upgraded,
 //        and (without --brief) with each part alone
 //        --all   on all twenty tracks instead of the first one of every department
@@ -19,6 +20,7 @@ import { MAX_UPGRADE_LEVEL, UPGRADE_SPECS } from '../game/src/stamp-card.js';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const asJson = process.argv.includes('--json');
+const HEAVY_GOODS = new Set(['tv', 'watermelon', 'turkey', 'vacuum']);
 const SEED_COUNT = Number(args[0] ?? 20);
 const FIRST_SEED = Number(args[1] ?? 1977);
 const CIRCUITS = process.argv.includes('--all')
@@ -57,12 +59,23 @@ function withLateSecondLap(pressKeys) {
   };
 }
 
-export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = 'finish', humanHands = false, lastAfterLap1 = false } = {}) {
+// Knows the comeback throw: in the back half every heavy good on top goes over the side as soon as no boost is running.
+function withComebackThrows(pressKeys) {
+  return (sim) => {
+    const { player, racers } = sim.state;
+    const { goodId } = player.basket.items.at(-1) ?? {};
+    const isTime = HEAVY_GOODS.has(goodId) && player.liveRank > racers.length / 2 && player.drift.boostTimer <= 0;
+    return isTime ? { ...pressKeys(sim), useItem: true } : pressKeys(sim);
+  };
+}
+
+export function runBalancedRace(circuitId, reverse, seed, { upgrades, driver = 'finish', humanHands = false, throwsWhenBehind = false, lastAfterLap1 = false } = {}) {
   const circuit = createCircuit(circuitId, { reverse });
   const sim = createRaceSimulation(circuit, { seed, upgrades });
   sim.startRace();
   const script = createScriptedInputProvider(driver);
-  const hands = humanHands ? withHumanHands(script, seed) : script;
+  const keys = throwsWhenBehind ? withComebackThrows(script) : script;
+  const hands = humanHands ? withHumanHands(keys, seed) : keys;
   const provider = lastAfterLap1 ? withLateSecondLap(hands) : hands;
   const itemUse = {};
   const hits = { melonHits: 0, spins: 0 };
@@ -153,7 +166,7 @@ export async function runRaces(jobs) {
 const everyTrack = (options) =>
   CIRCUITS.flatMap((circuitId) => [false, true].flatMap((reverse) => Array.from({ length: SEED_COUNT }, (_, i) => ({ ...options, circuitId, reverse, seed: FIRST_SEED + i }))));
 
-// Five kinds of player over the same seeds: what place each of them can expect.
+// Six kinds of player over the same seeds: what place each of them can expect.
 async function reportPlayers() {
   const players = {
     'beginner: no drift, no boost': { driver: 'beginner', humanHands: true },
@@ -161,6 +174,7 @@ async function reportPlayers() {
     'good: drifts, boosts, strips': { driver: 'finish', humanHands: true },
     'good, full basket': { driver: 'cover', humanHands: true },
     'good, last after lap 1': { driver: 'finish', humanHands: true, lastAfterLap1: true },
+    'the same, throws heavy goods': { driver: 'finish', humanHands: true, lastAfterLap1: true, throwsWhenBehind: true },
   };
   const jobs = Object.entries(players).flatMap(([name, options]) => everyTrack({ ...options, name }));
   const results = await runRaces(jobs);

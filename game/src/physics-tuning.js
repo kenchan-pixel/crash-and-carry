@@ -85,6 +85,14 @@ export const BOOST_PAD = Object.freeze({
   boostSec: 0.9,
 });
 
+// What a cart in the back half of the field gets for letting go of a heavy good: the first figure for the
+// foremost cart of that half, the second for the last one of all.
+export const COMEBACK_THROW = Object.freeze({
+  leastWeight: 4, // melon, turkey, vacuum, TV
+  boostSpeed: [4, 6],
+  boostSec: [0.5, 1.0],
+});
+
 export const RAM = Object.freeze({
   leastClosing: 3,
   wobbleSec: 0.35,

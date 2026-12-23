@@ -56,6 +56,7 @@ export function createRaceSound(ctx) {
     },
     'push-tap': (out, event) => event.isPlayer && crashes.pushCart(out, event.accurate),
     slipstream: (out, event) => event.isPlayer && crashes.drawInAir(out),
+    lighter: (out, event) => event.isPlayer && crashes.boostKick(out, 1),
     jump: (out) => crashes.takeOff(out),
     stunt: (out, event) => event.isPlayer && crashes.boostKick(out, 1),
     landing(out, event) {
