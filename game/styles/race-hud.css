@@ -248,3 +248,14 @@
 .till-rank.is-winning { background: var(--avocado); color: var(--paper); }
 .till-rank.is-winning b { color: var(--paper); font-size: 2.3rem; }
 .is-on-grid .till-rank, .is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }
+
+/* With a mouse the cards keep to the corners: the road and the shopper's own cart come first, and the drift
+   meter stands beside the speed and the bottle, off the cart. Thumbs keep the full size, see touch-controls.css. */
+@media (pointer: fine) {
+  .position-corner { scale: 0.92; transform-origin: 0 0; }
+  .map-corner { scale: 0.86; transform-origin: 100% 0; }
+  .load-corner { scale: 0.92; transform-origin: 0 100%; }
+  .next-good-corner { scale: 0.92; transform-origin: 100% 100%; }
+  .till-corner { scale: 0.84; transform-origin: 0 100%; translate: 8% 0; }
+  .drift-meter { right: auto; left: 31.5rem; bottom: 15.1rem; scale: 0.88; transform-origin: 0 100%; }
+}

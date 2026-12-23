@@ -53,6 +53,6 @@ test('a win is only promised where the goods still fit, or where the x5 is free 
   const tooLate = standAtTill([row('DASH', 189, 5, { place: 1, finished: true }), kit(178, 2.5, { room: 5 })]);
   assert.deepEqual([tooLate.big, tooLate.label, tooLate.isWinning], ['$500', 'BEHIND DASH', false]);
   const tooPoor = standAtTill([row('DASH', 189, 5, { place: 1 }), kit(60, 2.5, { room: 2 })]);
-  assert.deepEqual([tooPoor.label, tooPoor.hint], ['BEHIND DASH', 'HIT THEM: GOODS FALL OUT']);
+  assert.deepEqual([tooPoor.label, tooPoor.hint], ['BEHIND DASH', 'MAKE THEM SPILL']);
   assert.equal(standAtTill([row('DASH', 20, 5, { place: 1 }), kit(0, 3)]).label, 'CART EMPTY');
 });
