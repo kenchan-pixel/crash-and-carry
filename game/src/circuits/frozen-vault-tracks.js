@@ -25,7 +25,7 @@ export const FROZEN_VAULT_TRACKS = [
     ice: [[0.07, 0.12, -3], [0.25, 0.3, -3], [0.34, 0.39, 3], [0.405, 0.455, -3], [0.47, 0.52, 3]],
     freezers: [0.16, 0.435, 0.615],
     goods: [
-      [0.035, -2.8, 'soda flour tp'], [0.08, 3, 'vacuum oil'], [0.13, -3.2, 'watermelon soda'],
+      [0.045, -2.8, 'soda flour tp'], [0.08, 3, 'vacuum oil'], [0.13, -3.2, 'watermelon soda'],
       [0.2, 3.2, 'tv tp'], [0.235, -3.6, 'turkey oil'], [0.29, 3, 'soda flour'],
       [0.36, -3.4, 'tv oil'], [0.42, -3.4, 'turkey soda'], [0.49, 3.4, 'TV flour'],
       [0.55, 3, 'oil tp'], [0.6, -3, 'watermelon soda'], [0.655, 3.6, 'vacuum tp'],
@@ -56,7 +56,7 @@ export const FROZEN_VAULT_TRACKS = [
     ice: [[0.23, 0.275, -3], [0.29, 0.34, 3], [0.42, 0.48, -3], [0.5, 0.56, 3], [0.66, 0.705, -3]],
     freezers: [0.06, 0.12, 0.825],
     goods: [
-      [0.04, -2.8, 'soda flour tp'], [0.09, 3, 'watermelon oil'], [0.14, -3.4, 'tv tp'],
+      [0.046, -2.8, 'soda flour tp'], [0.09, 3, 'watermelon oil'], [0.14, -3.4, 'tv tp'],
       [0.19, 3.4, 'turkey flour'], [0.24, 3, 'soda oil'], [0.315, -3.6, 'TURKEY tp'],
       [0.38, -3.4, 'tv oil'], [0.43, -3.2, 'vacuum soda'], [0.49, -3.4, 'tv flour'],
       [0.55, 3, 'oil tp'], [0.61, -3, 'watermelon soda'], [0.68, 3, 'vacuum oil'],

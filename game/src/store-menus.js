@@ -9,10 +9,11 @@ import { createPauseMenu } from './pause-menu.js';
 import { createPlayerSettings } from './player-settings.js';
 import { settingsCard } from './settings-card.js';
 import { createShopperProgress } from './shopper-progress.js';
+import { storeDirectoryCard } from './store-directory.js';
 import { createTitleScreen } from './title-screen.js';
 import { isTouchDevice } from './touch-controls.js';
 
-const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard };
+const CARDS = { settings: settingsCard, howToPlay: howToPlayCard, album: goodsAlbumCard, credits: creditsCard, directory: storeDirectoryCard };
 
 export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks, openProgressStorage, bestTimes }) {
   const settings = createPlayerSettings({ onChange: callbacks.onSettingsChange });
@@ -56,19 +57,25 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
     returnFocusTo = document.activeElement;
     settingsRoot.innerHTML = `
       <div class="counter" role="dialog" aria-label="${card.title}">
-        <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}">
+        <div class="counter-card paper-card${card.wide ? ' counter-card--wide' : ''}${card.fullPage ? ' counter-card--page' : ''}">
           <div class="counter-title">${card.title}</div>
-          <div class="counter-body">${card.html({ settings: settings.get(), progress: progress.load() })}</div>
+          <div class="counter-body">${card.html({ settings: settings.get(), progress: progress.load(), circuitId: title.pickedTrack() })}</div>
           <button type="button" class="print-btn print-btn--primary" data-action="back">${isTouchDevice ? 'BACK' : 'BACK [ESC]'}</button>
         </div>
       </div>`;
     card.wire?.(settingsRoot.querySelector('.counter-body'), {
-      playerSettings: settings, shopperProgress: progress, onPrizeChange: callbacks.onPrizeChange,
+      playerSettings: settings, shopperProgress: progress, onPrizeChange: callbacks.onPrizeChange, onPickTrack,
     });
     const back = settingsRoot.querySelector('[data-action="back"]');
     back.addEventListener('click', closeCard);
     settingsRoot.hidden = false;
     back.focus();
+  }
+
+  function onPickTrack(circuitId) {
+    title.pickTrack(circuitId);
+    closeCard();
+    title.focusStart();
   }
 
   function closeCard() {
@@ -115,6 +122,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
       openMenu = 'pause';
       pause.show();
     },
+    openCard,
     hideMenus,
     isModalOpen: () => openMenu !== null || !settingsRoot.hidden,
     getSettings: settings.get,

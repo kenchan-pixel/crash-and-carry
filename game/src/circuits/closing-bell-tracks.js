@@ -129,7 +129,7 @@ export const CLOSING_BELL_TRACKS = [
     shutters: [0.36, 0.765],
     clock: 0.55,
     goods: [
-      [0.04, -2.8, 'soda flour tp'], [0.09, 3, 'watermelon oil'], [0.14, -3.2, 'tv tp'],
+      [0.046, -2.8, 'soda flour tp'], [0.09, 3, 'watermelon oil'], [0.14, -3.2, 'tv tp'],
       [0.2, 3, 'soda oil'], [0.26, -3.4, 'turkey flour'], [0.32, -3.6, 'tv watermelon'],
       [0.39, -3.6, 'vacuum soda'], [0.47, 3, 'oil tp'], [0.53, -3, 'tv flour'],
       [0.6, 3, 'watermelon soda'], [0.66, 3.4, 'turkey tp'], [0.72, -3.2, 'vacuum oil'],

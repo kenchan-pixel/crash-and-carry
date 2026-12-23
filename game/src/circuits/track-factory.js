@@ -130,6 +130,7 @@ export function createTrack(departmentId, plan) {
     expressLane: expressLanes[0],
     expressLanes,
     driversReadTheSigns: true,
+    isPicture: true,
     gridSlots: layOutGrid(spline, rules),
     goodsPlacements: stockGoods(spline, plan.goods, plan.id),
     ...Object.assign({}, ...hazards),

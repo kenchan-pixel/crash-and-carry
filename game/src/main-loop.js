@@ -25,7 +25,7 @@ import { createStoreAudio } from './store-audio.js';
 import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 import { createForgetfulStorage } from './save-slot.js';
-import { parseReplayQuery, playReplay } from './shot-replays.js';
+import { asksForDirectory, parseReplayQuery, playReplay } from './shot-replays.js';
 import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
 import { createBestTimes } from './best-times.js';
 import { createGhostRun } from './time-ghost.js';
@@ -420,6 +420,7 @@ if (replayReq) {
   });
 } else {
   returnToTitle();
+  if (asksForDirectory(window.location.search)) ui.openCard('directory');
 
   function frame(nowMs) {
     requestAnimationFrame(frame);

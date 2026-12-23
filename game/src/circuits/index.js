@@ -14,21 +14,21 @@ import { createTrack, describeTrack } from './track-factory.js';
 
 // The first track of each department carries the department's own name and is drawn by its own file.
 const FLAGSHIPS = [
-  [FRESH_HALL, 615, 'THE MAIN AISLE', createFreshHallCircuit, FRESH_HALL_TRACKS],
-  [FROZEN_VAULT, FROZEN_VAULT.targetLength, 'THE CHILLER LOOP', createFrozenVaultCircuit, FROZEN_VAULT_TRACKS],
-  [LOADING_BAY, LOADING_BAY.targetLength, 'THE FREIGHT DOCK', createLoadingBayCircuit, LOADING_BAY_TRACKS],
-  [CLOSING_BELL, CLOSING_BELL.targetLength, 'THE FINALE', createClosingBellCircuit, CLOSING_BELL_TRACKS],
+  [FRESH_HALL, 615, 'THE MAIN AISLE', 'Learn the aisles, then dodge the melon pyramid from lap two.', createFreshHallCircuit, FRESH_HALL_TRACKS],
+  [FROZEN_VAULT, FROZEN_VAULT.targetLength, 'THE CHILLER LOOP', 'Ice through the fast bends, and mist from lap two.', createFrozenVaultCircuit, FROZEN_VAULT_TRACKS],
+  [LOADING_BAY, LOADING_BAY.targetLength, 'THE FREIGHT DOCK', 'Ride the belts, and time the forklifts.', createLoadingBayCircuit, LOADING_BAY_TRACKS],
+  [CLOSING_BELL, CLOSING_BELL.targetLength, 'THE FINALE', 'Shutters come down lap by lap: a tall load will not fit under.', createClosingBellCircuit, CLOSING_BELL_TRACKS],
 ];
 
 export const CIRCUIT_LIST = Object.freeze(
-  FLAGSHIPS.flatMap(([{ id, name }, lengthM, shape, , plans]) => [
-    Object.freeze({ id, departmentId: id, name, shape, lengthM }),
+  FLAGSHIPS.flatMap(([{ id, name }, lengthM, shape, question, , plans]) => [
+    Object.freeze({ id, departmentId: id, name, shape, question, lengthM }),
     ...plans.map((plan) => describeTrack(id, plan)),
   ])
 );
 
 const FACTORIES = new Map(
-  FLAGSHIPS.flatMap(([{ id }, , , create, plans]) => [[id, create], ...plans.map((plan) => [plan.id, () => createTrack(id, plan)])])
+  FLAGSHIPS.flatMap(([{ id }, , , , create, plans]) => [[id, create], ...plans.map((plan) => [plan.id, () => createTrack(id, plan)])])
 );
 
 export function createCircuit(circuitId = FRESH_HALL.id, { reverse = false } = {}) {

@@ -1,0 +1,56 @@
+/* Printed maps of the tracks: the picker on the title page and the STORE DIRECTORY on the wall. */
+
+.track-map { display: block; overflow: visible; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.map-inside { fill: var(--paper-light); }
+.map-kerb { stroke: var(--ink); stroke-width: 11; }
+.map-road { stroke: var(--road); stroke-width: 5.4; }
+.map-express { stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 0.1 4.6; }
+.map-line { stroke: var(--ink); stroke-width: 7.4; stroke-linecap: butt; }
+.map-line-paper { stroke: var(--paper); stroke-width: 3.4; stroke-dasharray: 3.2 1.6; stroke-linecap: butt; }
+
+/* Title page */
+.tracks-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.8rem; }
+.tracks-head p { flex: 1; margin: 0; min-height: 3.4rem; font-size: 1.6rem; line-height: 1.7rem; }
+.department-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.department-tab { appearance: none; cursor: pointer; display: flex; align-items: baseline; justify-content: center; gap: 0.7rem; padding: 0.7rem 0 0.8rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); border-bottom: 0; font-family: var(--font-body); font-weight: 800; font-size: 1.95rem; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.department-tab i { font-style: normal; font-size: 1.3rem; }
+.department-tab[aria-pressed='true'] { background: var(--dept); color: var(--dept-lettering); }
+.map-tray { padding: 0.7rem; background: var(--dept); border: 0.3rem solid var(--ink); }
+.map-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7rem; }
+.map-card { appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; min-width: 0; padding: 0.4rem 0 0.6rem; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.map-card .track-map { width: 100%; height: 7.8rem; }
+.map-card b { font-size: 1.55rem; }
+.map-card span { font-size: 1.4rem; }
+.map-card[aria-pressed='true'] { background: var(--gold); }
+.map-card[aria-pressed='true'] .map-inside { fill: var(--paper); }
+.department-tab:hover:not([aria-pressed='true']), .map-card:hover { background: var(--gold); }
+.department-tab:focus-visible, .map-card:focus-visible { position: relative; z-index: 1; outline: 0.4rem solid var(--tomato); outline-offset: 0.1rem; }
+
+/* Phones: thumbs need more than a mouse does. */
+@media (max-height: 480px) {
+  .department-tab { padding: 1.3rem 0; }
+  .tracks-head .reverse-btn { padding: 1.2rem; }
+}
+
+/* The wall map covers the whole window. */
+.counter-card--page { position: relative; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; box-shadow: none; overflow: hidden; zoom: 1; }
+.counter-card--page > .counter-title { display: none; }
+.counter-card--page > .counter-body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ink); gap: 0.5rem; }
+.counter-card--page > .print-btn { position: absolute; top: 1.4rem; right: 1.6rem; padding: 0.9rem 1.2rem; }
+
+.directory-head { flex: none; display: flex; align-items: center; gap: 2.4rem; padding: 1.1rem 2rem 1rem; background: var(--paper); }
+.directory-head h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 7.4rem; line-height: 0.95; letter-spacing: -0.02em; white-space: nowrap; color: var(--orange); -webkit-text-stroke: 1rem var(--ink); paint-order: stroke fill; stroke-linejoin: round; text-shadow: 0.4rem 0.5rem 0 var(--ink); }
+.directory-head p { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; font-size: 1.7rem; line-height: 1; white-space: nowrap; }
+.directory-head p b { font-family: var(--font-display); font-weight: 400; font-size: 2.9rem; color: var(--tomato); }
+
+.directory-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 13.6rem repeat(5, 1fr); gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 0; background: var(--dept); }
+.directory-row h2 { display: flex; flex-direction: column; justify-content: center; gap: 0.7rem; margin: 0; padding-left: 1.4rem; color: var(--dept-lettering); font-family: var(--font-display); font-weight: 400; font-size: 2.35rem; line-height: 0.95; }
+.directory-row h2 small { font-family: var(--font-body); font-weight: 800; font-size: 1.6rem; line-height: 1; }
+.directory-tile { appearance: none; cursor: pointer; position: relative; display: flex; align-items: center; min-width: 0; min-height: 0; padding: 0; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; text-align: left; text-transform: uppercase; }
+.directory-tile .track-map { flex: none; width: calc(100% - 8.9rem); height: 100%; }
+.tile-words { display: flex; flex-direction: column; gap: 0.5rem; line-height: 0.95; white-space: nowrap; }
+.tile-words b { font-size: 2rem; }
+.tile-words i { font-style: normal; font-size: 1.6rem; color: var(--tomato); }
+.directory-tile em { position: absolute; right: -0.6rem; top: -0.6rem; padding: 0.4rem 0.7rem; background: var(--tomato); color: var(--paper); border: 0.3rem solid var(--ink); font-style: normal; font-size: 1.4rem; line-height: 1; transform: rotate(4deg); }
+.directory-tile:hover { background: var(--gold); }
+.directory-tile:focus-visible { z-index: 1; outline: 0.5rem solid var(--gold); outline-offset: 0; }

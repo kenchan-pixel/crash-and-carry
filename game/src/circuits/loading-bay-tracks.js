@@ -101,7 +101,7 @@ export const LOADING_BAY_TRACKS = [
     forklifts: [[0.5, 1], [0.885, 2]],
     lorry: 0.465,
     goods: [
-      [0.03, -2.8, 'soda oil tp'], [0.08, 2.8, 'watermelon soda'], [0.13, -3, 'tv flour'],
+      [0.035, -2.8, 'soda oil tp'], [0.08, 2.8, 'watermelon soda'], [0.13, -3, 'tv flour'],
       [0.175, -3.4, 'oil tp'], [0.23, 3, 'vacuum oil'], [0.28, -3, 'turkey tp'],
       [0.318, 3.6, 'TV oil'], [0.37, -3.4, 'soda flour'], [0.42, -3.6, 'tv watermelon'],
       [0.49, -3.2, 'turkey soda'], [0.54, 3.2, 'vacuum tp'], [0.59, -3.4, 'tv oil'],
@@ -138,7 +138,7 @@ export const LOADING_BAY_TRACKS = [
     forklifts: [[0.3, 1], [0.57, 2]],
     lorry: 0.42,
     goods: [
-      [0.03, -2.6, 'soda oil tp'], [0.085, 3, 'watermelon flour'], [0.14, -2.8, 'tv tp'],
+      [0.038, -2.6, 'soda oil tp'], [0.085, 3, 'watermelon flour'], [0.14, -2.8, 'tv tp'],
       [0.2, 2.8, 'soda oil'], [0.26, -3, 'turkey flour'], [0.32, -3, 'tv watermelon'],
       [0.37, -3, 'vacuum oil'], [0.43, -3, 'soda tp'], [0.49, 2.8, 'tv flour'],
       [0.55, -3, 'turkey oil'], [0.61, 2.8, 'watermelon tp'], [0.662, 3.1, 'TURKEY oil'],
