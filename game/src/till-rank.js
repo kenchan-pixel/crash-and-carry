@@ -14,11 +14,11 @@ export function standAtTill(totals) {
   const rivals = totals.filter((entry) => entry !== me);
   const rank = 1 + rivals.filter(({ total }) => total > me.total).length;
   const best = rivals.reduce((top, entry) => (entry.total > top.total ? entry : top));
-  if (me.total === 0) return { rank, isWinning: false, hint: 'EMPTY CART: GRAB SOME GOODS' };
+  if (me.total === 0) return { rank, isWinning: false, hint: 'CART EMPTY: LOAD UP' };
   if (rank === 1) return { rank, isWinning: true, hint: `${dollars(me.total - best.total)} AHEAD OF ${shortName(best.racer.name)}` };
   const missing = Math.floor((best.total - me.total) / me.multiplier) + 1;
   const winsByLeading = me.goodsValue * MULTIPLIER.firstAcross > best.total;
-  const hint = missing > EASY_GRAB && winsByLeading ? `TAKE THE LEAD: ×${MULTIPLIER.firstAcross} WINS IT` : `GRAB ${dollars(missing)} MORE TO WIN`;
+  const hint = missing > EASY_GRAB && winsByLeading ? `CROSS FIRST: ×${MULTIPLIER.firstAcross} WINS` : `GRAB ${dollars(missing)} MORE TO WIN`;
   return { rank, isWinning: false, hint };
 }
 

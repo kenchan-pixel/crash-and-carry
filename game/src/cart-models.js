@@ -69,10 +69,10 @@ export function assembleRig(spec, levels) {
   const plate = createNumberPlate(spec.number, { dissolves: !spec.isPlayer });
   plate.position.set(0, 1.05, -1.5);
   plate.rotation.set(-0.16, Math.PI, 0, 'YXZ');
-  const shield = createHazardMesh('tv');
+  const shield = createHazardMesh('tv', { inRivalCart: !spec.isPlayer });
   shield.position.set(0, 0.55, -2.05);
   shield.rotation.y = Math.PI;
-  const suction = createHazardMesh('vacuum');
+  const suction = createHazardMesh('vacuum', { inRivalCart: !spec.isPlayer });
   body.add(shopper.group, pile.group, plate, shield);
   const joints = { body, frontAxle, rearAxle, ...shopper.joints };
   group.add(suction, body, frontAxle, rearAxle, createJointedMesh(buildRacerGeometry(spec, levels), joints, !spec.isPlayer));

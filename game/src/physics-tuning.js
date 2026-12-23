@@ -200,6 +200,7 @@ export const CAMERA = Object.freeze({
   gridHeight: 6.7,
   gridRight: 2.5,
   finishFront: 7.6,
+  finishTooNear: 4.2,
   finishHeight: 2.5,
   finishFov: 57,
   finishOpenAisleYaw: 0.42,

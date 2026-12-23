@@ -13,7 +13,7 @@ test('the hint names goods that really win, or the lead when goods are too far a
   const near = standAtTill([row('DASH', 50, 5), row('KIT', 100, 2, true)]);
   assert.deepEqual([near.rank, near.hint], [2, 'GRAB $26 MORE TO WIN']);
   assert.ok((100 + 26) * 2 > 250);
-  assert.equal(standAtTill([row('DASH', 100, 5), row('KIT', 120, 2, true)]).hint, 'TAKE THE LEAD: ×5 WINS IT');
+  assert.equal(standAtTill([row('DASH', 100, 5), row('KIT', 120, 2, true)]).hint, 'CROSS FIRST: ×5 WINS');
   assert.equal(standAtTill([row('DASH', 200, 5), row('KIT', 120, 2, true)]).hint, 'GRAB $381 MORE TO WIN');
-  assert.equal(standAtTill([row('DASH', 20, 5), row('KIT', 0, 3, true)]).hint, 'EMPTY CART: GRAB SOME GOODS');
+  assert.equal(standAtTill([row('DASH', 20, 5), row('KIT', 0, 3, true)]).hint, 'CART EMPTY: LOAD UP');
 });

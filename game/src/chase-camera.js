@@ -110,8 +110,8 @@ export function createChaseCamera(camera) {
       const ffX = Math.sin(fh);
       const ffZ = Math.cos(fh);
       // Camera looks back at cart along -fwd, so screen-right is (+cos(h), -sin(h))
-      const screenRightX = Math.cos(fh);
-      const screenRightZ = -Math.sin(fh);
+      let screenRightX = Math.cos(fh);
+      let screenRightZ = -Math.sin(fh);
 
       let camX = px + ffX * CAMERA.finishFront + screenRightX * 0.65;
       let camZ = pz + ffZ * CAMERA.finishFront + screenRightZ * 0.65;
@@ -124,6 +124,15 @@ export function createChaseCamera(camera) {
           const safeLat = Math.sign(proj.lateral) * maxLat;
           camX = proj.frame.x + proj.frame.rightX * safeLat;
           camZ = proj.frame.z + proj.frame.rightZ * safeLat;
+        }
+        // Held off the outer shelf of a bend it would end up in the shopper's cap: stand further up the aisle.
+        if (Math.hypot(camX - px, camZ - pz) < CAMERA.finishTooNear) {
+          const upTheAisle = circuit.spline.pointAt((playerRacer?.trackS ?? 0) + CAMERA.finishFront, 0);
+          camX = upTheAisle.x;
+          camZ = upTheAisle.z;
+          const metres = Math.hypot(camX - px, camZ - pz) || 1;
+          screenRightX = (camZ - pz) / metres;
+          screenRightZ = -(camX - px) / metres;
         }
       }
 
