@@ -2,7 +2,6 @@
 // ice and mist in the Frozen Vault, belt and forklifts in the Loading Bay, last orders at Closing Bell.
 // `structures` lists what stands over the aisle, so hanging signs can keep clear of it.
 
-import { SIM } from '../tuning.js';
 import { buildClosingTimeClock, CLOCK } from './closing-time-clock.js';
 import { buildForkliftCrossings } from './forklift-crossings.js';
 import { buildFreezerMist } from './freezer-mist.js';
@@ -54,8 +53,9 @@ function stockClosingBell(circuit, bounds, lamps) {
     ],
     update({ player, raceElapsedSec }, dt) {
       updateShutters(player, raceElapsedSec, dt);
-      updateCarpet(player.lap >= SIM.totalLaps, dt);
-      lightBanks.update(player.totalProgress / totalLength);
+      const progressLaps = player.totalProgress / totalLength;
+      updateCarpet(progressLaps);
+      lightBanks.update(progressLaps);
     },
   };
 }

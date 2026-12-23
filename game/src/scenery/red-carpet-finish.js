@@ -1,17 +1,19 @@
-// Closing Bell's last act: on the final lap the manager rolls a red carpet down the run-up to the checkout,
-// between brass posts and ropes that stand clear of the aisle.
+// Closing Bell's last act: on the final lap the manager rolls a red carpet down the run-up to the checkout
+// and on past it, where the photograph is taken. Brass posts and ropes stand clear of the aisle.
 
 import * as THREE from 'three';
-import { HEX } from '../tuning.js';
+import { HEX, SIM } from '../tuning.js';
 import { createFlatPrintMaterial } from '../halftone-print.js';
 import { buildZoneRibbon } from './aisle-zone-ribbon.js';
 import { createFlyerMaterial, createFlyerMesh, frameFacingAisle } from './flyer-mesh.js';
 import { css, paintTexture, paintWord } from './sign-painter.js';
 
-const CARPET = { from: -42, to: -2.4, halfWidth: 3 };
+const RUN_UP = { from: -42, to: -2.4 };
+const PAST_THE_LINE = { from: 2.4, to: 94.8 };
+const CARPET_HALF_WIDTH = 3;
 const POST_GAP = 4.4;
 const POST_OUT = 0.62;
-const UNROLL_PER_SEC = 0.6;
+const UNROLL_OVER = 0.05; // laps, from the start of the last one
 
 function paintCarpet() {
   return paintTexture(512, 1024, (ctx, w, h) => {
@@ -26,7 +28,7 @@ function paintCarpet() {
 
 function addPostsAndRopes(mesh, spline) {
   for (const side of [-1, 1]) {
-    for (let s = CARPET.from; s <= CARPET.to - POST_GAP; s += POST_GAP) {
+    for (let s = RUN_UP.from; s <= RUN_UP.to - POST_GAP; s += POST_GAP) {
       const post = frameFacingAisle(spline, s, side, POST_OUT);
       const next = frameFacingAisle(spline, s + POST_GAP, side, POST_OUT);
       mesh.box(post, [0, 0.86, 0], [0.12, 1.1, 0.12], HEX.gold);
@@ -46,19 +48,18 @@ export function buildRedCarpetFinish({ spline }) {
   const carpetGroup = new THREE.Group();
   const posts = createFlyerMesh({ sunLift: 1.4 });
   addPostsAndRopes(posts, spline);
-  const carpet = buildZoneRibbon(spline, spline.wrapS(CARPET.from), spline.wrapS(CARPET.to), {
+  const material = createFlatPrintMaterial({ color: 0xffffff, map: paintCarpet() });
+  const carpets = [RUN_UP, PAST_THE_LINE].map(({ from, to }) => buildZoneRibbon(spline, spline.wrapS(from), spline.wrapS(to), {
     y: 0.05,
-    outline: () => ({ lateral: 0, half: CARPET.halfWidth }),
+    outline: () => ({ lateral: 0, half: CARPET_HALF_WIDTH }),
     repeatLength: 13.2,
-    material: createFlatPrintMaterial({ color: 0xffffff, map: paintCarpet() }),
-  });
-  carpetGroup.add(carpet, posts.toMesh(createFlyerMaterial(), { castShadow: true }));
-  const fullCount = carpet.geometry.index.count;
-  let unrolled = 0;
+    material,
+  }));
+  carpetGroup.add(...carpets, posts.toMesh(createFlyerMaterial(), { castShadow: true }));
 
-  function updateCarpet(isFinalLap, dt) {
-    unrolled = isFinalLap ? Math.min(1, unrolled + dt * UNROLL_PER_SEC) : 0;
-    carpet.geometry.setDrawRange(0, Math.floor((fullCount * unrolled) / 6) * 6);
+  function updateCarpet(progressLaps) {
+    const unrolled = Math.min(1, Math.max(0, (progressLaps - SIM.totalLaps + 1) / UNROLL_OVER));
+    for (const { geometry } of carpets) geometry.setDrawRange(0, Math.floor((geometry.index.count * unrolled) / 6) * 6);
   }
   return { carpetGroup, updateCarpet };
 }
