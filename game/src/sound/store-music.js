@@ -1,7 +1,7 @@
 // The store's own piped music: an eight-bar bossa for a small organ, written for this game.
 // Lap 1 is organ, bass and shaker. Lap 2 brings the drums. The last lap adds brass and runs faster.
 
-const TEMPO = [0, 116, 116, 140]; // beats per minute by lap
+const TEMPO = [0, 116, 116, 140]; // beats per minute by lap; a fourth lap keeps the last one
 const STEPS_PER_BAR = 16;
 const LOOK_AHEAD_SEC = 0.14;
 const MUSIC_LEVEL = 1.35;
@@ -78,7 +78,7 @@ export function createStoreMusic(ctx, { tone, noise }, desk) {
     lap = wantedLap;
     if (lap === 0) return;
     if (nextStepAt < now - 0.2) nextStepAt = now; // the page was asleep
-    const stepSec = 60 / TEMPO[lap] / 4;
+    const stepSec = 60 / TEMPO[Math.min(lap, TEMPO.length - 1)] / 4;
     while (nextStepAt < now + LOOK_AHEAD_SEC) {
       playStep(Math.max(now, nextStepAt), stepSec);
       nextStepAt += stepSec;

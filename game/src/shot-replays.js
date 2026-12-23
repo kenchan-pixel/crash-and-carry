@@ -75,7 +75,7 @@ function pushRhythmKeys(push) {
 }
 
 export function createScriptedInputProvider(mode) {
-  const style = DRIVER_STYLES[mode] ?? DRIVER_STYLES.finish;
+  const style = Object.hasOwn(DRIVER_STYLES, mode) ? DRIVER_STYLES[mode] : DRIVER_STYLES.finish;
   let driftTurn = 0;
 
   return function pressKeys(sim) {
@@ -150,7 +150,7 @@ export function parseReplayQuery(search = '') {
   const params = new URLSearchParams(search);
   const mode = params.get('replay');
   if (!mode || mode === 'directory') return null;
-  const preset = SHOT_REPLAYS[mode] ?? SHOT_REPLAYS.cover;
+  const preset = Object.hasOwn(SHOT_REPLAYS, mode) ? SHOT_REPLAYS[mode] : SHOT_REPLAYS.cover;
   const wholeOr = (key, most, fallback) => {
     const value = Number(params.get(key));
     return Number.isInteger(value) && value > 0 && value <= most ? value : fallback;
