@@ -16,10 +16,10 @@ export function sanitizeUpgrades(raw) {
   return Object.fromEntries(Object.keys(UPGRADE_SPECS).map((slot) => [slot, clamp(raw?.[slot])]));
 }
 
-// Rivals shop too, but only half as eagerly as the player.
+// Rivals shop too, one level for every three of the player.
 export function rivalUpgradesFor(playerUpgrades) {
   const levels = Object.entries(sanitizeUpgrades(playerUpgrades));
-  return Object.fromEntries(levels.map(([slot, level]) => [slot, Math.floor(level / 2)]));
+  return Object.fromEntries(levels.map(([slot, level]) => [slot, Math.floor(level / 3)]));
 }
 
 export function computeAvailableUpgrades(totalStamps, spentStamps = 0) {
