@@ -10,7 +10,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
   function announceCount({ out, cartsLeft }) {
     const playerAt = out.findIndex((cart) => cart.isPlayer);
     if (playerAt >= 0) {
-      audio.playHitSpin();
+      audio.playKnock();
       hud.showToast(`${ordinal(cartsLeft + out.length - playerAt)}: YOU ARE OUT!`, 'YOUR BASKET WAS TOO LIGHT', PALETTE.tomato);
       return;
     }
