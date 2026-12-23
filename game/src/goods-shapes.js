@@ -191,16 +191,22 @@ export function buildSuctionWhirl() {
   return mergePainted(parts);
 }
 
+// Loops of paper as high as a basket, thrown up by the roll that bounces along in front of them
 export function buildPaperTrail() {
   const parts = [];
-  for (let i = 0; i < 7; i++) {
-    const turn = [Math.sin(i * 1.9) * 0.18, Math.cos(i) * 0.25, 0];
-    const at = [Math.sin(i * 1.2) * 0.24, 0.07 + Math.abs(Math.sin(i * 1.9)) * 0.1, -1.3 + i * 0.44];
-    parts.push(painted(roundedBox(0.5, 0.04, 0.48, 0.015), HEX.paper, at, { turn }));
-    parts.push(painted(block(0.51, 0.05, 0.06), HEX.teal, at, { turn, ink: 0 }));
+  const sheets = 13;
+  const at = (i) => [Math.sin(i * 0.9) * 0.45, 0.12 + (0.5 + 0.5 * Math.sin(i * 1.15)) * 1.05, -3.1 + i * 0.4];
+  for (let i = 0; i < sheets; i++) {
+    const [x, y, z] = at(i);
+    const [nextX, nextY, nextZ] = at(i + 1);
+    const long = Math.hypot(nextX - x, nextY - y, nextZ - z);
+    const turn = [-Math.atan2(nextY - y, nextZ - z), Math.atan2(nextX - x, nextZ - z), 0];
+    const middle = [(x + nextX) / 2, (y + nextY) / 2, (z + nextZ) / 2];
+    parts.push(painted(roundedBox(0.62, 0.05, long + 0.06, 0.02), HEX.paper, middle, { turn }));
+    if (i % 2) parts.push(painted(block(0.64, 0.065, 0.12), HEX.teal, middle, { turn, ink: 0 }));
   }
-  parts.push(painted(tube(0.3, 0.3, 0.5, 14), HEX.paper, [0.1, 0.3, 1.75], { turn: SIDEWAYS }));
-  parts.push(painted(tube(0.12, 0.12, 0.53, 10), HEX.teal, [0.1, 0.3, 1.75], { turn: SIDEWAYS, ink: 0 }));
+  parts.push(painted(tube(0.36, 0.36, 0.62, 14), HEX.paper, [0.1, 0.36, 2.3], { turn: SIDEWAYS }));
+  parts.push(painted(tube(0.14, 0.14, 0.65, 10), HEX.teal, [0.1, 0.36, 2.3], { turn: SIDEWAYS, ink: 0 }));
   return mergePainted(parts);
 }
 
@@ -209,13 +215,18 @@ export function buildFlourCloud() {
   return mergePainted(puffs.map(([x, y, z, r]) => painted(ball(r, 12), HEX.paper, [x, y, z], { ink: 1.6 })));
 }
 
+// As wide as it catches carts. A light ring between two ink lines lifts it off the floor, whatever its colour.
 export function buildOilPuddle() {
-  const pool = (radius, hex, x, y, z, stretch) => painted(tube(radius, radius, 0.02, 20), hex, [x, y, z], { size: [1, 1, stretch], ink: 0 });
-  const lobes = [[0, 0, 1.15, 0.85], [0.75, 0.3, 0.62, 0.85], [-0.8, -0.2, 0.55, 0.9], [0.1, -0.75, 0.45, 0.8]];
+  const pool = (radius, hex, x, y, z, stretch) => painted(tube(radius, radius, 0.02, 22), hex, [x, y, z], { size: [1, 1, stretch], ink: 0 });
+  const lobes = [[0, 0, 1.45, 0.88], [0.95, 0.4, 0.78, 0.88], [-1.0, -0.3, 0.72, 0.9], [0.15, -0.95, 0.6, 0.85], [-0.75, 0.85, 0.4, 0.9]];
+  const layer = (grow, hex, y) => lobes.map(([x, z, r, s]) => pool(r + grow, hex, x, y, z, s));
   return mergePainted([
-    ...lobes.map(([x, z, r, s]) => pool(r + 0.1, HEX.ink, x, 0.03, z, s)),
-    ...lobes.map(([x, z, r, s]) => pool(r, HEX.mustard, x, 0.045, z, s)),
-    pool(0.42, HEX.paper, -0.3, 0.06, -0.22, 0.35),
-    pool(0.14, HEX.paper, 0.35, 0.06, -0.3, 0.6),
+    ...layer(0.3, HEX.ink, 0.07),
+    ...layer(0.21, HEX.paper, 0.08),
+    ...layer(0.05, HEX.ink, 0.09),
+    ...layer(-0.03, HEX.mustard, 0.1),
+    pool(0.62, HEX.paper, -0.4, 0.11, -0.45, 0.32),
+    pool(0.2, HEX.paper, 0.5, 0.11, -0.55, 0.6),
+    pool(0.5, HEX.orangeMuted, 0.45, 0.11, 0.5, 0.4),
   ]);
 }

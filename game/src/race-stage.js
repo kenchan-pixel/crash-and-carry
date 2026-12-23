@@ -7,6 +7,8 @@ import { getBasketLoad } from './cart-load.js';
 import { createCartRig } from './cart-models.js';
 import { createGoodMesh, createHazardMesh } from './goods-models.js';
 import { createBoostPadPaint } from './boost-pad-paint.js';
+import { createProjectileTracks } from './projectile-tracks.js';
+import { createWetFloorSigns } from './wet-floor-signs.js';
 
 const SHELF_SCALE = 1.15;
 const POP_UP_SEC = 0.35;
@@ -14,7 +16,9 @@ const POP_UP_SEC = 0.35;
 export function createRaceStage(scene, camera, effects) {
   const worldRoot = new THREE.Group();
   const padPaint = createBoostPadPaint();
-  scene.add(worldRoot, padPaint.group);
+  const tracks = createProjectileTracks();
+  const wetFloorSigns = createWetFloorSigns();
+  scene.add(worldRoot, padPaint.group, tracks.mesh, wetFloorSigns.mesh);
   let clock = 0;
   const cartRigs = new Map();
   const stockMeshes = new Map();
@@ -33,6 +37,7 @@ export function createRaceStage(scene, camera, effects) {
     projectileMeshes.clear();
     slickMeshes.clear();
     trailMeshes.clear();
+    wetFloorSigns.reset();
     effects.reset();
   }
 
@@ -128,6 +133,8 @@ export function createRaceStage(scene, camera, effects) {
       }
     }
 
+    tracks.follow(state);
+
     // Sync oil slicks, flour clouds & the pea spill
     const activeSlickIds = new Set();
     for (const s of state.itemWorld.slicks) {
@@ -148,6 +155,8 @@ export function createRaceStage(scene, camera, effects) {
       }
     }
 
+    wetFloorSigns.follow(state, camera.position);
+
     // Sync TP trailing ribbons behind owners
     const activeTrailIds = new Set();
     const racerById = new Map(state.racers.map((r) => [r.id, r]));
@@ -165,6 +174,7 @@ export function createRaceStage(scene, camera, effects) {
         const fz = Math.cos(owner.heading);
         mesh.position.set(owner.x - fx * 3.1, 0.12, owner.z - fz * 3.1);
         mesh.rotation.y = owner.heading;
+        mesh.scale.set(Math.cos(tr.ttl * 9), 1 + Math.sin(tr.ttl * 13) * 0.18, 1); // it whips from side to side
       }
     }
     for (const [uid, mesh] of trailMeshes) {

@@ -4,6 +4,7 @@ import { createAisleMinimap } from './aisle-minimap.js';
 import { createCoachCard } from './coach-card.js';
 import { createCountdownBurst } from './countdown-burst.js';
 import { createDriftMeter } from './drift-meter.js';
+import { createIncomingCard } from './incoming-card.js';
 import { createLastBasketStrip } from './last-basket-strip.js';
 import { createLiveTotals } from './live-totals.js';
 import { createLoadBar } from './load-bar.js';
@@ -48,6 +49,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     <div class="push-start paper-card torn-top" data-part="push" hidden></div>
     <div class="next-good-corner" data-part="next"></div>
     <div class="flyer-ribbon" data-part="ribbon"><b>CRASH &amp; CARRY</b><span>${RIBBON_TEXT}</span></div>
+    <div data-part="incoming"></div>
     <div data-part="notices"></div>`;
   const parts = findParts(container);
 
@@ -65,6 +67,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   const pushStart = createPushStartPrompt(parts.push);
   const countdownBurst = createCountdownBurst(parts.burst, { touch, keyFor });
   const nextItem = createNextItemCard(parts.next, keyFor);
+  const incoming = createIncomingCard(parts.incoming);
   const notices = createStoreNotices(parts.notices);
   const liveTotals = createLiveTotals();
   let lastSec = 0;
@@ -72,7 +75,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   if (touch) parts.next.addEventListener('pointerdown', onSwap);
 
   function startOver() {
-    for (const card of [position, standings, tillRank, lastBasket, spree, totalDue]) card.reset();
+    for (const card of [position, standings, tillRank, lastBasket, spree, totalDue, incoming]) card.reset();
   }
 
   function update(race) {
@@ -108,6 +111,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     countdownBurst.update(race.pushPrompt);
     parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial || race.spree);
     nextItem.update(race, dt);
+    incoming.update(race, dt);
     notices.update(race, dt);
     parts.list.classList.toggle('is-done', race.shoppingList.done);
     print(parts.listHead, race.shoppingList.done ? '✓ SHOPPING LIST' : 'SHOPPING LIST');

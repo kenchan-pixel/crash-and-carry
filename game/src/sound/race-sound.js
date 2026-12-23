@@ -1,6 +1,7 @@
 // The whole sound of a race on one audio context: rolling carts, crashes around the player, the till,
 // the tannoy and the piped music. Works on a live context and on an offline one (tests/measure-sound.mjs).
 
+import { findIncoming } from '../incoming-goods.js';
 import { createCountdownDrum } from './countdown-drum.js';
 import { createCrashesAndThrows } from './crashes-and-throws.js';
 import { createMixingDesk } from './mixing-desk.js';
@@ -26,6 +27,7 @@ export function createRaceSound(ctx) {
   const nearestRival = createRollingCart(ctx, instruments.noiseBuffer, desk.effects);
   const lastScrape = new Map();
   let lastTier = 0;
+  let warnedOf = null;
 
   const HEARD = {
     'spin-hit'(out, event) {
@@ -91,6 +93,14 @@ export function createRaceSound(ctx) {
     lastTier = tier;
   }
 
+  // One warning per thrown good, together with the card on the screen
+  function warnOfIncoming(state) {
+    const incoming = findIncoming(state);
+    if (!incoming || incoming.uid === warnedOf) return;
+    warnedOf = incoming.uid;
+    till.warn();
+  }
+
   // Once per frame. `state` is null while no race is running (menus, pause); musicLap 0 is no music.
   function follow({ volumes, musicLap, state, events }) {
     desk.setFaders(volumes);
@@ -99,9 +109,11 @@ export function createRaceSound(ctx) {
       hearEvents(events, state.player);
       followCarts(state);
       if (state.phase === 'grid') drum.followTempo(state.gridTimer);
+      warnOfIncoming(state);
     } else {
       playerCart.hush();
       nearestRival.hush();
+      warnedOf = null;
     }
   }
 

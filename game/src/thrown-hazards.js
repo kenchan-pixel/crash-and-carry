@@ -2,6 +2,24 @@
 
 import { CART, SPIN_AND_DROP } from './physics-tuning.js';
 
+// Moves a thrown good along the floor and bounces it gently off the shelves, so that it stays in the aisle.
+// `nearS` is roughly how far along the lap it is, if the caller knows. Returns where that turned out to be.
+export function rollOn(p, spline, dt, nearS = null) {
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+  const proj = spline.projectPoint(p.x, p.z, nearS);
+  const maxLat = proj.frame.halfWidth - 0.6;
+  if (Math.abs(proj.lateral) > maxLat) {
+    const clamped = Math.sign(proj.lateral) * maxLat;
+    p.x = proj.frame.x + proj.frame.rightX * clamped;
+    p.z = proj.frame.z + proj.frame.rightZ * clamped;
+    const vn = p.vx * proj.frame.rightX + p.vz * proj.frame.rightZ;
+    p.vx -= 2 * vn * proj.frame.rightX * 0.85;
+    p.vz -= 2 * vn * proj.frame.rightZ * 0.85;
+  }
+  return proj;
+}
+
 export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
   const events = [];
 
@@ -9,21 +27,8 @@ export function stepItemWorld(itemWorld, racers, circuit, dt, onSpinHit) {
   for (let i = itemWorld.projectiles.length - 1; i >= 0; i--) {
     const p = itemWorld.projectiles[i];
     p.ttl -= dt;
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
     p.spinAngle += dt * 15;
-
-    // Bounce gently off track walls so melons stay inside aisles
-    const proj = circuit.spline.projectPoint(p.x, p.z);
-    const maxLat = proj.frame.halfWidth - 0.6;
-    if (Math.abs(proj.lateral) > maxLat) {
-      const clamped = Math.sign(proj.lateral) * maxLat;
-      p.x = proj.frame.x + proj.frame.rightX * clamped;
-      p.z = proj.frame.z + proj.frame.rightZ * clamped;
-      const vn = p.vx * proj.frame.rightX + p.vz * proj.frame.rightZ;
-      p.vx -= 2 * vn * proj.frame.rightX * 0.85;
-      p.vz -= 2 * vn * proj.frame.rightZ * 0.85;
-    }
+    rollOn(p, circuit.spline, dt);
 
     let spent = false;
     const hitRadSq = (CART.radius + 0.55) * (CART.radius + 0.55);

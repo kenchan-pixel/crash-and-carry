@@ -2,6 +2,7 @@
 
 import { getBasketLoad } from './cart-load.js';
 import { rankStandings } from './checkout-bill.js';
+import { findIncoming } from './incoming-goods.js';
 import { GAP_SPEED } from './live-totals.js';
 import { PUSH_START, readPushPrompt } from './push-start.js';
 
@@ -62,6 +63,7 @@ export function readHud(state, circuit, houseRules) {
     isBoosting: p.drift.boostTimer > 0,
     fizz: p.fizz ?? 0,
     phase: state.phase,
+    incoming: state.phase === 'racing' ? findIncoming(state) : null,
     countdownText: isCounting ? 'PUSH ON THE BEAT!' : '', // the number itself is on the big star, see countdown-burst.js
     pushPrompt: isCounting || state.phase === 'racing' ? readTapAlong(state) : null,
     shoppingList: {
