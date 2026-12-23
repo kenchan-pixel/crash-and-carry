@@ -18,6 +18,7 @@ const PLINTH = 0.32;
 const BOARD_PITCH = 0.84;
 const HEADER = 0.62;
 const EXPRESS_GAP = 4.3;
+const HAIRPIN_REACH = 24;
 const FRAME_SUN_LIFT = 1.6;
 const GOODS_SUN_LIFT = 3.2;
 
@@ -25,7 +26,8 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 function boardsAt(spline, s, side) {
   const bend = insideBendNear(spline, s, side);
-  if (bend > 1 / 42) return 2;
+  // Round a hairpin the low camera swings across the inner shelf, so it stays low until the bend is well past.
+  if (bend > 1 / 42 || insideBendNear(spline, s, side, HAIRPIN_REACH) > 1 / 26) return 2;
   return bend > 1 / 75 ? 3 : 4;
 }
 
