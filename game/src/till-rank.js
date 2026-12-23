@@ -58,7 +58,7 @@ export function standAtTill(totals) {
   if (isInReach && missing <= EASY_GRAB) return grab();
   if (winsByLeading(me, rivals)) return card(times(MULTIPLIER.firstAcross), 'CROSS THE LINE FIRST', 'AND YOU WIN');
   if (isInReach) return grab();
-  return card(dollars(best.total - me.total), `BEHIND ${rival}`, best.racer.finished ? 'SWAP UP: DEARER GOODS' : 'HIT THEM: GOODS FALL OUT');
+  return card(dollars(best.total - me.total), `BEHIND ${rival}`, best.racer.finished ? 'GET DEARER GOODS' : 'MAKE THEM SPILL');
 }
 
 export function createTillRank(card) {
