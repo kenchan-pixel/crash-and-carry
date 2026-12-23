@@ -5,7 +5,7 @@
 import { buildClosingTimeClock, CLOCK } from './closing-time-clock.js';
 import { buildForkliftCrossings } from './forklift-crossings.js';
 import { buildFreezerMist } from './freezer-mist.js';
-import { buildFrozenVaultProps, STRIP_CURTAIN_AT } from './frozen-vault-props.js';
+import { buildFrozenVaultProps, stripCurtainPlaces } from './frozen-vault-props.js';
 import { createLightBanks } from './light-banks.js';
 import { buildConveyorBelts, buildLoadingBayProps } from './loading-bay-props.js';
 import { buildRedCarpetFinish } from './red-carpet-finish.js';
@@ -22,7 +22,7 @@ function stockFrozenVault(circuit, scene) {
   const { mist, updateMist } = buildFreezerMist(circuit, scene);
   return {
     parts: [buildFrozenVaultProps(circuit), mist],
-    structures: STRIP_CURTAIN_AT.map((lap) => overAisle(circuit.spline, lap * circuit.totalLength, 6.8, 18, 4)),
+    structures: stripCurtainPlaces(circuit).map((s) => overAisle(circuit.spline, s, 6.8, 18, 4)),
     update: ({ player }, dt) => updateMist(player.lap, dt),
   };
 }

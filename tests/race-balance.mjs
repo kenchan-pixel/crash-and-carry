@@ -102,20 +102,20 @@ function pct(n, d) {
   return d ? `${Math.round((n / d) * 100)}%` : '-';
 }
 
-// Runs a list of races on every processor core and returns the player's places in the same order.
-async function racePlaces(jobs) {
-  const places = new Array(jobs.length);
+// Runs a list of races ({ circuitId, reverse, seed, ...options }) on every processor core. Results keep the order.
+export async function runRaces(jobs) {
+  const results = new Array(jobs.length);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(availableParallelism(), jobs.length) }, () =>
       new Promise((resolve, reject) => {
-        const worker = new Worker(new URL(import.meta.url));
+        const worker = new Worker(new URL(import.meta.url), { execArgv: [] });
         const hand = () => {
           if (next >= jobs.length) return resolve(worker.terminate());
           worker.postMessage({ index: next, ...jobs[next++] });
         };
-        worker.on('message', ({ index, place }) => {
-          places[index] = place;
+        worker.on('message', ({ index, result }) => {
+          results[index] = result;
           hand();
         });
         worker.on('error', reject);
@@ -123,7 +123,7 @@ async function racePlaces(jobs) {
       })
     )
   );
-  return places;
+  return results;
 }
 
 // The same seeds on every track and in both directions, once per set of upgrades. The 'finish' driver
@@ -137,12 +137,12 @@ async function reportUpgrades() {
     ['finish', 'cover'].flatMap((driver) =>
       CIRCUITS.flatMap((circuitId) =>
         [false, true].flatMap((reverse) =>
-          Array.from({ length: SEED_COUNT }, (_, i) => ({ name, upgrades, driver, circuitId, reverse, seed: FIRST_SEED + i }))
+          Array.from({ length: SEED_COUNT }, (_, i) => ({ name, upgrades, driver, humanHands: true, circuitId, reverse, seed: FIRST_SEED + i }))
         )
       )
     )
   );
-  const places = await racePlaces(jobs);
+  const places = (await runRaces(jobs)).map(({ playerRank }) => playerRank);
   const share = (list) => `${((list.filter((place) => place === 1).length / list.length) * 100).toFixed(1)}%`;
   console.table(
     sets.map(([name]) => {
@@ -217,8 +217,8 @@ function main() {
 }
 
 if (!isMainThread) {
-  parentPort.on('message', ({ index, circuitId, reverse, seed, upgrades, driver }) => {
-    parentPort.postMessage({ index, place: runBalancedRace(circuitId, reverse, seed, { upgrades, driver, humanHands: true }).playerRank });
+  parentPort.on('message', ({ index, circuitId, reverse, seed, upgrades, driver, humanHands }) => {
+    parentPort.postMessage({ index, result: runBalancedRace(circuitId, reverse, seed, { upgrades, driver, humanHands }) });
   });
 } else if (process.argv[1].endsWith('race-balance.mjs')) {
   if (process.argv.includes('--upgrades')) await reportUpgrades();

@@ -22,6 +22,7 @@ const STRIPES = {
   ines: HEX.tomato, twins: HEX.paper, dash: HEX.mustard, stackleby: HEX.gold,
 };
 const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
+const HOP_HEIGHT = 0.42;
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
@@ -77,7 +78,8 @@ export function assembleRig(spec, levels) {
     const step = Math.min(0.1, Math.max(0, dt));
     clock += step;
     const slip = racer.drift?.visualSlipRad ?? 0;
-    group.position.set(racer.x, 0, racer.z);
+    const hop = Math.sin(((racer.drift?.hopTimer ?? 0) / DRIFT.hopSec) * Math.PI) * HOP_HEIGHT;
+    group.position.set(racer.x, hop, racer.z);
     group.rotation.y = racer.heading - slip + (racer.spinVisualAngle ?? 0);
 
     const travelled = (racer.speed ?? 0) * step;
@@ -85,7 +87,7 @@ export function assembleRig(spec, levels) {
     rearAxle.rotation.x += travelled / REAR_AXLE.radius;
 
     // The cart rolls out of the bend while the shopper hangs into it
-    const lean = slip / DRIFT.visualSlipAngleRad;
+    const lean = slip / DRIFT.slipRad;
     body.rotation.z = -lean * 0.07;
     body.position.y = Math.abs(Math.sin(clock * 17)) * Math.min(0.025, (racer.speed ?? 0) * 0.0012);
     shopper.updatePose(racer, step, lean * 0.6);

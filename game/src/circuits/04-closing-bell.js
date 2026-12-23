@@ -156,6 +156,7 @@ export function createClosingBellCircuit() {
 
   return {
     id: CLOSING_BELL.id,
+    departmentId: CLOSING_BELL.id,
     name: CLOSING_BELL.name,
     subtitle: CLOSING_BELL.subtitle,
     targetLapSec: CLOSING_BELL.targetLapSec,

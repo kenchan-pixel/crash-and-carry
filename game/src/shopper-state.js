@@ -1,5 +1,6 @@
 // Everything the rules remember about one shopper and their cart during a race.
 
+import { createDriverHands } from './cart-driver.js';
 import { createBasket } from './cart-load.js';
 import { computeCartUpgradeMods } from './cart-upgrades.js';
 import { createDriftState } from './drift-boost.js';
@@ -49,6 +50,7 @@ export function createRacerState(spec, slot, gridIndex, upgrades) {
     pickupBounce: 0,
     fullAlertCooldown: 0,
     aiThrowCooldown: 2.5 + gridIndex * 0.4,
+    hands: createDriverHands(),
     finished: false,
     finishTime: null,
     finishOrder: null,

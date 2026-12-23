@@ -158,6 +158,7 @@ export function createLoadingBayCircuit() {
 
   return {
     id: LOADING_BAY.id,
+    departmentId: LOADING_BAY.id,
     name: LOADING_BAY.name,
     subtitle: LOADING_BAY.subtitle,
     targetLapSec: LOADING_BAY.targetLapSec,

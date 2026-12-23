@@ -71,17 +71,21 @@ export const CART = Object.freeze({
   width: 1.5,
   length: 2.8,
   radius: 1.05,
-  baseTopSpeed: 25.0,
+  baseTopSpeed: 30.0, // an empty cart; a full one reaches 23
   reverseMaxSpeed: 7.5,
-  emptyZeroToTopSec: 2.4,
-  fullZeroToTopSec: 3.4,
+  emptyZeroToTopSec: 1.6,
   brakeDecel: 26.0,
   coastDecel: 6.5,
-  baseTurnRate: 2.25,
+  slowTurnRate: 2.5, // rad/s at walking pace, easing down to fastTurnRate at the empty cart's top speed
+  fastTurnRate: 1.4,
+  leastTurnRate: 1.15, // in a boost
+  fullBiteSpeed: 9.0,
+  overspeedEase: 3.2, // how quickly speed above the top runs off, for instance after a boost
+  slowedEase: 6.0, // the same in oil, flour or paper
   loadCap: 20,
-  speedPenaltyPerLoad: 0.003,
-  accelPenaltyPerLoadSec: 0.05,
-  turnPenaltyPerLoad: 0.01,
+  speedPenaltyPerLoad: 7 / 30 / 20,
+  accelPenaltyPerLoadSec: 0.08,
+  turnPenaltyPerLoad: 0.008,
   pushPenaltyPerLoad: 0.012,
   wallImpactLoss: 0.5, // share of speed lost driving square into a shelf; a glancing brush costs almost nothing
   wallScrapeDecel: 5.0, // m/s lost per second while leaning on a shelf
@@ -95,14 +99,17 @@ export const CART = Object.freeze({
 
 export const DRIFT = Object.freeze({
   minSpeed: 9.0,
-  tierTimes: [0.7, 1.4, 2.2],
-  boostDurations: [0.5, 0.9, 1.4],
-  boostSpeedBonus: 6.0,
-  visualSlipAngleRad: (25 * Math.PI) / 180,
-  turnMultiplier: 1.28,
-  baseSteer: 0.54, // a drift turns this much on its own; steering tightens it to 0.96 or opens it to 0.12
-  steerRange: 0.42,
-  speedHoldFactor: 0.94,
+  tierTimes: [0.55, 1.15, 1.9],
+  boostDurations: [0.6, 1.0, 1.5],
+  boostSpeeds: [6, 8, 10],
+  boostKick: 46, // m/s簡 while a boost pushes: it must be felt in the first tenth of a second
+  hopSec: 0.18,
+  // The cart travels along an arc of turnRate rad/s; steering in or out changes it by steerRange.
+  turnRate: 1.25,
+  steerRange: 0.85,
+  // How far the nose points into the bend, away from where the cart is going.
+  slipRad: (30 * Math.PI) / 180,
+  slipSteerRad: (5 * Math.PI) / 180,
 });
 
 export const SPIN_AND_DROP = Object.freeze({
@@ -145,13 +152,25 @@ export const EXPRESS_LANE = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  chaseBack: 5.7,
-  chaseHeight: 3.35,
-  chaseLookAhead: 6.5,
-  baseFov: 58,
-  boostFov: 69,
-  driftLateralShift: 0.8,
-  tallStackHeightBonus: 0.4,
+  chaseBack: 6.0,
+  chaseHeight: 2.75,
+  chaseLookAhead: 9.0,
+  lookHeight: 1.25,
+  speedBack: 0.7, // metres the cart runs ahead at top speed
+  boostPullBack: 1.3,
+  yawPerSec: 9,
+  lookIntoBendSec: 0.16,
+  baseFov: 62,
+  topSpeedFov: 74,
+  boostFov: 86,
+  calmFov: 66,
+  fullBoost: 9, // m/s of boost that opens the lens all the way
+  speedBuzz: 0.012,
+  jolt: 0.3,
+  jumpMetres: 3,
+  glidePerSec: 4.5,
+  driftLateralShift: 0.7,
+  tallStackHeightBonus: 0.35,
   tallStackThreshold: 12,
   gridBack: 8.0,
   gridHeight: 4.9,
@@ -196,6 +215,7 @@ export const GOODS_CATALOG = Object.freeze({
     tier: 'yellow',
     role: 'boost',
     boostDuration: 1.4,
+    boostSpeed: 9,
     colorHex: HEX.tomato,
     accentHex: HEX.paper,
     dims: [0.62, 0.46, 0.44],

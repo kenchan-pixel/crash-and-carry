@@ -143,6 +143,7 @@ export function createFreshHallCircuit() {
 
   return {
     id: FRESH_HALL.id,
+    departmentId: FRESH_HALL.id,
     name: FRESH_HALL.name,
     subtitle: FRESH_HALL.subtitle,
     targetLapSec: FRESH_HALL.targetLapSec,

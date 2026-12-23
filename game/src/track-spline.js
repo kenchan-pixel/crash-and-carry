@@ -30,7 +30,14 @@ function catmullRomPoint(p0, p1, p2, p3, t) {
   return { x, y, z, halfWidth };
 }
 
-export function createTrackSpline(controlPoints, samplesPerSegment = 24) {
+// Two rules for tracks that fold back on themselves. A cart is never looked for further along the lap than this,
+// so the next aisle cannot claim it.
+const FOLDED_REACH = 110; // metres
+// And on the inside of a tight bend one step of the search falls short; without the rest a cart that leans on the
+// inner shelf is put back to where it was, tick after tick.
+const SETTLE_STEPS = 6;
+
+export function createTrackSpline(controlPoints, samplesPerSegment = 24, { folded = false } = {}) {
   const count = controlPoints.length;
   const raw = [];
   for (let i = 0; i < count; i++) {
@@ -155,8 +162,10 @@ export function createTrackSpline(controlPoints, samplesPerSegment = 24) {
     }
 
     if (bestD2 > 420) {
+      const isTooFar = (s) => folded && hintS !== null && Math.abs(signedDeltaS(wrapS(hintS), s)) > FOLDED_REACH;
       for (let i = 0; i < samples.length; i++) {
         const p = samples[i];
+        if (isTooFar(p.s)) continue;
         const dx = x - p.x;
         const dz = z - p.z;
         const d2 = dx * dx + dz * dz;
@@ -171,8 +180,12 @@ export function createTrackSpline(controlPoints, samplesPerSegment = 24) {
     const dx = x - p.x;
     const dz = z - p.z;
     const along = dx * p.fwdX + dz * p.fwdZ;
-    const refinedS = wrapS(p.s + along);
-    const frame = sampleAtS(refinedS);
+    let refinedS = wrapS(p.s + along);
+    let frame = sampleAtS(refinedS);
+    for (let step = 0; folded && step < SETTLE_STEPS; step++) {
+      refinedS = wrapS(refinedS + (x - frame.x) * frame.fwdX + (z - frame.z) * frame.fwdZ);
+      frame = sampleAtS(refinedS);
+    }
     const rdx = x - frame.x;
     const rdz = z - frame.z;
     const lateral = rdx * frame.rightX + rdz * frame.rightZ;

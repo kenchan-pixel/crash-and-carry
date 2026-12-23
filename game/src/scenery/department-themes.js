@@ -109,8 +109,11 @@ const THEMES = {
 };
 
 export function themeOf(circuit) {
-  const theme = THEMES[circuit.id] ?? FRESH_HALL_THEME;
-  if (theme.bannerInks) return { ...theme, banners: cornerBanners(circuit.corners, theme.bannerInks) };
+  const theme = THEMES[circuit.departmentId] ?? FRESH_HALL_THEME;
+  // Fresh Hall itself is signposted by goods; every other track by the names of its corners.
+  if (theme.bannerInks || circuit.id !== circuit.departmentId) {
+    return { ...theme, banners: cornerBanners(circuit.corners, theme.bannerInks ?? [HEX.orange, HEX.teal, HEX.tomato]) };
+  }
   if (!circuit.reversed) return theme;
   return { ...theme, banners: theme.banners.map(([word, sFrac, ink]) => [word, 1 - sFrac, ink]) };
 }
