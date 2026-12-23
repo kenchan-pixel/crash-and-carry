@@ -8,6 +8,7 @@ const printUniforms = {
   uDotSize: { value: 5.0 },
   uStoreDim: { value: 0.0 },
   uShadeInk: { value: new THREE.Color(0.47, 0.27, 0.22) },
+  uFarPaper: { value: new THREE.Color(1, 0.9, 0.74) },
   uDimInk: { value: new THREE.Color(0.42, 0.26, 0.3) },
   uBankStart: { value: 0 },
   uBankWidth: { value: 1 },
@@ -19,6 +20,7 @@ uniform float uDotSize;
 uniform float uStoreDim;
 uniform vec3 uShadeInk;
 uniform vec3 uDimInk;
+uniform vec3 uFarPaper;
 uniform float uBankStart;
 uniform float uBankWidth;
 uniform float uBanksOff;
@@ -53,12 +55,13 @@ float crispShadow(sampler2D map, vec2 size, float strength, float bias, float ra
 #endif
 `;
 
-// Turns a flat colour and the sunlight on it (0 to 1) into the printed result.
+// Turns a flat colour and the sunlight on it (0 to 1) into the printed result. `faded` (0 to 1) lets paper show through.
 const PRINT_INK = /* glsl */ `
-vec3 printInk(vec3 ink, float sunlight) {
+vec3 printInk(vec3 ink, float sunlight, float faded) {
   float coverage = 1.0 - smoothstep(0.1, 0.62, sunlight);
   float shade = coverage > 0.96 ? 1.0 : coverage < 0.04 ? 0.0 : newsprintDot(coverage * 0.8);
   vec3 printed = mix(ink, ink * uShadeInk, shade * 0.82);
+  printed = mix(printed, uFarPaper, faded);
   // The shop lights hang in banks across the hall and go out one bank at a time.
   float bank = floor((vHallX - uBankStart) / uBankWidth);
   return mix(printed, printed * uDimInk, uStoreDim * clamp(uBanksOff - bank, 0.0, 1.0));
@@ -88,7 +91,7 @@ const standInHall = (vertexShader) =>
 const PRINT_ROUND_SURFACE = /* glsl */ `
   float inkBase = max(dot(diffuseColor.rgb, vec3(1.0)), 0.0001);
   float sunlight = dot(reflectedLight.directDiffuse, vec3(1.0)) / inkBase;
-  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight) + totalEmissiveRadiance;
+  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight, 0.0) + totalEmissiveRadiance;
 `;
 
 // Lit print material for rounded things. Takes the usual Lambert parameters (color, map, vertexColors, side...).
@@ -141,7 +144,9 @@ void main() {
       sunlight *= crispShadow(directionalShadowMap[0], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[0]);
     }
   #endif
-  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight);
+  // The shop prints paler with distance; carts and goods never do, so racers stand out from full shelves.
+  float metresAway = 1.0 / gl_FragCoord.w;
+  vec3 outgoingLight = printInk(diffuseColor.rgb, sunlight, 0.46 * smoothstep(10.0, 60.0, metresAway));
   #include <opaque_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -216,6 +221,11 @@ export function layOutLightBanks(startX, bankWidth) {
 export function setLightsOut(banksOff, depth) {
   printUniforms.uBanksOff.value = banksOff;
   printUniforms.uStoreDim.value = depth;
+}
+
+// The paper that far shelves and walls fade towards.
+export function setFarPaper(hex) {
+  printUniforms.uFarPaper.value.set(hex);
 }
 
 export function setPrintDotSize(pixelRatio, viewportHeight) {
