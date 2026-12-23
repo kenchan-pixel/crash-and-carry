@@ -1,14 +1,12 @@
 // Main browser orchestrator for CRASH & CARRY: Buy One, Get Wrecked.
-// Opens the store (renderer, camera, menus), moves between title, race, pause and receipt, and runs the
+// Opens the store, moves between title, race, pause and receipt, and runs the
 // frame loop: fixed 60 Hz simulation steps, then one picture.
 
-import * as THREE from 'three';
-import { HEX, SIM } from './tuning.js';
-import { createCircuit } from './circuits/index.js';
-import { getBasketLoad } from './cart-load.js';
 import { createRaceSimulation } from './race-rules.js';
-import { setPrintDotSize } from './halftone-print.js';
-import { buildStoreScenery } from './store-scenery.js';
+import { createLastBasket } from './last-basket.js';
+import { SIM } from './tuning.js';
+import { getBasketLoad } from './cart-load.js';
+import { createStoreHall } from './store-hall.js';
 import { createEffectsManager } from './race-effects.js';
 import { createRaceStage } from './race-stage.js';
 import { createRaceAnnouncer } from './race-announcer.js';
@@ -28,7 +26,6 @@ import { applyStampUpgrade } from './stamp-card.js';
 import { createCupState, getCurrentCupEvent } from './cup-progress.js';
 import { createForgetfulStorage } from './save-slot.js';
 import { parseReplayQuery, playReplay } from './shot-replays.js';
-import { createLastBasket } from './last-basket.js';
 import { TIME_TRIAL, createTimeTrial, fileTimeTrial } from './time-trial.js';
 import { createBestTimes } from './best-times.js';
 import { createGhostRun } from './time-ghost.js';
@@ -47,26 +44,10 @@ const pauseRoot = document.getElementById('pause-root');
 const settingsRoot = document.getElementById('settings-root');
 const touchRoot = document.getElementById('touch-root');
 
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: 'high-performance',
-});
-renderer.setClearColor(HEX.paper, 1);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(HEX.paper);
-scene.fog = new THREE.Fog(HEX.paper, 95, 240);
-
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
+const store = createStoreHall(canvas);
+const { renderer, scene, camera } = store;
 const chaseCamera = createChaseCamera(camera);
 
-let printQuality = 'high';
-let activeCircuitKey = '';
 let circuit = null;
 let scenery = null;
 let currentRaceMode = 'quick'; // 'quick' | 'cup' | 'last-basket' | 'time-trial'
@@ -74,46 +55,13 @@ let activeCircuitId = 'fresh-hall';
 let activeReverse = false;
 let activeManagerBoss = false;
 
-function disposeObject3D(root) {
-  if (!root) return;
-  const disposedGeos = new Set();
-  const disposedMats = new Set();
-  const disposedTexs = new Set();
-  root.traverse((obj) => {
-    if (obj.geometry && !obj.userData?.shared && !disposedGeos.has(obj.geometry)) {
-      obj.geometry.dispose();
-      disposedGeos.add(obj.geometry);
-    }
-    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
-    for (const m of mats) {
-      if (!m || m.userData?.shared || disposedMats.has(m)) continue;
-      if (m.map && !m.map.userData?.shared && !disposedTexs.has(m.map)) {
-        m.map.dispose();
-        disposedTexs.add(m.map);
-      }
-      m.dispose();
-      disposedMats.add(m);
-    }
-  });
-}
-
-function loadCircuitScenery(circuitId = 'fresh-hall', reverse = false) {
-  const key = `${circuitId}:${reverse ? 'rev' : 'fwd'}`;
-  if (key === activeCircuitKey && circuit && scenery) return;
-  if (scenery?.root) {
-    scene.remove(scenery.root);
-    disposeObject3D(scenery.root);
-  }
-  scene.fog = new THREE.Fog(HEX.paper, 95, 240);
-  circuit = createCircuit(circuitId, { reverse });
-  scenery = buildStoreScenery(scene, circuit);
-  scenery.setQuality(printQuality);
-  activeCircuitKey = key;
+function openDepartment(circuitId, reverse) {
+  ({ circuit, scenery } = store.open(circuitId, reverse));
   activeCircuitId = circuitId;
   activeReverse = Boolean(reverse);
 }
 
-loadCircuitScenery('fresh-hall', false);
+openDepartment('fresh-hall', false);
 const effects = createEffectsManager(scene);
 const stage = createRaceStage(scene, camera, effects);
 const ghostCart = createGhostCart(scene);
@@ -192,14 +140,7 @@ const receipt = createCheckoutReceipt(receiptRoot, {
 const framePace = createFramePace(() => applyRendererSettings(ui.getSettings()));
 
 function applyRendererSettings(settings) {
-  printQuality = settings.quality;
-  const sharpness = printQuality === 'low' ? 0.75 : printQuality === 'medium' ? 1.25 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpness) * framePace.scale());
-  scenery.setQuality(printQuality);
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  setPrintDotSize(renderer.getPixelRatio(), window.innerHeight);
-  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  camera.updateProjectionMatrix();
+  store.setPrint(settings.quality, framePace.scale());
   document.body.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
 }
 
@@ -271,7 +212,7 @@ function startQuickRace(opts = {}) {
   activeManagerBoss = false;
   const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
   const targetRev = Boolean(opts?.reverse);
-  loadCircuitScenery(targetId, targetRev);
+  openDepartment(targetId, targetRev);
   startFreshRace();
 }
 
@@ -285,7 +226,7 @@ function startCupRace(resetCup = false) {
   }
   const ev = getCurrentCupEvent(cup);
   activeManagerBoss = Boolean(ev.managerBoss);
-  loadCircuitScenery(ev.circuitId, Boolean(ev.reverse));
+  openDepartment(ev.circuitId, Boolean(ev.reverse));
   startFreshRace();
 }
 
@@ -438,7 +379,7 @@ window.__CRASH_CARRY_MEM__ = () => ({
 applyRendererSettings(ui.getSettings());
 
 if (replayReq) {
-  loadCircuitScenery(replayReq.circuitId, replayReq.reverse);
+  openDepartment(replayReq.circuitId, replayReq.reverse);
   currentRaceMode = replayReq.rules;
   sim = createRaceSimulation(circuit, { seed: replayReq.seed, startInTitle: false, houseRules: houseRulesFor(currentRaceMode) });
   stage.setTheField(sim, { chromePaint: false });

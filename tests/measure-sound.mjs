@@ -50,7 +50,7 @@ async function measureInBrowser({ seconds, seed, driver }) {
       let musicLap = 0;
       const audio = { ...sound, startMusic: (lap) => { musicLap = lap; } };
       const nothing = { showToast() {}, crossLine() {} };
-      const announce = createRaceAnnouncer({ audio, hud: nothing, lapClock: nothing, learned: {}, stampAlbum() {} });
+      const announce = createRaceAnnouncer({ audio, hud: nothing, lapClock: nothing, learned: {}, stampAlbum() {}, honk: () => sound.playHorn(true) });
       const sim = createRaceSimulation(createCircuit('fresh-hall', {}), { seed });
       const pressKeys = createScriptedInputProvider(driver);
       const heard = {};
