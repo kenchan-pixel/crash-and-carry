@@ -197,3 +197,6 @@
 
 /* Bottom printed flyer ribbon: tagline and truthful counts derived from game registries. */
 .flyer-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 3.4rem; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper); font-family: var(--font-body); font-size: 2.3rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1; white-space: nowrap; overflow: hidden; border-top: 0.2rem solid var(--mustard); }
+
+.aisle-map-key { padding: 0.35rem 0 0.3rem; background: var(--avocado); color: var(--paper); text-align: center; font-size: 1.7rem; line-height: 1; letter-spacing: 0.04em; }
+.is-on-grid .running-order, .is-on-grid .load-corner, .is-on-grid .next-good-corner { visibility: hidden; }
