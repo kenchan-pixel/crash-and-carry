@@ -1,92 +1,27 @@
-// Complete deterministic race simulation controller: grid countdown, 3 laps,
-// shelf pickups, items, spins, EXPRESS lane, multiplier gate, shopping list, and standings.
+// The rules of one race, stepped 60 times a second from a seed with no graphics in it: countdown, laps, the order
+// things happen in within a tick, the checkout gate, and settling the field once the player is through.
 
-import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
-import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER, CART } from './tuning.js';
-import { createSeededRandom } from './seeded-random.js';
-import { createBasket, getBasketLoad, getBasketValue, getGoodPrice, getGoodSpec, peekTopItem } from './cart-load.js';
-import { createDriftState, applyBoost } from './drift-boost.js';
-import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
-import { evaluateExpressLane } from './express-lane.js';
-import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
 import { createItemWorld, stepItemWorld, stepThrowWindup, useTopGoodAsItem } from './goods-as-items.js';
-import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
-import { createPushState, beginStartPush, stepPushMechanic } from './push-start.js';
-import { computeCartUpgradeMods } from './cart-upgrades.js';
-import { computeShopperGearMods } from './shopper-gear.js';
-import { getStampCardView, rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
-import {
-  computeCheckoutMultiplier,
-  computeLiveMultiplierForRacer,
-  computeTotalDue,
-  sortFinalStandings,
-  computeStampsEarned,
-} from './time-multiplier.js';
+import { evaluateExpressLane } from './express-lane.js';
+import { computeCheckoutMultiplier, computeTotalDue } from './time-multiplier.js';
 import { computeRivalInput } from './rival-shoppers.js';
+import { applySingleSpinHit, stepDroppedGoods } from './bump-and-spin.js';
+import { stepCartPhysics, resolveCartToCartBumps } from './cart-handling.js';
+import { beginStartPush, stepPushMechanic } from './push-start.js';
+import { applyBoost } from './drift-boost.js';
+import { followLap } from './lap-checkpoints.js';
+import { createShelfStock, resolveShelfPickups, checkWatermelonPyramid, verifyGoodsConservation } from './shelf-stock.js';
+import { createForkliftStates, stepDepartmentHazards } from './department-hazards.js';
 import { createShoppingList } from './shopping-list.js';
+import { writeBill } from './checkout-bill.js';
+import { readHud } from './hud-readout.js';
+import { createRacerState } from './shopper-state.js';
+import { getBasketLoad, getBasketValue } from './cart-load.js';
+import { createSeededRandom } from './seeded-random.js';
+import { rivalUpgradesFor, sanitizeUpgrades } from './stamp-card.js';
+import { RACERS, MR_STACKLEBY, SIM, MULTIPLIER } from './tuning.js';
 
 const SETTLING_TICKS_PER_STEP = 90;
-
-function createRacerState(spec, slot, gridIndex, upgrades) {
-  const cartMods = computeCartUpgradeMods(upgrades);
-  const gearMods = computeShopperGearMods(upgrades);
-  const aiPushJitter =
-    spec.id === 'dash' ? 0.04 : spec.id === 'nan' ? 0.14 : spec.skill >= 0.96 ? 0.07 : 0.10;
-  return {
-    id: spec.id,
-    name: spec.name,
-    number: spec.number,
-    isPlayer: spec.isPlayer,
-    spec,
-    gridIndex,
-    x: slot.x,
-    z: slot.z,
-    heading: slot.heading,
-    speed: 0,
-    trackS: slot.s,
-    lateralOffset: slot.lateral,
-    totalProgress: -(6.5 + Math.floor(gridIndex / 2) * 4.1),
-    lap: 1,
-    sector: 0,
-    passedHalfway: false,
-    liveRank: gridIndex + 1,
-    basket: createBasket(cartMods.basketCapacity),
-    drift: createDriftState(),
-    push: createPushState(),
-    upgrades,
-    cartMods,
-    gearMods,
-    throwWindup: 0,
-    aiPushJitter,
-    shieldActive: false,
-    spinTimer: 0,
-    spinVisualAngle: 0,
-    invulnTimer: 0,
-    slowTimer: 0,
-    vacuumTimer: 0,
-    slowFactor: 1.0,
-    stuckTimer: 0,
-    pickupBounce: 0,
-    fullAlertCooldown: 0,
-    aiThrowCooldown: 2.5 + gridIndex * 0.4,
-    finished: false,
-    finishTime: null,
-    finishOrder: null,
-    finishMultiplier: MULTIPLIER.firstAcross,
-    finalGoodsValue: 0,
-    finalTotalDue: 0,
-    timesSpun: 0,
-    melonHitsLanded: 0,
-    itemsPickedCount: 0,
-    itemsUsedCount: 0,
-    itemUseByGood: {},
-    unstickCount: 0,
-    touchingWall: false,
-    timedOut: false, // still in the aisles when the checkout gate closed
-    expressStage: 0,
-    expressAbandoned: false,
-  };
-}
 
 export function createRaceSimulation(circuit, options = {}) {
   const seed = options.seed ?? 1977;
@@ -329,55 +264,14 @@ export function createRaceSimulation(circuit, options = {}) {
         });
       }
 
-      // Sequential 3-sector forward checkpoint validation (blocks reverse lap cheating!)
-      const L = circuit.totalLength;
-      const ds = circuit.spline.signedDeltaS(prevS, racer.trackS);
-      if (ds > 0) {
-        if (racer.sector === 0 && racer.trackS >= L * 0.22 && racer.trackS < L * 0.45) {
-          racer.sector = 1;
-        } else if (racer.sector === 1 && racer.trackS >= L * 0.45 && racer.trackS < L * 0.72) {
-          racer.sector = 2;
-          racer.passedHalfway = true;
-        } else if (racer.sector === 2 && racer.trackS >= L * 0.72 && racer.trackS < L * 0.96) {
-          racer.sector = 3;
-        }
-      }
-
-      const crossedStartForward =
-        ds > 0 && prevS > L * 0.78 && racer.trackS < L * 0.22;
-      const minValidProgress = racer.lap * L - 80;
-      if (crossedStartForward && racer.sector === 3 && racer.totalProgress >= minValidProgress) {
-        racer.sector = 0;
-        racer.passedHalfway = false;
-        if (!racer.finished) {
-          if (racer.lap >= state.totalLaps) {
-            const distToLine = L - prevS;
-            const frac = Math.max(0, Math.min(1, distToLine / Math.max(1e-4, ds)));
-            const exactFinishTime = Math.max(0, state.raceElapsedSec - dt + frac * dt);
-            tickFinishers.push({ racer, exactFinishTime, distToLine });
-          } else {
-            racer.lap += 1;
-            state.eventsQueue.push({
-              type: 'lap-advance',
-              racerId: racer.id,
-              isPlayer: racer.isPlayer,
-              lap: racer.lap,
-              isFinalLap: racer.lap === state.totalLaps,
-            });
-          }
-        }
-      }
+      const crossing = followLap(racer, prevS, circuit, state, dt);
+      if (crossing?.finishTime !== undefined) tickFinishers.push(crossing);
+      else if (crossing) state.eventsQueue.push(crossing.event);
     }
 
     if (tickFinishers.length > 0) {
-      tickFinishers.sort((a, b) =>
-        a.exactFinishTime !== b.exactFinishTime
-          ? a.exactFinishTime - b.exactFinishTime
-          : a.distToLine - b.distToLine
-      );
-      for (const f of tickFinishers) {
-        finishRacer(f.racer, f.exactFinishTime);
-      }
+      tickFinishers.sort((a, b) => a.finishTime - b.finishTime || a.distToLine - b.distToLine);
+      for (const { racer, finishTime } of tickFinishers) finishRacer(racer, finishTime);
     }
 
     // 2. Cart-to-cart bumps (push apart only, never spin!)
@@ -442,146 +336,6 @@ export function createRaceSimulation(circuit, options = {}) {
 
   }
 
-  function getHudSnapshot() {
-    const p = state.player;
-    const goodsValue = getBasketValue(p.basket);
-    const mult = computeLiveMultiplierForRacer(p, state.firstFinishTime, state.raceElapsedSec);
-    const totalDue = computeTotalDue(goodsValue, mult);
-    const top = peekTopItem(p.basket);
-
-    // Gap to leader (or ahead racer if leading)
-    const leader = state.racers.find((r) => r.liveRank === 1) ?? p;
-    const second = state.racers.find((r) => r.liveRank === 2) ?? p;
-    let gapText = 'LEADER';
-    if (p.liveRank === 1) {
-      const leadSec = Math.max(0, (p.totalProgress - second.totalProgress) / 21);
-      gapText = `-${leadSec.toFixed(1)}S AHEAD`;
-    } else {
-      const behindSec = Math.max(0, (leader.totalProgress - p.totalProgress) / 21);
-      gapText = `+${behindSec.toFixed(1)}S`;
-    }
-
-    let countdownText = '';
-    if (state.phase === 'grid') {
-      const stepNum = Math.ceil(Math.max(0, state.gridTimer) / SIM.countdownBeepInterval);
-      countdownText = stepNum > 0 ? `DOORS OPEN IN ${stepNum}` : 'DOORS OPEN!';
-    }
-
-    let displayRank = p.liveRank;
-    if (state.phase === 'finished') {
-      const sorted = rankStandings((r) => ({
-        id: r.id,
-        totalDue: r.finalTotalDue,
-        finishTime: r.finishTime,
-        goodsValue: r.finalGoodsValue,
-      }));
-      const idx = sorted.findIndex((r) => r.id === p.id);
-      if (idx >= 0) displayRank = idx + 1;
-    }
-
-    let pushPrompt = null;
-    if (state.phase === 'racing' && (p.push.mode === 'pushing' || p.push.mode === 'vaulting')) {
-      const clampedStep = Math.min(p.push.totalSteps, p.push.stepIndex + 1);
-      const progress = Math.max(0, Math.min(1, 1 - p.push.beatTimer / Math.max(0.1, p.push.stepInterval)));
-      pushPrompt = {
-        step: clampedStep,
-        totalSteps: p.push.totalSteps,
-        isHopStep: clampedStep === p.push.totalSteps,
-        progress,
-        feedback: p.push.lastFeedbackTimer > 0 ? p.push.lastFeedback : '',
-      };
-    }
-
-    return {
-      lap: p.lap,
-      totalLaps: state.totalLaps,
-      rank: displayRank,
-      racerCount: state.racers.length,
-      trackName: circuit.name,
-      gapText,
-      goodsValue,
-      multiplier: mult,
-      multiplierDropping: state.firstFinishTime !== null && !p.finished,
-      totalDue,
-      load: getBasketLoad(p.basket),
-      loadCap: p.basket.capacity,
-      nextItem: top,
-      shieldActive: p.shieldActive,
-      speed: Math.round(Math.max(0, p.speed)),
-      phase: state.phase,
-      countdownText,
-      pushPrompt,
-      shoppingList: {
-        label: state.shoppingList.label,
-        done: state.shoppingList.isDone(p),
-      },
-      ...houseRules?.hudFields?.(state),
-    };
-  }
-
-  function rankStandings(toRow) {
-    return houseRules?.standings?.(state, toRow) ?? sortFinalStandings(state.racers.map(toRow));
-  }
-
-  function getReceiptData(progressBefore = { totalStamps: 0 }) {
-    const sorted = rankStandings((r) => ({
-      id: r.id,
-      name: r.name,
-      number: r.number,
-      isPlayer: r.isPlayer,
-      goodsValue: r.finalGoodsValue,
-      multiplier: r.finishMultiplier,
-      totalDue: r.finalTotalDue,
-      finishTime: r.finishTime,
-      finishOrder: r.finishOrder,
-    }));
-    const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
-    const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];
-    // Stamps and the shopping list are for shoppers who reach the checkout.
-    const { timedOut } = state.player;
-    const shoppingListDone = !timedOut && !state.player.outAfterLap && state.shoppingList.isDone(state.player);
-    const stampsEarned = timedOut ? 0 : computeStampsEarned(playerStanding.totalDue, shoppingListDone);
-    const totalStamps = (progressBefore.totalStamps ?? 0) + stampsEarned;
-    const stampView = getStampCardView({
-      ...progressBefore,
-      totalStamps,
-    });
-    const rem = 6 - (stampView.unspent % 6 || 6);
-    const nextUpgradeHint =
-      stampView.readyCount > 0
-        ? 'UPGRADE READY — PICK BELOW!'
-        : `${rem} ${rem === 1 ? 'STAMP' : 'STAMPS'} TO UPGRADE`;
-
-    return {
-      rank: playerStanding.rank,
-      finishOrder: state.player.finishOrder ?? 1,
-      racerName: state.player.name,
-      circuitName: circuit.name,
-      items: state.player.basket.items.map((it) => ({
-        goodId: it.goodId,
-        label: it.golden ? `GOLD ${getGoodSpec(it.goodId).label}` : getGoodSpec(it.goodId).label,
-        golden: it.golden,
-        price: getGoodPrice(it),
-      })),
-      goodsValue: playerStanding.goodsValue,
-      multiplier: playerStanding.multiplier,
-      multiplierLabel:
-        timedOut ? 'CHECKOUT CLOSED' : state.player.finishOrder === 1 ? 'FIRST ACROSS' : 'CHECKOUT CLOCK',
-      timedOut,
-      totalDue: playerStanding.totalDue,
-      standings,
-      stampsEarned,
-      totalStamps,
-      spentStamps: stampView.spentStamps,
-      upgradeReady: stampView.readyCount > 0,
-      upgrades: stampView.upgrades,
-      nextUpgradeHint,
-      shoppingListLabel: state.shoppingList.label,
-      shoppingListDone,
-      ...houseRules?.receiptFields?.(state),
-    };
-  }
-
   function checkConservation() {
     return verifyGoodsConservation(
       state.stock,
@@ -597,8 +351,8 @@ export function createRaceSimulation(circuit, options = {}) {
     startRace: () => {
       if (state.phase === 'title') state.phase = 'grid';
     },
-    getHudSnapshot,
-    getReceiptData,
+    getHudSnapshot: () => readHud(state, circuit, houseRules),
+    getReceiptData: (progressBefore = { totalStamps: 0 }) => writeBill(state, circuit, houseRules, progressBefore),
     checkConservation,
   };
 }

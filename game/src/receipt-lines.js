@@ -45,7 +45,10 @@ export function multiplierLine({ finishOrder, multiplier, standings, timedOut, o
   if (timedOut) return row('CHECKOUT CLOSED', times(multiplier), 'is-multiplier');
   const winner = standings.find((shopper) => shopper.finishOrder === 1);
   const player = standings.find((shopper) => shopper.isPlayer);
-  const label = finishOrder === 1 ? 'FIRST ACROSS' : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;
+  const chaser = standings.find((shopper) => shopper.finishOrder === 2);
+  const label = finishOrder === 1
+    ? `FIRST ACROSS${chaser ? ` BY ${(chaser.finishTime - winner.finishTime).toFixed(1)}S` : ''}`
+    : `${(player.finishTime - winner.finishTime).toFixed(1)}S AFTER FIRST`;
   return row(label, times(multiplier), 'is-multiplier');
 }
 

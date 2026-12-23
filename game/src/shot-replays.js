@@ -9,10 +9,10 @@ import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 
 export const SHOT_REPLAYS = Object.freeze({
   cover: Object.freeze({ circuitId: 'fresh-hall', seed: 458, ticks: 2048 }),
-  grid: Object.freeze({ circuitId: 'fresh-hall', seed: 1977, ticks: 192 }),
+  grid: Object.freeze({ circuitId: 'loading-bay', seed: 1977, ticks: 192 }),
   melon: Object.freeze({ circuitId: 'fresh-hall', seed: 41, ticks: 2254 }),
   ice: Object.freeze({ circuitId: 'frozen-vault', seed: 239, ticks: 2808 }),
-  finish: Object.freeze({ circuitId: 'fresh-hall', seed: 551, ticks: 9000 }),
+  finish: Object.freeze({ circuitId: 'closing-bell', seed: 22, ticks: 9000 }),
 });
 
 // How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
