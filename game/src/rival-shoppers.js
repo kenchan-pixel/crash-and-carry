@@ -8,6 +8,7 @@ import { getExpressWaypoint } from './express-lane.js';
 import { racingLineOf } from './racing-line.js';
 import { decideThrow } from './rival-throws.js';
 import { paceFor, readTheField } from './rival-tactics.js';
+import { valueSideAt } from './value-line.js';
 
 const SEES_GOODS = 34; // metres along the lap
 const SHELF_ROOM = 2.2;
@@ -73,7 +74,9 @@ function chooseTarget(racer, state, circuit, fieldSide) {
   const lookAhead = 7 + speed * 0.42;
   const ahead = good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead;
   const s = trackS + ahead;
-  const side = good ? good.side : fieldSide ?? racingLineOf(spline).sideAt(s) + favouriteSide(racer);
+  // Whoever shops for the dear goods follows the painted line to them while there is room in the cart
+  const valueSide = spec.linePref === 'value' && load < appetite(racer) ? valueSideAt(circuit, s) : null;
+  const side = good ? good.side : fieldSide ?? valueSide ?? racingLineOf(spline).sideAt(s) + favouriteSide(racer);
   return spline.pointAt(s, clampSide(dodgeSlicks(racer, side, state), spline.sampleAtS(s).halfWidth));
 }
 
