@@ -80,7 +80,7 @@ export function stepDroppedGoods(droppedGoods, racers, circuit, dt, onPyramidHit
     if (g.pickupDelay > 0) g.pickupDelay = Math.max(0, g.pickupDelay - dt);
     if (g.rollingHazardTimer > 0) g.rollingHazardTimer = Math.max(0, g.rollingHazardTimer - dt);
 
-    if (Math.abs(g.vx) > 0.05 || Math.abs(g.vz) > 0.05) {
+    if (g.s === undefined || Math.abs(g.vx) > 0.05 || Math.abs(g.vz) > 0.05) {
       g.x += g.vx * dt;
       g.z += g.vz * dt;
       const damp = Math.exp(-3.4 * dt);
@@ -90,6 +90,8 @@ export function stepDroppedGoods(droppedGoods, racers, circuit, dt, onPyramidHit
       // Clamp scattered goods inside track corridor so nothing escapes out of bounds
       const proj = circuit.spline.projectPoint(g.x, g.z);
       const maxLat = proj.frame.halfWidth - 1.1;
+      g.s = proj.s;
+      g.lateral = Math.max(-maxLat, Math.min(maxLat, proj.lateral));
       if (Math.abs(proj.lateral) > maxLat) {
         const clamped = Math.sign(proj.lateral) * maxLat;
         g.x = proj.frame.x + proj.frame.rightX * clamped;

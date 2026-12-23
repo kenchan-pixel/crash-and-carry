@@ -1,8 +1,9 @@
-// Fixed-timestep shopping-cart kart physics: load-scaled speed/turn, wall bounce,
-// EXPRESS lane gating, cart-to-cart bump, and 2-second stuck auto-recovery.
+// How a cart moves in one tick: speed by load, steering by speed, the arc of a drift, boosts, shelves,
+// the EXPRESS gate, carts leaning on each other, and a way out for a cart that got stuck.
+// racer.heading is the way the cart TRAVELS. In a drift the nose points elsewhere, see drift-boost.js.
 
 import { CART, DRIFT, EXPRESS_LANE, SURFACE } from './tuning.js';
-import { computeLoadPerformance, getBasketLoad } from './cart-load.js';
+import { computeLoadPerformance, computeTurnRate, getBasketLoad } from './cart-load.js';
 import { cancelDriftCharge, stepDrift } from './drift-boost.js';
 import { isInZone, slideOnIce } from './floor-zones.js';
 import { beginPostSpinPush, forceSeatImmediately } from './push-start.js';
@@ -21,7 +22,7 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
   const onConveyor = isInZone(racer, circuit.conveyorZones, circuit.totalLength);
   const surfaceGrip = onIce ? SURFACE.iceGripFactor : 1.0;
   const effectiveTopSpeed = perf.topSpeed * (cartMods.straightSpeedMult ?? 1);
-  const effectiveTurnRate = perf.turnRate * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
+  const grip = perf.grip * (cartMods.cornerTurnMult ?? 1) * surfaceGrip;
   const prevSpinTimer = racer.spinTimer;
   const spinning = racer.spinTimer > 0;
   const pushing = racer.push && (racer.push.mode === 'pushing' || racer.push.mode === 'vaulting');
@@ -67,25 +68,24 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
     // During push-start/vaulting, speed comes from rhythmic push impulses with gentle roll decay
     racer.speed = Math.max(0, racer.speed - CART.coastDecel * 0.25 * dt);
     const speedFactor = Math.min(1, Math.abs(racer.speed) / 5.0);
-    racer.heading = normalizeAngle(
-      racer.heading - input.steer * effectiveTurnRate * 0.65 * speedFactor * dt
-    );
+    racer.drift.turnRate = input.steer * computeTurnRate(racer.speed, grip) * 0.65 * speedFactor;
+    racer.heading = normalizeAngle(racer.heading - racer.drift.turnRate * dt);
   } else {
     racer.spinVisualAngle = 0;
 
-    // Target speed caps with load, boost, stumble, and oil/TP/barrier slowdowns
     const activeSlow = racer.slowTimer > 0 ? racer.slowFactor : 1.0;
     const stumbleMult = racer.push && racer.push.stumbleTimer > 0 ? 0.78 : 1.0;
-    const driftHold = racer.drift.active ? DRIFT.speedHoldFactor : 1.0;
     const conveyorBonus = onConveyor ? SURFACE.conveyorBoostSpeed : 0;
-    const maxForward =
-      (effectiveTopSpeed * driftHold + racer.drift.boostBonus + conveyorBonus) * activeSlow * stumbleMult;
+    const { boostBonus } = racer.drift;
+    const maxForward = (effectiveTopSpeed + boostBonus + conveyorBonus) * activeSlow * stumbleMult;
 
-    if (input.throttle > 0) {
-      const boostAccel = racer.drift.boostTimer > 0 ? 1.55 : 1.0;
-      racer.speed += perf.accelRate * boostAccel * input.throttle * dt;
-      if (racer.speed > maxForward) {
-        racer.speed += (maxForward - racer.speed) * Math.min(1, dt * 6);
+    if (input.throttle > 0 || (boostBonus > 0 && !(input.brake > 0))) {
+      if (racer.speed <= maxForward) {
+        const pushRate = boostBonus > 0 ? DRIFT.boostKick : perf.accelRate * input.throttle;
+        racer.speed = Math.min(maxForward, racer.speed + pushRate * dt);
+      } else {
+        const ease = activeSlow < 1 ? CART.slowedEase : CART.overspeedEase;
+        racer.speed += (maxForward - racer.speed) * Math.min(1, dt * ease);
       }
     } else if (input.brake > 0) {
       if (racer.speed > 0.5) {
@@ -102,23 +102,20 @@ export function stepCartPhysics(racer, input, circuit, dt, expressCheckFn) {
       racer.speed = sign * nextMag;
     }
 
-    // Steering: responsive at mid/high speed, intentional extra bite during drift
-    const speedFactor = Math.min(1, Math.abs(racer.speed) / 4.2);
-    const reverseSign = racer.speed < -0.1 ? -1 : 1;
-    let effectiveSteer = input.steer;
-    if (racer.drift.active) {
-      effectiveSteer = racer.drift.direction * DRIFT.baseSteer + input.steer * DRIFT.steerRange;
+    const { drift } = racer;
+    if (drift.active) {
+      drift.turnRate = (drift.direction * DRIFT.turnRate + input.steer * DRIFT.steerRange) * grip;
+    } else {
+      const speedFactor = Math.min(1, Math.abs(racer.speed) / 4.2);
+      const reverseSign = racer.speed < -0.1 ? -1 : 1;
+      drift.turnRate = input.steer * computeTurnRate(racer.speed, grip) * speedFactor * reverseSign;
     }
-    const turnMult = racer.drift.active ? DRIFT.turnMultiplier : 1.0;
-    racer.heading = normalizeAngle(
-      racer.heading - effectiveSteer * effectiveTurnRate * turnMult * speedFactor * reverseSign * dt
-    );
+    racer.heading = normalizeAngle(racer.heading - drift.turnRate * dt);
   }
 
-  // Advance position along velocity heading (slight drift slip offset for authentic feel)
   const prevX = racer.x;
   const prevZ = racer.z;
-  const moveHeading = slideOnIce(racer, onIce, racer.heading - racer.drift.visualSlipRad * 0.22, dt);
+  const moveHeading = slideOnIce(racer, onIce, racer.heading, dt);
   const vx = Math.sin(moveHeading) * racer.speed;
   const vz = Math.cos(moveHeading) * racer.speed;
   racer.x += vx * dt;
