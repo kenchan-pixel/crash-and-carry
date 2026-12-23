@@ -12,6 +12,7 @@ import { createFizzPops } from './fizz-pops.js';
 import { createGoodsCrowd } from './goods-crowd.js';
 import { createPickupPops } from './pickup-pops.js';
 import { createSkidMarks } from './skid-marks.js';
+import { createSpinArrow } from './spin-arrow.js';
 import { createStickerBatch } from './starburst-stickers.js';
 import { createWallScrapePuffs } from './wall-scrape-puffs.js';
 
@@ -21,6 +22,7 @@ export function createEffectsManager(scene) {
   const flames = createBoostFlames();
   const shockRing = createBoostShockRing();
   const crashBursts = createCrashBursts();
+  const spinArrow = createSpinArrow();
   const pickupPops = createPickupPops();
   const fizzPops = createFizzPops();
   const wallScrapes = createWallScrapePuffs();
@@ -31,7 +33,7 @@ export function createEffectsManager(scene) {
 
   const group = new THREE.Group();
   group.name = 'race_effects';
-  for (const effect of [smokeAndSparks, skidMarks, flames, shockRing, crashBursts, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
+  for (const effect of [smokeAndSparks, skidMarks, flames, shockRing, crashBursts, spinArrow, pickupPops, fizzPops, wallScrapes, confetti, edgeStreaks, goods]) {
     group.add(effect.group);
   }
   group.add(comicWords.mesh);
@@ -54,6 +56,7 @@ export function createEffectsManager(scene) {
     fizzPops.update(events, clock, comicWords);
     wallScrapes.update(events, clock);
     goods.setCrashes(crashBursts.update(racers, events, clock, comicWords));
+    spinArrow.update(racers, reducedMotion);
     confetti.update(racers, clock, reducedMotion);
     edgeStreaks.update(racers.find((racer) => racer.isPlayer), clock, step, reducedMotion);
     comicWords.print();

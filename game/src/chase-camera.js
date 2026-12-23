@@ -12,13 +12,17 @@ function getRacerLoad(racer) {
   return 0;
 }
 
+// While the shopper's cart spins the camera steps back and up, to show the whole turn and the arrow on the floor
+const SPIN_STEP_BACK = 1.6;
+const SPIN_STEP_UP = 1.3;
+
 const wrapAngle = (rad) => Math.atan2(Math.sin(rad), Math.cos(rad));
 
 // What the ride behind the cart remembers from frame to frame.
 function createRide() {
   return {
     x: 0, z: 0, yaw: 0, lateral: 0, tall: 0, shelfX: 0, shelfZ: 0, kick: 0, pullBack: 0, lastBoost: 0,
-    jolt: 0, clock: 0, rise: 0, wasFlying: false, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
+    spinStep: 0, jolt: 0, clock: 0, rise: 0, wasFlying: false, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
   };
 }
 
@@ -143,6 +147,7 @@ export function createChaseCamera(camera) {
     ride.lastBoost = boost;
     ride.kick = ease(ride.kick, 0, 2.6);
     ride.pullBack = ease(ride.pullBack, ride.kick * CAMERA.boostPullBack, 12);
+    ride.spinStep = ease(ride.spinStep, racer.spinTimer > 0 ? 1 : 0, racer.spinTimer > 0 ? 9 : 4);
     ride.lateral = ease(ride.lateral, reducedMotion ? 0 : drift.direction * CAMERA.driftLateralShift, 6);
     ride.rise = ease(ride.rise, racer.height, 9);
     ride.tall = ease(ride.tall, getRacerLoad(racer) >= CAMERA.tallStackThreshold ? CAMERA.tallStackHeightBonus : 0, 4);
@@ -151,8 +156,8 @@ export function createChaseCamera(camera) {
     const [rightX, rightZ] = [-fwdZ, fwdX];
     // A wide lens shrinks what is close: move in with it, so only the aisle rushes away and the cart stays big.
     const lens = Math.tan((CAMERA.baseFov * Math.PI) / 360) / Math.tan((currentFov * Math.PI) / 360);
-    const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack;
-    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall + ride.rise * CAMERA.riseWithJump, z - fwdZ * back + rightZ * ride.lateral);
+    const back = CAMERA.chaseBack * (0.3 + 0.7 * lens) + ride.pullBack + ride.spinStep * SPIN_STEP_BACK;
+    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall + ride.rise * CAMERA.riseWithJump + ride.spinStep * SPIN_STEP_UP, z - fwdZ * back + rightZ * ride.lateral);
     targetLook.set(
       x + fwdX * CAMERA.chaseLookAhead + rightX * ride.lateral * 0.5,
       CAMERA.lookHeight + ride.tall * 0.45 + ride.rise * CAMERA.lookUpInJump,
