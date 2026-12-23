@@ -1,5 +1,7 @@
-// Bottom-left card: how heavy the cart is, and whether the EXPRESS lane will still take it.
+// Bottom-left corner: speed and boost bottle on top, below them how heavy the cart is and whether the EXPRESS
+// lane will still take it.
 
+import { createFizzBottle } from './fizz-bottle.js';
 import { findParts, print } from './price-lettering.js';
 import { EXPRESS_LANE } from './tuning.js';
 
@@ -10,10 +12,13 @@ function describeWeight(load, capacity) {
   return load < capacity * NEARLY_FULL ? 'heavy' : 'full';
 }
 
-export function createLoadBar(corner) {
+export function createLoadBar(corner, keyFor) {
   corner.innerHTML = `
-    <div class="speed-tag paper-card"><b data-part="speed">0</b> M/S</div>
-    <div class="load-card paper-card">
+    <div class="speed-row">
+      <div class="speed-tag paper-card" data-part="speedTag"><b data-part="speed">0</b><span>KM/H</span></div>
+      <div class="fizz-card" data-part="fizz"></div>
+    </div>
+    <div class="load-card paper-card" data-part="card">
       <div class="load-head"><span class="print-label">CART LOAD</span><span class="load-count" data-part="count"></span></div>
       <div class="load-bar" data-part="bar"></div>
       <div class="express-scale" data-part="scale">
@@ -23,6 +28,7 @@ export function createLoadBar(corner) {
       </div>
     </div>`;
   const parts = findParts(corner);
+  const bottle = createFizzBottle(parts.fizz, keyFor);
   let shownLoad = null;
 
   function ruleCells(capacity) {
@@ -32,8 +38,10 @@ export function createLoadBar(corner) {
     parts.scale.style.setProperty('--express-at', limitAt);
   }
 
-  function update({ load, loadCap, speed }) {
-    print(parts.speed, speed);
+  function update({ load, loadCap, kmh, isBoosting, fizz }) {
+    print(parts.speed, kmh);
+    parts.speedTag.classList.toggle('is-boosting', isBoosting);
+    bottle.update(fizz);
     if (shownLoad === `${load}/${loadCap}`) return;
     shownLoad = `${load}/${loadCap}`;
 
@@ -46,5 +54,5 @@ export function createLoadBar(corner) {
     print(parts.warning, load === loadCap ? 'CART FULL' : weight === 'full' ? 'NEARLY FULL' : '');
   }
 
-  return { update };
+  return { update, refuseBoost: bottle.refuse };
 }

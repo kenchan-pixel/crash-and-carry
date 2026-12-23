@@ -2,62 +2,85 @@
 // Keyboard, mouse and the touch pads all write here; the race reads one input per simulation tick.
 
 import { controlOfKey } from './key-bindings.js';
+import { turnWheel } from './steering-feel.js';
 import { SIM } from './tuning.js';
 
-const SECONDS_TO_FULL_LOCK = 0.15;
-const SECONDS_TO_CENTRE = 0.07;
+// What a press does once, whatever is held: control -> the taps it leaves for the next tick
+const TAPS_OF = { drive: 'pushTap', drift: 'hopTap', throw: 'useItem', boost: 'boostTap', swap: 'swapTap' };
+const WHEEL_REST_MS = 180; // a flick of the mouse wheel or a trackpad sends dozens of events: one swap
+const THROW_BACK_SEC = 0.4;
 
-// getBindings() answers the key list of every control, see key-bindings.js
-export function createShopperControls(getBindings) {
+const noTaps = () => ({ pushTap: false, hopTap: false, useItem: false, boostTap: false, swapTap: false });
+
+// getSettings() answers { keys, steering, autoPush }, see player-settings.js
+export function createShopperControls(getSettings) {
   const keysDown = new Set();
   const padsHeld = new Set();
-  const taps = { push: false, hop: false, throwItem: false };
+  let taps = noTaps();
   let wheel = 0;
+  let wheelMovedAt = -Infinity;
+  let throwBackSec = 0;
 
-  function read(autoPush) {
-    const bindings = getBindings();
-    const isHeld = (control) => padsHeld.has(control) || bindings[control].some((code) => keysDown.has(code));
+  const isHeld = (control, keys) => padsHeld.has(control) || keys[control].some((code) => keysDown.has(code));
 
-    // Keys are on or off; ease the wheel over so a tap nudges the cart and a hold commits to the turn.
-    const wanted = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
-    const straightening = wanted === 0 || wanted * wheel < 0;
-    const step = SIM.fixedDt / (straightening ? SECONDS_TO_CENTRE : SECONDS_TO_FULL_LOCK);
-    wheel += Math.max(-step, Math.min(step, wanted - wheel));
-
+  function read() {
+    const { keys, steering, autoPush } = getSettings();
+    const wanted = (isHeld('right', keys) ? 1 : 0) - (isHeld('left', keys) ? 1 : 0);
+    wheel = turnWheel(wheel, wanted, steering, SIM.fixedDt);
     const input = {
-      throttle: isHeld('drive') ? 1 : 0,
-      brake: isHeld('brake') ? 1 : 0,
+      throttle: isHeld('drive', keys) ? 1 : 0,
+      brake: isHeld('brake', keys) ? 1 : 0,
       steer: wheel,
-      drift: isHeld('drift'),
-      useItem: taps.throwItem,
-      pushTap: taps.push,
-      hopTap: taps.hop,
+      drift: isHeld('drift', keys),
+      aimBack: isAimingBack(),
       autoPush: Boolean(autoPush),
+      ...taps,
     };
+    throwBackSec = Math.max(0, throwBackSec - SIM.fixedDt);
     clearTaps();
     return input;
   }
 
+  function isAimingBack() {
+    return throwBackSec > 0 || isHeld('brake', getSettings().keys);
+  }
+
+  function tap(control) {
+    if (TAPS_OF[control]) taps[TAPS_OF[control]] = true;
+  }
+
   function clearTaps() {
-    taps.push = taps.hop = taps.throwItem = false;
+    taps = noTaps();
   }
 
   function letGo() {
     keysDown.clear();
     padsHeld.clear();
     wheel = 0;
+    throwBackSec = 0;
     clearTaps();
   }
 
   return {
-    taps,
     read,
+    tap,
     letGo,
     clearTaps,
+    isAimingBack,
     keyDown: (code) => keysDown.add(code),
     keyUp: (code) => keysDown.delete(code),
-    controlOf: (code) => controlOfKey(getBindings(), code),
+    controlOf: (code) => controlOfKey(getSettings().keys, code),
     holdPad: (control) => padsHeld.add(control),
     releasePad: (control) => padsHeld.delete(control),
+    // Thumbs have no brake to hold, so the THROW pad says it in one go
+    throwBack() {
+      throwBackSec = THROW_BACK_SEC;
+      tap('throw');
+    },
+    swapWithWheel(event) {
+      const isNewFlick = event.timeStamp - wheelMovedAt > WHEEL_REST_MS;
+      wheelMovedAt = event.timeStamp;
+      if (isNewFlick && event.deltaY !== 0) tap('swap');
+    },
   };
 }

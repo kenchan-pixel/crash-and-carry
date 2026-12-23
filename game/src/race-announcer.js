@@ -4,8 +4,8 @@ import { PALETTE } from './tuning.js';
 import { getBasketLoad, getGoodSpec } from './cart-load.js';
 import { ordinal, shortName, stopwatch } from './price-lettering.js';
 
-// learned: which first-race tips the shopper no longer needs. stampAlbum(goodId, variant) files a goods card
-// and returns the album prize it won, if any. honk() sounds the shopper's horn.
+// learned: what the shopper has done already and needs no tip for, see first-tips.js. stampAlbum(goodId, variant)
+// files a goods card and returns the album prize it won, if any. honk() sounds the shopper's horn.
 export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum, honk }) {
   function announceCount({ out, cartsLeft }) {
     const playerAt = out.findIndex((cart) => cart.isPlayer);
@@ -69,7 +69,25 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         audio.playThrow(ev.goodId);
         learned.throwItem = true;
         fileStamp(ev.goodId, 'hit');
+        if (ev.behind) learned.throwBack = true;
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
+      } else if (ev.type === 'fizz-boost' && ev.isPlayer) {
+        learned.boost = true;
+      } else if (ev.type === 'fizz-empty' && ev.isPlayer) {
+        audio.playBeep(6);
+        hud.refuseBoost();
+      } else if (ev.type === 'goods-swapped' && ev.isPlayer) {
+        audio.playBeep(20);
+        learned.swap = true;
+      } else if (ev.type === 'slipstream' && ev.isPlayer) {
+        if (!learned.slipstream) hud.showToast('SLIPSTREAM!', 'PULLED ALONG: NOW SWING OUT', PALETTE.teal);
+        learned.slipstream = true;
+      } else if (ev.type === 'boost-pad' && ev.isPlayer) {
+        learned.pad = true;
+      } else if (ev.type === 'ram' && ev.byPlayer) {
+        hud.showToast('RAMMED!', ev.goodId ? `KNOCKED OUT A ${getGoodSpec(ev.goodId).label}` : 'THEY FELT THAT', PALETTE.mustard);
+      } else if (ev.type === 'ram' && ev.isPlayer) {
+        hud.showToast('YOU WERE RAMMED!', ev.goodId ? `LOST 1 ${getGoodSpec(ev.goodId).label} -$${ev.price}` : 'HOLD ON TO YOUR GOODS', PALETTE.tomato);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
         learned.drift = true;

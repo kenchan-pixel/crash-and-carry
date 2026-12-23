@@ -75,9 +75,8 @@ let lastFrameMs = performance.now();
 const firstTipsDone = { pickup: false, drift: false, throwItem: false };
 
 const replayReq = parseReplayQuery(window.location.search);
-const controls = createShopperControls(() => ui.getSettings().keys);
-const { taps } = controls;
-const hud = createRaceHud(hudRoot, { touch: isTouchDevice, keyFor: (control) => ui.keyFor(control) });
+const controls = createShopperControls(() => ui.getSettings());
+const hud = createRaceHud(hudRoot, { touch: isTouchDevice, keyFor: (control) => ui.keyFor(control), onSwap: () => controls.tap('swap') });
 const lapClock = createLapClock();
 const bestTimes = createBestTimes(replayReq ? createForgetfulStorage() : undefined);
 const ui = createStoreMenus({
@@ -100,9 +99,8 @@ const touchControls = isTouchDevice
   ? createTouchControls(touchRoot, {
       holdPad: controls.holdPad,
       releasePad: controls.releasePad,
-      onPush: () => { taps.push = true; },
-      onHop: () => { taps.hop = true; },
-      onThrow: () => { taps.throwItem = true; },
+      onTap: controls.tap,
+      onThrowBack: controls.throwBack,
       onPause: () => pauseRace(),
     })
   : null;
@@ -180,6 +178,7 @@ function buildHudPayload() {
       ? { ...snap.pushPrompt, autoPush: Boolean(ui.getSettings().autoPush) }
       : null,
     basketItems: sim.state.player.basket.items,
+    aimBack: controls.isAimingBack(),
     drift: sim.state.player.drift,
     racers: sim.state.racers,
     circuit,
@@ -333,11 +332,7 @@ window.addEventListener('keydown', (e) => {
     controls.keyDown(e.code);
   }
   if (!control || e.repeat) return;
-  if (isRaceRunning() && sim.state.phase === 'racing') {
-    if (control === 'drive') taps.push = true;
-    if (control === 'drift') taps.hop = true;
-    if (control === 'throw') taps.throwItem = true;
-  }
+  if (isRaceRunning()) controls.tap(control);
   if (control === 'horn' && isRaceRunning()) honk();
   if (control === 'pause') pauseRace();
   if (control === 'restart') {
@@ -353,9 +348,10 @@ window.addEventListener('blur', () => {
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (e.button === 0 && !isTouchDevice && sim && sim.state.phase === 'racing' && !paused && !ui.isModalOpen()) {
-    taps.throwItem = true;
+    controls.tap('throw');
   }
 });
+window.addEventListener('wheel', (e) => { if (isRaceRunning()) controls.swapWithWheel(e); }, { passive: true });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -412,8 +408,7 @@ if (replayReq) {
     lap: sim.state.player.lap,
     rank: sim.state.player.liveRank,
     load: getBasketLoad(sim.state.player.basket),
-    goodsValue: sim.getHudSnapshot().goodsValue,
-    totalDue: sim.getHudSnapshot().totalDue,
+    totalDue: sim.state.player.finalTotalDue,
     driftTier: sim.state.player.drift.tier,
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
@@ -433,7 +428,7 @@ if (replayReq) {
     if (!paused && sim && ['grid', 'racing', 'settling'].includes(sim.state.phase)) {
       accumulator += rawDt;
       while (accumulator >= SIM.fixedDt) {
-        const evs = sim.step(controls.read(ui.getSettings().autoPush), SIM.fixedDt);
+        const evs = sim.step(controls.read(), SIM.fixedDt);
         if (evs.length > 0) {
           handleRaceEvents(evs);
           frameEvents.push(...evs);
@@ -445,7 +440,7 @@ if (replayReq) {
       resumeCount.update(rawDt);
       refreshHud();
     }
-    touchControls?.update({ isRunning: isRaceRunning() || resumeCount.isRunning(), pushPrompt: sim.getHudSnapshot().pushPrompt });
+    touchControls?.update({ ...sim.getHudSnapshot(), isRunning: isRaceRunning() || resumeCount.isRunning() });
 
     if (receipt.isVisible()) receipt.update(rawDt);
     audio.update(paused ? null : sim.state, frameEvents);

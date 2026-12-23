@@ -3,6 +3,7 @@
 import { createAisleMinimap } from './aisle-minimap.js';
 import { createDriftMeter } from './drift-meter.js';
 import { createLastBasketStrip } from './last-basket-strip.js';
+import { createLiveTotals } from './live-totals.js';
 import { createLoadBar } from './load-bar.js';
 import { createNextItemCard } from './next-item-card.js';
 import { findParts, print } from './price-lettering.js';
@@ -13,7 +14,8 @@ import { createStoreNotices } from './store-notices.js';
 import { createTimeTrialCards } from './time-trial-cards.js';
 import { createTotalDueSum } from './total-due-sum.js';
 
-export function createRaceHud(container, { touch, keyFor }) {
+// onSwap: on touch screens a tap on the next-good card swaps the goods.
+export function createRaceHud(container, { touch, keyFor, onSwap }) {
   container.innerHTML = `
     <div class="position-corner">
       <div class="position-row" data-part="position"></div>
@@ -39,30 +41,43 @@ export function createRaceHud(container, { touch, keyFor }) {
   const lastBasket = createLastBasketStrip(parts.baskets);
   const timeTrial = createTimeTrialCards({ clockCorner: parts.trialClock, timesCard: parts.trialTimes });
   const minimap = createAisleMinimap(parts.map);
-  const loadBar = createLoadBar(parts.load);
+  const loadBar = createLoadBar(parts.load, keyFor);
   const totalDue = createTotalDueSum(parts.till);
   const drift = createDriftMeter(parts.drift);
   const pushStart = createPushStartPrompt(parts.push, { touch, keyFor });
   const nextItem = createNextItemCard(parts.next, keyFor);
   const notices = createStoreNotices(parts.notices);
+  const liveTotals = createLiveTotals();
+  let lastSec = 0;
+
+  if (touch) parts.next.addEventListener('pointerdown', onSwap);
+
+  function startOver() {
+    for (const card of [position, standings, lastBasket, totalDue]) card.reset();
+  }
 
   function update(race) {
+    if (race.raceSec < lastSec) startOver();
+    const dt = Math.max(0, race.raceSec - lastSec);
+    lastSec = race.raceSec;
+    const totals = liveTotals.read(race.racers, race);
+
+    minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose); // first: it asks for its size
     position.update(race);
     container.classList.toggle('is-time-trial', Boolean(race.timeTrial));
     parts.standings.hidden = Boolean(race.lastBasket || race.timeTrial);
     parts.baskets.hidden = !race.lastBasket;
     parts.trialTimes.hidden = !race.timeTrial;
     parts.trialClock.hidden = !race.timeTrial || Boolean(race.pushPrompt);
-    if (race.lastBasket) lastBasket.update(race);
+    if (race.lastBasket) lastBasket.update(race, dt);
     else if (race.timeTrial) timeTrial.update(race.timeTrial);
-    else standings.update(race.racers);
-    minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose);
+    else standings.update(totals, dt);
     loadBar.update(race);
-    totalDue.update(race);
+    totalDue.update(totals.find(({ racer }) => racer.isPlayer), race, dt);
     drift.update(race.drift);
     pushStart.update(race.pushPrompt);
     parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial);
-    nextItem.update(race.basketItems);
+    nextItem.update(race);
     notices.update(race);
     parts.list.classList.toggle('is-done', race.shoppingList.done);
     print(parts.listHead, race.shoppingList.done ? '✓ SHOPPING LIST' : 'SHOPPING LIST');
@@ -76,5 +91,6 @@ export function createRaceHud(container, { touch, keyFor }) {
     hide: () => { notices.clear(); container.hidden = true; },
     showToast: notices.announce,
     clearToast: notices.clear,
+    refuseBoost: loadBar.refuseBoost,
   };
 }

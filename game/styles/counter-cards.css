@@ -9,6 +9,7 @@
 
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 5rem; border-bottom: 0.2rem dashed var(--ink); font-size: 2.2rem; line-height: 1; }
 .setting-row > span:first-child { flex: 1; }
+.setting-row small { display: block; margin-top: 0.4rem; font-size: 1.6rem; color: var(--teal); }
 .setting-row input { width: 26rem; height: 2rem; accent-color: var(--orange); }
 .setting-row input:focus-visible { outline: 0.4rem solid var(--tomato); outline-offset: 0.3rem; }
 .setting-row output { width: 6rem; font-family: var(--font-display); font-size: 1.8rem; text-align: right; }

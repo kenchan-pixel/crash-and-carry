@@ -1,6 +1,6 @@
 // Aisle map, top right: track outline and EXPRESS shortcut printed once, eight dots every frame.
 
-import { inkOf } from './standings-strip.js';
+import { inkOf } from './sliding-rows.js';
 import { PALETTE } from './tuning.js';
 
 const MARGIN = 0.09;
