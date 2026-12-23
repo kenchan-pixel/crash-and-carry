@@ -25,6 +25,7 @@ const STRIPES = {
 const CHROME = { mainHex: HEX.frostFloorB, stripeHex: HEX.rivalNavy };
 const HOP_HEIGHT = 0.42;
 const ROCK_METRES = 0.32;
+const BODY_LEAN = 0.17; // rad
 const parkedRigs = new Map();
 
 function buildRacerGeometry(spec, levels) {
@@ -91,10 +92,10 @@ export function assembleRig(spec, levels) {
     frontAxle.rotation.x += travelled / FRONT_AXLE.radius;
     rearAxle.rotation.x += travelled / REAR_AXLE.radius;
 
-    // The cart rolls out of the bend while the shopper hangs into it
+    // Cart and shopper hang into the bend together, so that even a small picture shows a drift that is meant
     const lean = slip / DRIFT.slipRad;
     const wobble = ((racer.wobbleTimer ?? 0) / RAM.wobbleSec) * Math.sin(clock * 38) * 0.24;
-    body.rotation.z = -lean * 0.07 + wobble;
+    body.rotation.z = lean * BODY_LEAN + wobble;
     body.position.y = Math.abs(Math.sin(clock * 17)) * Math.min(0.025, (racer.speed ?? 0) * 0.0012);
     shopper.updatePose(racer, step, lean * 0.6);
     pile.update(racer.basket?.items ?? [], step);

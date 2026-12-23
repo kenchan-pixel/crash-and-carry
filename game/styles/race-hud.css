@@ -163,10 +163,11 @@
 
 /* Drift pips sit on the left shoulder of the sum, clear of the cart. */
 .drift-meter { position: absolute; right: calc(50% + 11rem); bottom: 12.2rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem; }
-.drift-pip { position: relative; width: 3.4rem; height: 1.8rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
+.drift-pip { position: relative; width: 4rem; height: 2.4rem; background: var(--paper-light); border: 0.3rem solid var(--ink); }
 .drift-pip i { position: absolute; inset: 0; transform-origin: left; background: var(--mustard); }
-.drift-meter[data-tier='2'] i { background: var(--orange); }
-.drift-meter[data-tier='3'] i { background: var(--tomato); }
+.drift-meter[data-tier='0'] i { background: var(--ink); }
+.drift-meter[data-tier='2'] i { background: var(--tomato); }
+.drift-meter[data-tier='3'] i { background: var(--teal); }
 
 /* Every card along the bottom edge hangs from this line; a caption band below the picture lifts them all. */
 #hud-root, #touch-root { bottom: var(--below-hud, 0px); }
