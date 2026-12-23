@@ -1,8 +1,8 @@
-// Multi-mode 3D camera controller for CRASH & CARRY:
-// title scenic orbit, starting grid framing, load/boost/wall-safe race chase, & finish reverse hero.
+// Where the shopper sees the race from: the line-up behind the title, the grid, the ride behind the cart
+// with everything that makes it feel fast, and the hero shot at the till.
 
 import * as THREE from 'three';
-import { CAMERA } from './tuning.js';
+import { CAMERA, CART } from './tuning.js';
 import { getBasketLoad } from './cart-load.js';
 
 function getRacerLoad(racer) {
@@ -10,6 +10,16 @@ function getRacerLoad(racer) {
   if (typeof racer.load === 'number') return racer.load;
   if (racer.basket) return getBasketLoad(racer.basket);
   return 0;
+}
+
+const wrapAngle = (rad) => Math.atan2(Math.sin(rad), Math.cos(rad));
+
+// What the ride behind the cart remembers from frame to frame.
+function createRide() {
+  return {
+    x: 0, z: 0, yaw: 0, lateral: 0, tall: 0, shelfX: 0, shelfZ: 0, kick: 0, pullBack: 0, lastBoost: 0,
+    jolt: 0, clock: 0, wasSpinning: false, wasWobbling: false, wasOnShelf: false,
+  };
 }
 
 export function createChaseCamera(camera) {
@@ -22,9 +32,12 @@ export function createChaseCamera(camera) {
   let targetFov = CAMERA.baseFov;
   let titleClock = 0;
   let finishClock = 0;
-  let smoothLateral = 0;
+  let lastMode = 'title';
+  const ride = createRide();
+  const glidePos = new THREE.Vector3();
+  const glideLook = new THREE.Vector3();
 
-  function computeTarget(mode, playerRacer, circuit, dt, reducedMotion, snap) {
+  function frameTheScene(mode, playerRacer, circuit, dt, reducedMotion, snap) {
     if (mode === 'title') {
       // Low in front of the starting grid, all eight carts grinning at the shopper. The flyer covers
       // the left half of the screen, so aim to the left of the carts to seat them in the right half.
@@ -108,53 +121,80 @@ export function createChaseCamera(camera) {
       targetFov = CAMERA.finishFov;
       return;
     }
+  }
 
-    // Default: mode === 'race'
-    const load = getRacerLoad(playerRacer);
-    const tallBonus = load >= CAMERA.tallStackThreshold ? CAMERA.tallStackHeightBonus : 0;
-    const driftDir = playerRacer?.drift?.active ? playerRacer.drift.direction : 0;
-    const desiredLateral = reducedMotion ? 0 : driftDir * CAMERA.driftLateralShift;
-    if (snap) {
-      smoothLateral = desiredLateral;
-    } else {
-      smoothLateral += (desiredLateral - smoothLateral) * Math.min(1, dt * 6);
-    }
+  // Rides behind the way the cart TRAVELS, not behind its nose: in a drift the shopper sees the flank of the
+  // cart while the aisle keeps streaming towards them.
+  function rideBehind(racer, circuit, dt, reducedMotion, snap) {
+    const { x, z, heading, speed, drift } = racer;
+    const ease = (from, to, perSec) => (snap ? to : from + (to - from) * (1 - Math.exp(-perSec * dt)));
+    const pace = Math.max(0, Math.min(1, speed / CART.baseTopSpeed));
+    const boost = Math.min(1, drift.boostBonus / CAMERA.fullBoost);
 
-    let backDist = CAMERA.chaseBack;
-    let camX = px - fwdX * backDist + rightX * smoothLateral;
-    let camZ = pz - fwdZ * backDist + rightZ * smoothLateral;
+    // Look a little into the bend, where the cart will be in a moment
+    const turn = racer.spinTimer > 0 ? 0 : drift.turnRate;
+    const wantedYaw = heading - turn * CAMERA.lookIntoBendSec;
+    ride.yaw = snap ? wantedYaw : ride.yaw + wrapAngle(wantedYaw - ride.yaw) * (1 - Math.exp(-CAMERA.yawPerSec * dt));
 
-    // Gently pull camera in & inside wall margin so it never clips behind shelves. In the EXPRESS lane
-    // the cart itself is past the shelves, so the camera follows it there.
-    const offAisle = Math.abs(playerRacer?.lateralOffset ?? 0) > (circuit?.spline?.sampleAtS(playerRacer.trackS).halfWidth ?? Infinity);
-    if (circuit?.spline && !offAisle) {
-      const proj = circuit.spline.projectPoint(camX, camZ, playerRacer?.trackS ?? null);
-      const safeHalf = Math.max(2.6, proj.frame.halfWidth - 1.15);
-      if (Math.abs(proj.lateral) > safeHalf) {
-        const excess = Math.abs(proj.lateral) - safeHalf;
-        backDist = Math.max(4.4, CAMERA.chaseBack - excess * 0.85);
-        camX = px - fwdX * backDist + rightX * smoothLateral;
-        camZ = pz - fwdZ * backDist + rightZ * smoothLateral;
+    if (boost > ride.lastBoost + 0.2 && !reducedMotion) ride.kick = 1;
+    ride.lastBoost = boost;
+    ride.kick = ease(ride.kick, 0, 2.6);
+    ride.pullBack = ease(ride.pullBack, ride.kick * CAMERA.boostPullBack, 12);
+    ride.lateral = ease(ride.lateral, reducedMotion ? 0 : drift.direction * CAMERA.driftLateralShift, 6);
+    ride.tall = ease(ride.tall, getRacerLoad(racer) >= CAMERA.tallStackThreshold ? CAMERA.tallStackHeightBonus : 0, 4);
 
-        const proj2 = circuit.spline.projectPoint(camX, camZ, playerRacer?.trackS ?? null);
-        const safeHalf2 = Math.max(2.6, proj2.frame.halfWidth - 1.0);
-        if (Math.abs(proj2.lateral) > safeHalf2) {
-          const clamped = Math.sign(proj2.lateral) * safeHalf2;
-          camX = proj2.frame.x + proj2.frame.rightX * clamped;
-          camZ = proj2.frame.z + proj2.frame.rightZ * clamped;
-        }
-      }
-    }
-
-    targetPos.set(camX, CAMERA.chaseHeight + tallBonus, camZ);
+    const [fwdX, fwdZ] = [Math.sin(ride.yaw), Math.cos(ride.yaw)];
+    const [rightX, rightZ] = [-fwdZ, fwdX];
+    const back = CAMERA.chaseBack + CAMERA.speedBack * pace + ride.pullBack;
+    targetPos.set(x - fwdX * back + rightX * ride.lateral, CAMERA.chaseHeight + ride.tall, z - fwdZ * back + rightZ * ride.lateral);
     targetLook.set(
-      px + fwdX * CAMERA.chaseLookAhead + rightX * (smoothLateral * 0.55),
-      1.35 + tallBonus * 0.45,
-      pz + fwdZ * CAMERA.chaseLookAhead + rightZ * (smoothLateral * 0.55)
+      x + fwdX * CAMERA.chaseLookAhead + rightX * ride.lateral * 0.5,
+      CAMERA.lookHeight + ride.tall * 0.45,
+      z + fwdZ * CAMERA.chaseLookAhead + rightZ * ride.lateral * 0.5
     );
+    keepOffShelves(racer, circuit, ease);
 
-    const boosting = (playerRacer?.drift?.boostTimer ?? 0) > 0;
-    targetFov = !reducedMotion && boosting ? CAMERA.boostFov : CAMERA.baseFov;
+    const speedFov = CAMERA.baseFov + (CAMERA.topSpeedFov - CAMERA.baseFov) * pace ** 1.6;
+    targetFov = reducedMotion ? CAMERA.calmFov : speedFov + (CAMERA.boostFov - CAMERA.topSpeedFov) * boost;
+    shake(racer, pace, boost, dt, reducedMotion || snap);
+  }
+
+  // In the EXPRESS lane the cart itself is past the shelves, so the camera follows it there.
+  function keepOffShelves(racer, circuit, ease) {
+    const { spline } = circuit;
+    let [shiftX, shiftZ] = [0, 0];
+    if (Math.abs(racer.lateralOffset) <= spline.sampleAtS(racer.trackS).halfWidth) {
+      const { lateral, frame } = spline.projectPoint(targetPos.x, targetPos.z, racer.trackS);
+      const room = Math.max(2.6, frame.halfWidth - 1.0);
+      const over = Math.sign(lateral) * Math.max(0, Math.abs(lateral) - room);
+      [shiftX, shiftZ] = [-frame.rightX * over, -frame.rightZ * over];
+    }
+    ride.shelfX = ease(ride.shelfX, shiftX, 12);
+    ride.shelfZ = ease(ride.shelfZ, shiftZ, 12);
+    targetPos.x += ride.shelfX;
+    targetPos.z += ride.shelfZ;
+  }
+
+  // A fine buzz near top speed and a real jolt when something hits the cart.
+  function shake(racer, pace, boost, dt, calm) {
+    const isSpinning = racer.spinTimer > 0;
+    const isWobbling = racer.wobbleTimer > 0;
+    if (isSpinning && !ride.wasSpinning) ride.jolt = 1;
+    else if (isWobbling && !ride.wasWobbling) ride.jolt = 0.7;
+    else if (racer.touchingWall && !ride.wasOnShelf) ride.jolt = Math.max(ride.jolt, 0.3 * pace);
+    ride.wasSpinning = isSpinning;
+    ride.wasWobbling = isWobbling;
+    ride.wasOnShelf = racer.touchingWall;
+    ride.clock += dt;
+    ride.jolt *= Math.exp(-7 * dt);
+    if (calm) return;
+    const buzz = CAMERA.speedBuzz * Math.max(0, pace - 0.75) * 4 * (1 + boost);
+    const up = Math.sin(ride.clock * 71) * buzz + Math.sin(ride.clock * 52) * ride.jolt * CAMERA.jolt;
+    const sideways = Math.sin(ride.clock * 43 + 1) * ride.jolt * CAMERA.jolt;
+    targetPos.y += up;
+    targetLook.y += up * 0.4 - Math.sin(ride.clock * 47) * ride.jolt * CAMERA.jolt * 1.4;
+    targetPos.x += Math.cos(ride.yaw) * sideways;
+    targetPos.z -= Math.sin(ride.yaw) * sideways;
   }
 
   function applyCamera() {
@@ -168,7 +208,10 @@ export function createChaseCamera(camera) {
 
   function snapTo(mode, playerRacer, circuit) {
     finishClock = 0;
-    computeTarget(mode, playerRacer, circuit, 0, false, true);
+    Object.assign(ride, createRide());
+    if (mode === 'race') rideBehind(playerRacer, circuit, 0, false, true);
+    else frameTheScene(mode, playerRacer, circuit, 0, false, true);
+    lastMode = mode;
     currentPos.copy(targetPos);
     currentLook.copy(targetLook);
     currentFov = targetFov;
@@ -177,14 +220,27 @@ export function createChaseCamera(camera) {
 
   function update(mode, playerRacer, circuit, dt = 1 / 60, reducedMotion = false) {
     const safeDt = Math.min(0.1, Math.max(0, dt));
-    computeTarget(mode, playerRacer, circuit, safeDt, reducedMotion, false);
-
-    const posAlpha = 1 - Math.exp(-(mode === 'race' ? 9.5 : 4.5) * safeDt);
-    const lookAlpha = 1 - Math.exp(-(mode === 'race' ? 12.0 : 5.5) * safeDt);
-    const fovAlpha = 1 - Math.exp(-6.5 * safeDt);
-
-    currentPos.lerp(targetPos, posAlpha);
-    currentLook.lerp(targetLook, lookAlpha);
+    const fovAlpha = 1 - Math.exp(-(targetFov > currentFov ? 7 : 3.5) * safeDt);
+    if (mode === 'race') {
+      const jumped = Math.hypot(playerRacer.x - ride.x, playerRacer.z - ride.z) > CAMERA.jumpMetres;
+      const isNewView = lastMode !== 'race';
+      rideBehind(playerRacer, circuit, safeDt, reducedMotion, isNewView);
+      // Coming from another view, or after a cart was put back on the road, glide over instead of cutting.
+      if (isNewView || jumped) {
+        glidePos.copy(currentPos).sub(targetPos);
+        glideLook.copy(currentLook).sub(targetLook);
+      }
+      const fade = Math.exp(-CAMERA.glidePerSec * safeDt);
+      currentPos.copy(targetPos).add(glidePos.multiplyScalar(fade));
+      currentLook.copy(targetLook).add(glideLook.multiplyScalar(fade));
+      ride.x = playerRacer.x;
+      ride.z = playerRacer.z;
+    } else {
+      frameTheScene(mode, playerRacer, circuit, safeDt, reducedMotion, false);
+      currentPos.lerp(targetPos, 1 - Math.exp(-4.5 * safeDt));
+      currentLook.lerp(targetLook, 1 - Math.exp(-5.5 * safeDt));
+    }
+    lastMode = mode;
     currentFov += (targetFov - currentFov) * fovAlpha;
     applyCamera();
   }

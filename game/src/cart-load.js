@@ -78,12 +78,18 @@ export function computeLoadPerformance(load) {
   const topSpeed = CART.baseTopSpeed * (1 - load * CART.speedPenaltyPerLoad);
   const zeroToTopSec = CART.emptyZeroToTopSec + load * CART.accelPenaltyPerLoadSec;
   const accelRate = topSpeed / zeroToTopSec;
-  const turnRate = CART.baseTurnRate * (1 - load * CART.turnPenaltyPerLoad);
+  const grip = 1 - load * CART.turnPenaltyPerLoad;
   return {
     load,
     topSpeed,
     zeroToTopSec,
     accelRate,
-    turnRate,
+    grip,
   };
+}
+
+// rad/s at full lock: a cart bites at walking pace and sweeps a wide arc at top speed.
+export function computeTurnRate(speed, grip) {
+  const share = Math.max(0, (Math.abs(speed) - CART.fullBiteSpeed) / (CART.baseTopSpeed - CART.fullBiteSpeed));
+  return Math.max(CART.leastTurnRate, CART.slowTurnRate + (CART.fastTurnRate - CART.slowTurnRate) * share) * grip;
 }

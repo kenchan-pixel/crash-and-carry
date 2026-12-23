@@ -3,7 +3,7 @@
 // Cooking Oil = rear oil slick, Toilet Paper = trailing slowdown ribbon,
 // Vacuum = every loose good within reach flies into the cart for a few seconds.
 
-import { CART, DRIFT, GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
+import { CART, GOODS_CATALOG, SPIN_AND_DROP } from './tuning.js';
 import { popTopItem, getGoodPrice } from './cart-load.js';
 import { applyBoost } from './drift-boost.js';
 
@@ -62,7 +62,7 @@ export function useTopGoodAsItem(racer, itemWorld) {
   }
 
   if (item.goodId === 'soda') {
-    applyBoost(racer.drift, spec.boostDuration, DRIFT.boostSpeedBonus);
+    applyBoost(racer.drift, spec.boostDuration, spec.boostSpeed);
     return {
       type: 'item-used',
       goodId: 'soda',

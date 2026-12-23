@@ -29,7 +29,7 @@ import { createPushState, beginStartPush, stepPushMechanic } from '../game/src/p
 import { applyStampUpgrade, getStampCardView } from '../game/src/stamp-card.js';
 import { computeCartUpgradeMods } from '../game/src/cart-upgrades.js';
 
-test('basket load enforces 0..20 cap and exact speed/accel penalties', () => {
+test('a basket holds 20 load, and every bit of it costs speed', () => {
   const basket = createBasket(CART.loadCap);
   assert.equal(getBasketLoad(basket), 0);
 
@@ -47,9 +47,10 @@ test('basket load enforces 0..20 cap and exact speed/accel penalties', () => {
 
   const emptyPerf = computeLoadPerformance(0);
   const fullPerf = computeLoadPerformance(20);
-  assert.equal(emptyPerf.zeroToTopSec, 2.4);
-  assert.equal(fullPerf.zeroToTopSec, 3.4);
-  assert.ok(Math.abs(fullPerf.topSpeed / emptyPerf.topSpeed - 0.94) < 1e-6);
+  assert.equal(emptyPerf.zeroToTopSec, 1.6);
+  assert.ok(Math.abs(fullPerf.zeroToTopSec - 3.2) < 1e-9);
+  assert.equal(emptyPerf.topSpeed, 30);
+  assert.ok(Math.abs(fullPerf.topSpeed - 23) < 1e-9);
 });
 
 test('three consecutive watermelons spin target exactly once and TV shield blocks hit', () => {
@@ -146,7 +147,7 @@ test('deterministic 2-run simulation matches identically and conserves every goo
   assert.deepEqual(a, b);
 });
 
-test('full 3-lap headless bot race completes cleanly in ~95-130s with zero stuck carts', () => {
+test('three laps of Fresh Hall are run in one to two minutes, by winners of every kind', () => {
   const circuit = createFreshHallCircuit();
   assert.ok(
     circuit.totalLength >= 595 && circuit.totalLength <= 635,
@@ -164,7 +165,7 @@ test('full 3-lap headless bot race completes cleanly in ~95-130s with zero stuck
     }
     assert.equal(sim.state.phase, 'finished', `Race seed ${s} did not finish within 180s`);
     assert.ok(
-      sim.state.raceElapsedSec >= 75 && sim.state.raceElapsedSec <= 155,
+      sim.state.raceElapsedSec >= 58 && sim.state.raceElapsedSec <= 120,
       `Race time ${sim.state.raceElapsedSec.toFixed(1)}s out of sane 3-lap bounds`
     );
     const cons = sim.checkConservation();
