@@ -40,10 +40,10 @@ export function subtotalLine({ goodsValue, neededToStay }) {
   return row(neededToStay ? `GOODS · ${dollars(neededToStay)} NEEDED TO STAY` : 'GOODS', dollars(goodsValue), 'is-subtotal');
 }
 
-// "0.08S" when the player crossed first, otherwise null.
+// "0.08S" when the player crossed first and somebody else made it before the gate closed, otherwise null.
 export function winningMargin({ finishOrder, standings, timedOut, outAfterLap }) {
   const [winner, chaser] = [1, 2].map((order) => standings?.find((shopper) => shopper.finishOrder === order));
-  return finishOrder === 1 && !timedOut && !outAfterLap && chaser ? `${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : null;
+  return finishOrder === 1 && !timedOut && !outAfterLap && chaser && !chaser.timedOut ? `${(chaser.finishTime - winner.finishTime).toFixed(2)}S` : null;
 }
 
 export function multiplierLine({ finishOrder, multiplier, standings, timedOut, outAfterLap }) {

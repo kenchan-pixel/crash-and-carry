@@ -45,7 +45,7 @@ Around them: stamps that buy cart parts, twelve shopping list goals, and a goods
 | --- | --- |
 | W A S D or arrows | drive and steer; tap W on the beat to push off |
 | Space or Shift | hop on at the start, then hold to drift |
-| E or click | throw the top good; with S held, throw it behind you |
+| E or click | throw the top good; with S held, a melon or turkey rolls behind you |
 | F | pop the bottle for a boost |
 | Q or wheel | swap to another good |
 | H | horn |

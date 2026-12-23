@@ -128,7 +128,8 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     const [place, suffix] = sticker(data);
     print(parts.place, place);
     print(parts.suffix, suffix);
-    const margin = data.trial || data.diploma ? null : winningMargin(data);
+    // The first across can still pay less than others: a margin belongs only beside a first place.
+    const margin = data.rank === 1 && !data.trial && !data.diploma ? winningMargin(data) : null;
     parts.margin.hidden = !margin;
     print(parts.margin, `BY ${margin}`);
     print(parts.next, nextButtonLabel(data));

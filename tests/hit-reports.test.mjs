@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createItemWorld } from '../game/src/goods-as-items.js';
 import { reportHit } from '../game/src/hit-reports.js';
+import { winningMargin } from '../game/src/receipt-lines.js';
+import { stepItemWorld } from '../game/src/thrown-hazards.js';
 import { GOODS_CATALOG } from '../game/src/tuning.js';
 
 const player = { id: 'kit', name: 'KIT', isPlayer: true };
@@ -29,4 +32,24 @@ test('hits between rivals, and other events, say nothing', () => {
 
 test('every good says in one line what throwing it does', () => {
   for (const { id, does } of Object.values(GOODS_CATALOG)) assert.ok(does.length > 10 && does.length <= 42, `${id}: ${does}`);
+});
+
+test('a shield that stops oil, flour or toilet roll names the shopper who threw it', () => {
+  const circuit = { spline: null };
+  const cart = (id, z) => ({ id, name: id, x: 0, z, heading: 0, invulnTimer: 0, hitIds: new Set(), shieldActive: id === 'gus' });
+  for (const kind of ['oil', 'flour', 'tp']) {
+    const world = createItemWorld();
+    const racers = [cart('kit', 0), cart('gus', -4.2)];
+    if (kind === 'tp') world.trails.push({ ownerId: 'kit', ttl: 1, hitIds: new Set() });
+    else world.slicks.push({ kind, ownerId: 'kit', x: 0, z: -4.2, radius: 1, ttl: 1, graceTimer: 1, hitIds: new Set() });
+    const block = stepItemWorld(world, racers, circuit, 1 / 60, () => null).find(({ type }) => type === 'shield-block');
+    assert.equal(block.attackerId, 'kit', kind);
+  }
+});
+
+test('the winning margin is a gap between two carts that both reached the till', () => {
+  const row = (finishOrder, finishTime, timedOut = false) => ({ finishOrder, finishTime, timedOut });
+  assert.equal(winningMargin({ finishOrder: 1, standings: [row(2, 90.5), row(1, 90.42)] }), '0.08S');
+  assert.equal(winningMargin({ finishOrder: 1, standings: [row(1, 90), row(2, 120, true)] }), null);
+  assert.equal(winningMargin({ finishOrder: 2, standings: [row(1, 90), row(2, 91)] }), null);
 });

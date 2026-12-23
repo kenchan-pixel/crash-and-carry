@@ -62,16 +62,22 @@ export function createLastBasket() {
     state.lastBasket = { round: 1, countStartedAt: null, knockedOut: [], warnedRound: 0 };
   }
 
-  // One dollar more than the lightest basket that may stay.
-  const worthToStay = (state) => getBasketValue(lowestBaskets(state.racers)[LAST_BASKET.cartsOutPerCount].basket) + 1;
+  // What a cart that would go home must be worth to stay: as much as the lightest basket that is safe,
+  // and a dollar more unless it is further along than that cart, because then it wins the tie.
+  function worthToStay(state, racer) {
+    const lightestSafe = lowestBaskets(state.racers)[LAST_BASKET.cartsOutPerCount];
+    return getBasketValue(lightestSafe.basket) + (racer.totalProgress > lightestSafe.totalProgress ? 0 : 1);
+  }
 
   // Once a lap, so that nobody is sent home without having heard why.
   function warnPlayer(state) {
     const { lastBasket: count, player, circuit } = state;
     if (count.warnedRound === count.round || player.finished || player.lap !== count.round) return;
-    if (player.trackS < circuit.spline.totalLength * LAST_BASKET.warnAfter || !cartsInDanger(state.racers).includes(player)) return;
+    // Distance raced, not the spot on the track: a cart rolling back over the line at the start stands near its end.
+    const warnFrom = circuit.spline.totalLength * (count.round - 1 + LAST_BASKET.warnAfter);
+    if (player.totalProgress < warnFrom || !cartsInDanger(state.racers).includes(player)) return;
     count.warnedRound = count.round;
-    state.eventsQueue.push({ type: 'basket-in-danger', round: count.round, needs: worthToStay(state) - getBasketValue(player.basket) });
+    state.eventsQueue.push({ type: 'basket-in-danger', round: count.round, needs: worthToStay(state, player) - getBasketValue(player.basket) });
   }
 
   function afterTick(state) {
@@ -91,13 +97,12 @@ export function createLastBasket() {
   function sendHomeLowest(state) {
     const count = state.lastBasket;
     const out = cartsInDanger(state.racers);
-    const neededToStay = worthToStay(state);
+    for (const racer of out) racer.neededToStay = worthToStay(state, racer);
     for (const racer of out) {
       const place = state.racers.length;
       parkForGood(racer);
       racer.finished = true;
       racer.outAfterLap = count.round;
-      racer.neededToStay = neededToStay;
       racer.finishTime = state.raceElapsedSec;
       racer.finishOrder = place;
       racer.liveRank = place;
@@ -146,7 +151,7 @@ export function createLastBasket() {
     const isInDanger = order.indexOf(player) < LAST_BASKET.cartsOutPerCount;
     fields.lastBasket.playerInDanger = isInDanger;
     if (isInDanger) {
-      fields.gapText = `NEED $${worthToStay(state) - playerValue} MORE`;
+      fields.gapText = `NEED $${worthToStay(state, player) - playerValue} MORE`;
     } else {
       const lead = playerValue - getBasketValue(order[LAST_BASKET.cartsOutPerCount - 1].basket);
       fields.gapText = lead > 0 ? `SAFE BY $${lead}` : 'TIED: STAY AHEAD';

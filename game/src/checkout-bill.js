@@ -19,6 +19,7 @@ export function writeBill(state, circuit, houseRules, progressBefore = { totalSt
     totalDue: r.finalTotalDue,
     finishTime: r.finishTime,
     finishOrder: r.finishOrder,
+    timedOut: r.timedOut,
   }));
   const standings = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
   const playerStanding = standings.find((s) => s.isPlayer) ?? standings[0];

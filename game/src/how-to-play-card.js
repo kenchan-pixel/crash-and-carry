@@ -12,7 +12,7 @@ function listKeys(bindings) {
   return [
     [`${go} ${key('left')} ${key('brake')} ${key('right')}`, 'DRIVE, STEER, BRAKE'], [`HOLD ${drift}`, 'DRIFT, LET GO TO SHOOT OUT'],
     [key('boost'), 'POP THE BOTTLE: BOOST'], [`${key('throw')} / CLICK`, 'THROW THE TOP GOOD'],
-    [`${key('swap')} / WHEEL`, 'SWAP TO ANOTHER GOOD'], [`${key('brake')} + ${key('throw')}`, 'THROW BEHIND YOU'],
+    [`${key('swap')} / WHEEL`, 'SWAP TO ANOTHER GOOD'], [`${key('brake')} + ${key('throw')}`, 'MELON OR TURKEY: BEHIND YOU'],
     [`${key('pause')}  ${key('restart')}`, 'PAUSE, RESTART'], [key('horn'), 'HORN'],
   ];
 }
@@ -20,7 +20,7 @@ function listKeys(bindings) {
 const THUMB_PADS = [
   ['ARROWS', 'STEER (THE CART DRIVES ITSELF)'], ['HOLD DRIFT', 'DRIFT, LET GO TO SHOOT OUT'],
   ['BOOST', 'POP THE BOTTLE FOR SPEED'], ['THROW', 'THROW THE TOP GOOD'],
-  ['TAP THE GOODS CARD', 'SWAP TO ANOTHER GOOD'], ['PULL THROW DOWN', 'THROW BEHIND YOU'],
+  ['TAP THE GOODS CARD', 'SWAP TO ANOTHER GOOD'], ['PULL THROW DOWN', 'MELON OR TURKEY: BEHIND YOU'],
 ];
 
 const goodUse = ({ id, shortLabel, does }) => `<li>${goodsPicture(id)}<span><b>${shortLabel}</b> ${does}</span></li>`;
