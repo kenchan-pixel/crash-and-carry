@@ -1,7 +1,8 @@
 // Title screen: the front page of this week's STACKLEBY flyer.
 
 import { CIRCUIT_LIST } from './circuits/index.js';
-import { CUP_SCHEDULE } from './cup-progress.js';
+import { CUP_SCHEDULE, STORE_CUP } from './cup-progress.js';
+import { departmentOf } from './circuits/departments.js';
 import { getAlbumSummary } from './goods-album.js';
 import { goodsPicture } from './goods-pictures.js';
 import { THROW_EFFECTS } from './next-item-card.js';
@@ -71,10 +72,16 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     print(parts.timeTrialNote, `3 LAPS ALONE · ${best ? `BEST ${stopwatch(best.time)}` : 'NO TIME YET'}`);
   }
 
+  function isCupRunning() {
+    const { cup } = progress.load();
+    return cup.active && !cup.finished;
+  }
+
   function showRecords() {
     const { cup, album, bestTotalDue } = progress.load();
-    const cupRunning = cup.active && !cup.finished;
-    print(parts.cupNote, cupRunning ? `CONTINUE RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
+    const cupRunning = isCupRunning();
+    const cupName = cup.cupId === STORE_CUP ? 'CONTINUE' : departmentOf(cup.cupId).name;
+    print(parts.cupNote, cupRunning ? `${cupName} RACE ${cup.raceIndex + 1} OF ${CUP_SCHEDULE.length}` : 'WIN THE MOST POINTS');
     parts.newCup.hidden = !cupRunning;
     const { unlockedCount, totalCount } = getAlbumSummary(album);
     print(parts.album, `${unlockedCount}/${totalCount}`);
@@ -86,7 +93,7 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   parts.start.addEventListener('click', start);
   parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
   parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
-  parts.cup.addEventListener('click', () => onCup({ reset: false }));
+  parts.cup.addEventListener('click', () => onCup({ cupId: isCupRunning() ? null : STORE_CUP }));
   parts.newCup.addEventListener('click', () => onCup({ reset: true }));
   parts.reverse.addEventListener('click', () => { reverse = !reverse; showChoice(); });
   for (const link of root.querySelectorAll('[data-card]')) {

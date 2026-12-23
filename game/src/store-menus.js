@@ -65,6 +65,7 @@ export function createStoreMenus({ titleRoot, pauseRoot, settingsRoot, callbacks
       </div>`;
     card.wire?.(settingsRoot.querySelector('.counter-body'), {
       playerSettings: settings, shopperProgress: progress, onPrizeChange: callbacks.onPrizeChange, onPickTrack,
+      onPlayCup: (cupId) => leaveMenu(() => callbacks.onPlayCup({ cupId })),
     });
     const back = settingsRoot.querySelector('[data-action="back"]');
     back.addEventListener('click', closeCard);

@@ -88,7 +88,7 @@ const ui = createStoreMenus({
   settingsRoot,
   callbacks: {
     onPlayRace: (opts) => startQuickRace(opts),
-    onPlayCup: (opts) => startCupRace(Boolean(opts?.reset)),
+    onPlayCup: startCupRace,
     onResume: () => resumeRace(),
     onRestart: () => startFreshRace(currentSeed),
     onMainMenu: () => returnToTitle(),
@@ -216,12 +216,13 @@ function startQuickRace(opts = {}) {
   startFreshRace();
 }
 
-function startCupRace(resetCup = false) {
+// Goes on with the Cup that is running, unless the shopper asks for a new one or for another department's.
+function startCupRace({ reset = false, cupId = null } = {}) {
   currentRaceMode = 'cup';
   const prog = ui.loadProgress();
   let cup = prog.cup;
-  if (resetCup || !cup || !cup.active || cup.finished) {
-    cup = { ...createCupState(), active: true };
+  if (reset || !cup?.active || cup.finished || (cupId && cup.cupId !== cupId)) {
+    cup = { ...createCupState(cupId ?? (reset ? undefined : cup?.cupId)), active: true };
     ui.saveProgress({ cup });
   }
   const ev = getCurrentCupEvent(cup);
@@ -237,7 +238,7 @@ function leaveReplay() {
 
 function continueFromReceipt() {
   if (replayReq) return leaveReplay();
-  if (currentRaceMode === 'cup') startCupRace(false);
+  if (currentRaceMode === 'cup') startCupRace();
   else startFreshRace();
 }
 

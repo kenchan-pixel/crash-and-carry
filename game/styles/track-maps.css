@@ -44,13 +44,15 @@
 .directory-head p b { font-family: var(--font-display); font-weight: 400; font-size: 2.9rem; color: var(--tomato); }
 
 .directory-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 13.6rem repeat(5, 1fr); gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 0; background: var(--dept); }
-.directory-row h2 { display: flex; flex-direction: column; justify-content: center; gap: 0.7rem; margin: 0; padding-left: 1.4rem; color: var(--dept-lettering); font-family: var(--font-display); font-weight: 400; font-size: 2.35rem; line-height: 0.95; }
+.directory-label { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.1rem; padding-left: 1.4rem; }
+.directory-row h2 { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; color: var(--dept-lettering); font-family: var(--font-display); font-weight: 400; font-size: 2.35rem; line-height: 0.95; }
 .directory-row h2 small { font-family: var(--font-body); font-weight: 800; font-size: 1.6rem; line-height: 1; }
+.directory-cup { appearance: none; cursor: pointer; padding: 0.6rem 0.8rem; background: var(--paper); color: var(--ink); border: 0.3rem dashed var(--ink); font-family: var(--font-body); font-weight: 800; font-size: 1.6rem; line-height: 1; text-transform: uppercase; white-space: nowrap; }
 .directory-tile { appearance: none; cursor: pointer; position: relative; display: flex; align-items: center; min-width: 0; min-height: 0; padding: 0; background: var(--paper); color: var(--ink); border: 0.3rem solid var(--ink); font-family: var(--font-body); font-weight: 800; text-align: left; text-transform: uppercase; }
 .directory-tile .track-map { flex: none; width: calc(100% - 8.9rem); height: 100%; }
 .tile-words { display: flex; flex-direction: column; gap: 0.5rem; line-height: 0.95; white-space: nowrap; }
 .tile-words b { font-size: 2rem; }
 .tile-words i { font-style: normal; font-size: 1.6rem; color: var(--tomato); }
 .directory-tile em { position: absolute; right: -0.6rem; top: -0.6rem; padding: 0.4rem 0.7rem; background: var(--tomato); color: var(--paper); border: 0.3rem solid var(--ink); font-style: normal; font-size: 1.4rem; line-height: 1; transform: rotate(4deg); }
-.directory-tile:hover { background: var(--gold); }
-.directory-tile:focus-visible { z-index: 1; outline: 0.5rem solid var(--gold); outline-offset: 0; }
+.directory-tile:hover, .directory-cup:hover { background: var(--gold); }
+.directory-tile:focus-visible, .directory-cup:focus-visible { z-index: 1; outline: 0.5rem solid var(--gold); outline-offset: 0; }
