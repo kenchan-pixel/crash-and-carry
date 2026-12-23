@@ -13,8 +13,9 @@ export const CONTROLS = Object.freeze([
   { id: 'restart', label: 'RESTART', usualKeys: ['KeyR'] },
 ]);
 
-// Escape always pauses and leaves menus; the others belong to the browser or the operating system.
-const NOT_FOR_BINDING = /^(Escape|Tab|CapsLock|F\d+|Control.*|Alt.*|Meta.*|OS.*|ContextMenu|PrintScreen|Browser.*|Launch.*|Media.*|Audio.*|)$/;
+// The keys a shopper may choose. Escape always pauses and leaves menus; Tab, F keys, Ctrl and the like belong
+// to the browser or the operating system.
+const FOR_BINDING = /^(Key[A-Z]|Digit\d|Numpad(\d|Add|Subtract|Multiply|Divide|Decimal|Enter)|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Bracket(Left|Right)|Page(Up|Down)|Space|Enter|Backspace|Insert|Delete|Home|End|Semicolon|Quote|Comma|Period|Slash|Backslash|IntlBackslash|Minus|Equal|Backquote)$/;
 const KEY_NAMES = {
   ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Escape: 'ESC', ShiftLeft: 'L SHIFT', ShiftRight: 'R SHIFT',
   Backspace: 'BACKSP', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', IntlBackslash: '\\',
@@ -39,7 +40,7 @@ export function cleanBindings(raw) {
   for (const { id } of CONTROLS) {
     const keys = Array.isArray(raw?.[id]) ? raw[id] : [];
     for (const code of keys) {
-      const isAllowed = typeof code === 'string' && (!NOT_FOR_BINDING.test(code) || (code === 'Escape' && id === 'pause'));
+      const isAllowed = typeof code === 'string' && (FOR_BINDING.test(code) || (code === 'Escape' && id === 'pause'));
       if (!isAllowed || seen.has(code)) return usualBindings();
       seen.add(code);
     }
@@ -56,7 +57,7 @@ export function controlOfKey(bindings, code) {
 // Makes `code` the first key of a control. When another control loses it, that control gets the replaced
 // key in return. Answers { bindings, note }, the note being what to tell the shopper.
 export function bindKey(bindings, id, code) {
-  if (NOT_FOR_BINDING.test(code)) return { bindings, note: `${keyName(code) || 'THAT KEY'} CANNOT BE USED` };
+  if (!FOR_BINDING.test(code)) return { bindings, note: `${keyName(code) || 'THAT KEY'} CANNOT BE USED` };
   const next = Object.fromEntries(Object.entries(bindings).map(([control, keys]) => [control, [...keys]]));
   const owner = controlOfKey(bindings, code);
   const [replaced] = bindings[id];

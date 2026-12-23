@@ -15,6 +15,8 @@ export const SHOT_REPLAYS = Object.freeze({
   finish: Object.freeze({ circuitId: 'closing-bell', seed: 22, ticks: 9000 }),
 });
 
+const LONGEST_REPLAY_TICKS = 36000; // ten minutes
+
 // How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
 const DRIVER_STYLES = Object.freeze({
   cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false }),
@@ -141,14 +143,17 @@ export function parseReplayQuery(search = '') {
   const mode = params.get('replay');
   if (!mode) return null;
   const preset = SHOT_REPLAYS[mode] ?? SHOT_REPLAYS.cover;
-  const numberOr = (key, fallback) => (Number(params.get(key)) > 0 ? Number(params.get(key)) : fallback);
+  const wholeOr = (key, most, fallback) => {
+    const value = Number(params.get(key));
+    return Number.isInteger(value) && value > 0 && value <= most ? value : fallback;
+  };
   return {
     mode,
     circuitId: params.get('circuit') || preset.circuitId,
     reverse: params.get('reverse') === '1',
     rules: params.get('rules') || 'quick',
-    seed: numberOr('seed', preset.seed),
-    targetTicks: numberOr('ticks', preset.ticks),
+    seed: wholeOr('seed', 2 ** 32 - 1, preset.seed),
+    targetTicks: wholeOr('ticks', LONGEST_REPLAY_TICKS, preset.ticks),
   };
 }
 

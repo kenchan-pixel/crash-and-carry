@@ -23,7 +23,11 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
   }
 
   return function announce(events, sim) {
-    let prize = null;
+    const prizes = [];
+    const fileStamp = (goodId, variant) => {
+      const won = stampAlbum(goodId, variant);
+      if (won) prizes.push(won);
+    };
     for (const ev of events) {
       if (ev.type === 'countdown-beep') {
         audio.playCountdown(ev.step, ev.isGo);
@@ -47,7 +51,7 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if ((ev.type === 'pickup' || ev.type === 'pickup-dropped') && ev.isPlayer) {
         audio.playBeep(ev.price);
         learned.pickup = true;
-        prize ??= stampAlbum(ev.goodId, ev.golden ? 'golden' : 'normal');
+        fileStamp(ev.goodId, ev.golden ? 'golden' : 'normal');
         const spec = getGoodSpec(ev.goodId);
         hud.showToast(
           `${ev.golden ? 'GOLD ' : ''}${spec.label} +$${ev.price}`,
@@ -57,14 +61,14 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
       } else if (ev.type === 'basket-full' && ev.isPlayer) {
         audio.playBeep(6);
         hud.showToast(
-          `BASKET FULL ${sim.state.player.basket.capacity}/${sim.state.player.basket.capacity}!`,
+          `NO ROOM! LOAD ${getBasketLoad(sim.state.player.basket)}/${sim.state.player.basket.capacity}`,
           'THROW THE TOP ITEM TO MAKE ROOM',
           PALETTE.tomato
         );
       } else if (ev.type === 'item-used' && ev.isPlayer) {
         audio.playThrow(ev.goodId);
         learned.throwItem = true;
-        prize ??= stampAlbum(ev.goodId, 'hit');
+        fileStamp(ev.goodId, 'hit');
         hud.showToast(ev.label, `-$${ev.lostPrice} SPENT`, PALETTE.orange);
       } else if (ev.type === 'drift-boost' && ev.isPlayer) {
         audio.playBoost(ev.tier);
@@ -111,9 +115,9 @@ export function createRaceAnnouncer({ audio, hud, lapClock, learned, stampAlbum,
         hud.showToast('MELON AVALANCHE!', '8 FREE MELONS ON FLOOR', PALETTE.avocado);
       }
     }
-    if (prize) {
+    for (const prize of prizes) {
       audio.playLapChime(true);
-      hud.showToast(`${prize.label} WON!`, 'ALBUM PRIZE, ON FROM THE NEXT RACE', PALETTE.gold);
+      hud.showToast(`${prize.label} WON!`, prize.onceWon, PALETTE.gold);
     }
   };
 }

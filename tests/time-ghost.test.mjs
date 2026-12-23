@@ -106,7 +106,7 @@ test('best time, best lap and ghost are kept per department and direction', () =
   const times = createBestTimes(openStorage);
   const run = (time, lap, letter) => ({ time, lap, ghost: letter.repeat(16) });
   assert.equal(times.get('fresh-hall', false), null);
-  assert.deepEqual(times.file('fresh-hall', false, run(90, 29, 'A')), { before: null, isNewTime: true, isNewLap: true });
+  assert.deepEqual(times.file('fresh-hall', false, run(90, 29, 'A')), { before: null, isNewTime: true, isNewLap: true, isKept: true, hasGhost: true });
   times.file('fresh-hall', true, run(95, 31, 'B'));
   times.file('fresh-hall', false, run(92, 28, 'C')); // slower run, faster lap: the ghost stays
   assert.deepEqual(times.get('fresh-hall', false), run(90, 28, 'A'));

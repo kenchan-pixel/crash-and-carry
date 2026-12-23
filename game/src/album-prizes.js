@@ -3,9 +3,9 @@
 import { getAlbumSummary } from './goods-album.js';
 
 export const ALBUM_PRIZES = Object.freeze([
-  Object.freeze({ id: 'chromePaint', at: 8, label: 'CHROME PAINT', use: 'YOUR CART' }),
-  Object.freeze({ id: 'airHorn', at: 16, label: 'AIR HORN', use: 'YOUR HORN' }),
-  Object.freeze({ id: 'goldReceipt', at: 24, label: 'GOLD RECEIPT', use: 'YOUR TILL ROLL' }),
+  Object.freeze({ id: 'chromePaint', at: 8, label: 'CHROME PAINT', use: 'YOUR CART', onceWon: 'ALBUM PRIZE: ON YOUR CART NEXT RACE' }),
+  Object.freeze({ id: 'airHorn', at: 16, label: 'AIR HORN', use: 'YOUR HORN', onceWon: 'ALBUM PRIZE: HONK IT NOW' }),
+  Object.freeze({ id: 'goldReceipt', at: 24, label: 'GOLD RECEIPT', use: 'YOUR TILL ROLL', onceWon: 'ALBUM PRIZE: ON YOUR NEXT RECEIPT' }),
 ]);
 
 export function cleanPutAway(raw) {

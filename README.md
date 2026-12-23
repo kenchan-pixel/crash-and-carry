@@ -8,7 +8,7 @@
 
 **Play it:** https://kenchan-pixel.github.io/crash-and-carry/game/ (keyboard or phone in landscape)
 
-![Kit drifts a full cart past the EXPRESS lane on lap 2, fourth of eight](screenshots/01-drift-past-express-lane.jpg)
+![Kit drifts a nearly full cart past the EXPRESS lane on lap 2, fourth of eight](screenshots/01-drift-past-express-lane.jpg)
 
 ## One rule runs the race
 
@@ -41,9 +41,9 @@ Around them: stamps that buy cart parts, twelve shopping list goals, and a goods
 | Space or Shift | hop on at the start, then hold to drift |
 | E, F or click | throw the top good |
 | H | horn |
-| R, Esc | restart, pause; a pause ends with a 3-2-1 count |
+| R, Esc | restart, pause; a pause in mid-race ends with a 3-2-1 count |
 
-Every key can be changed in the settings, and the hints on screen follow.
+Every control can be given another key in the settings, and the hints on screen follow. Esc always pauses.
 
 ## Run it
 
@@ -73,10 +73,10 @@ The four screenshots are frames of real seeded races. `?replay=cover`, `grid`, `
 
 ## Credits & Third-Party Licenses
 
-- **Three.js** (`0.170.0`, `game/vendor/three.module.min.js`) — MIT License.
-- **Bowlby One** (`game/fonts/bowlby-one-latin-400.woff2`) — SIL Open Font License 1.1.
-- **Barlow Condensed** (`game/fonts/barlow-condensed-latin-700.woff2`, `800.woff2`) — SIL Open Font License 1.1.
-- **IBM Plex Mono** (`game/fonts/ibm-plex-mono-latin-600.woff2`) — SIL Open Font License 1.1.
+- **Three.js** (`0.170.0`, `game/vendor/three.module.min.js`) — MIT License, [full text](game/licences/three-js-mit.txt).
+- **Bowlby One** (`game/fonts/bowlby-one-latin-400.woff2`) — SIL Open Font License 1.1, [full text](game/licences/bowlby-one-ofl.txt).
+- **Barlow Condensed** (`game/fonts/barlow-condensed-latin-700.woff2`, `800.woff2`) — SIL Open Font License 1.1, [full text](game/licences/barlow-condensed-ofl.txt).
+- **IBM Plex Mono** (`game/fonts/ibm-plex-mono-latin-600.woff2`) — SIL Open Font License 1.1, [full text](game/licences/ibm-plex-mono-ofl.txt).
 - All game code, 3D procedural models, track geometry, 1970s print UI, and synthesized Web Audio are original works created for this competition.
 
 ## Disclosure
