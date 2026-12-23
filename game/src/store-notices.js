@@ -1,4 +1,4 @@
-// Announcements over the race: event notices, the DOORS OPEN countdown and first-race tips.
+// Announcements over the race: event notices, the card over the countdown and first-race tips.
 
 import { findParts, print } from './price-lettering.js';
 import { PALETTE } from './tuning.js';

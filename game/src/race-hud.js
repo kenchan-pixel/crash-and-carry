@@ -2,6 +2,7 @@
 
 import { createAisleMinimap } from './aisle-minimap.js';
 import { createCoachCard } from './coach-card.js';
+import { createCountdownBurst } from './countdown-burst.js';
 import { createDriftMeter } from './drift-meter.js';
 import { createLastBasketStrip } from './last-basket-strip.js';
 import { createLiveTotals } from './live-totals.js';
@@ -43,6 +44,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     <div class="till-corner" data-part="spreeTill" hidden></div>
     <div class="till-corner" data-part="trialClock" hidden></div>
     <div class="drift-meter paper-card" data-part="drift" hidden></div>
+    <div class="countdown-burst" data-part="burst" hidden></div>
     <div class="push-start paper-card torn-top" data-part="push" hidden></div>
     <div class="next-good-corner" data-part="next"></div>
     <div class="flyer-ribbon" data-part="ribbon"><b>CRASH &amp; CARRY</b><span>${RIBBON_TEXT}</span></div>
@@ -60,7 +62,8 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   const loadBar = createLoadBar(parts.load, keyFor);
   const totalDue = createTotalDueSum(parts.till);
   const drift = createDriftMeter(parts.drift);
-  const pushStart = createPushStartPrompt(parts.push, { touch, keyFor });
+  const pushStart = createPushStartPrompt(parts.push);
+  const countdownBurst = createCountdownBurst(parts.burst, { touch, keyFor });
   const nextItem = createNextItemCard(parts.next, keyFor);
   const notices = createStoreNotices(parts.notices);
   const liveTotals = createLiveTotals();
@@ -102,6 +105,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     totalDue.update(totals.find(({ racer }) => racer.isPlayer), race, dt);
     drift.update(race.drift);
     pushStart.update(race.pushPrompt);
+    countdownBurst.update(race.pushPrompt);
     parts.till.hidden = Boolean(race.pushPrompt || race.timeTrial || race.spree);
     nextItem.update(race, dt);
     notices.update(race, dt);

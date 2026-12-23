@@ -129,10 +129,13 @@ export function createCrashesAndThrows({ tone, noise }) {
     tone(out, { type: 'square', freq: 640, to: 520, length: 0.1, gain: 0.05, delay: 0.02 });
   }
 
-  // A shove at the handlebar on the countdown: a creak, and a bright click when it was on the beat
+  // A shove at the handlebar on the countdown: a creak, and a slap with two bright notes when it was on the beat
   function pushCart(out, isOnBeat) {
     noise(out, { freq: 420, to: 260, q: 2, length: 0.1, gain: 0.26 });
-    if (isOnBeat) tone(out, { type: 'sine', freq: 1175, length: 0.12, gain: 0.14 });
+    if (!isOnBeat) return;
+    noise(out, { freq: 1900, q: 1.1, length: 0.07, gain: 0.34, attack: 0.002 });
+    tone(out, { type: 'sine', freq: 1568, length: 0.1, gain: 0.16 });
+    tone(out, { type: 'sine', freq: 2093, length: 0.2, gain: 0.15, delay: 0.055 });
   }
 
   // Wheels leave the ramp: a rising whoop over rushing air. The landing is a thump with a rattle after it.

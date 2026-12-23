@@ -1,6 +1,7 @@
 // The whole sound of a race on one audio context: rolling carts, crashes around the player, the till,
 // the tannoy and the piped music. Works on a live context and on an offline one (tests/measure-sound.mjs).
 
+import { createCountdownDrum } from './countdown-drum.js';
 import { createCrashesAndThrows } from './crashes-and-throws.js';
 import { createMixingDesk } from './mixing-desk.js';
 import { createRollingCart } from './rolling-cart.js';
@@ -19,6 +20,7 @@ export function createRaceSound(ctx) {
   const instruments = createInstruments(ctx);
   const crashes = createCrashesAndThrows(instruments);
   const till = createTillAndTannoy(ctx, instruments, desk);
+  const drum = createCountdownDrum(instruments, desk);
   const music = createStoreMusic(ctx, instruments, desk);
   const playerCart = createRollingCart(ctx, instruments.noiseBuffer, desk.effects);
   const nearestRival = createRollingCart(ctx, instruments.noiseBuffer, desk.effects);
@@ -96,6 +98,7 @@ export function createRaceSound(ctx) {
     if (state?.phase === 'racing' || state?.phase === 'grid') {
       hearEvents(events, state.player);
       followCarts(state);
+      if (state.phase === 'grid') drum.followTempo(state.gridTimer);
     } else {
       playerCart.hush();
       nearestRival.hush();
@@ -107,7 +110,7 @@ export function createRaceSound(ctx) {
     open: desk.open,
     close: desk.close,
     playBeep: (price) => till.beep(price),
-    playCountdown: (step, isGo) => (isGo ? till.doorsOpen() : till.countdown(step)),
+    playCountdown: (step, isGo) => (isGo ? drum.go() : drum.beat(step)),
     playLapChime: (isFinalLap) => till.lap(isFinalLap),
     playFinishFanfare: () => till.finish(),
     playThrow: (goodId) => crashes.throwGood(desk.effects, goodId),
