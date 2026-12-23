@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CIRCUIT_LIST, createCircuit } from '../game/src/circuits/index.js';
+import { CIRCUIT_LIST, SHORTCUT_COUNT, createCircuit } from '../game/src/circuits/index.js';
 import { DEPARTMENTS } from '../game/src/circuits/departments.js';
 import { expressLanesOf } from '../game/src/express-lane.js';
 import { layBoostPads } from '../game/src/boost-pads.js';
@@ -185,4 +185,8 @@ test('eight carts finish every layout: goods conserved, sane lap times, nobody s
     assert.ok(isWithin(race.playerLapSec, LIMITS.raceLapSec), `${label}: ${race.playerLapSec} s a lap`);
     assert.ok(race.unsticks <= LIMITS.stuckCarts, `${label}: carts got stuck ${race.unsticks} times`);
   }
+});
+
+test('the number of short cuts printed on the flyer is the number there are', () => {
+  assert.equal(SHORTCUT_COUNT, CIRCUIT_LIST.reduce((sum, { id }) => sum + expressLanesOf(createCircuit(id)).length, 0));
 });

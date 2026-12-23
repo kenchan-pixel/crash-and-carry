@@ -55,7 +55,7 @@ function stockClosingBell(circuit, bounds, lamps) {
       updateShutters(player, raceElapsedSec, dt);
       const progressLaps = player.totalProgress / totalLength;
       updateCarpet(progressLaps);
-      lightBanks.update(progressLaps);
+      lightBanks.update(player.finished ? 0 : progressLaps); // the lights come back on for whoever is home
     },
   };
 }

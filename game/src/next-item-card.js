@@ -8,11 +8,11 @@ import { GOODS_CATALOG } from './tuning.js';
 
 export const THROW_EFFECTS = Object.freeze({
   tv: { name: 'TV', effect: 'BLOCKS 1 HIT' },
-  watermelon: { name: 'MELON', effect: 'ROLLS & SPINS' },
+  watermelon: { name: 'MELON', effect: 'ROLLS & SPINS', goesBack: true },
   soda: { name: 'SODA', effect: 'BOOST' },
   oil: { name: 'OIL', effect: 'SLICK' },
   tp: { name: 'ROLL', effect: 'SLOWS' },
-  turkey: { name: 'TURKEY', effect: 'PIERCES 2' },
+  turkey: { name: 'TURKEY', effect: 'PIERCES 2', goesBack: true },
   flour: { name: 'FLOUR', effect: 'SLOW CLOUD' },
   vacuum: { name: 'VACUUM', effect: 'PULLS GOODS' },
 });
@@ -86,7 +86,7 @@ export function createNextItemCard(corner, keyFor) {
   }
 
   function update({ basketItems, aimBack = false }, dt) {
-    showKeys(aimBack);
+    showKeys(aimBack && Boolean(THROW_EFFECTS[basketItems.at(-1)?.goodId]?.goesBack));
     const goods = basketItems.slice(-3).reverse();
     explain(goods[0], dt);
     const stack = goods.map(({ uid }) => uid).join();

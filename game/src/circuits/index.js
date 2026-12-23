@@ -27,6 +27,12 @@ export const CIRCUIT_LIST = Object.freeze(
   ])
 );
 
+// EXPRESS lanes in the whole store, counted from the plans: one on each flagship track.
+export const SHORTCUT_COUNT = FLAGSHIPS.reduce(
+  (count, [, , , , , plans]) => count + 1 + plans.reduce((sum, { express }) => sum + express.length, 0),
+  0
+);
+
 const FACTORIES = new Map(
   FLAGSHIPS.flatMap(([{ id }, , , , create, plans]) => [[id, create], ...plans.map((plan) => [plan.id, () => createTrack(id, plan)])])
 );

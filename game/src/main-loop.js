@@ -1,11 +1,16 @@
 // Main browser entry point for CRASH & CARRY: Buy One, Get Wrecked.
 // Wires store rendering, UI, audio, input, and the fixed 60 Hz frame loop.
 
-// The game in the order a shopper meets it: the tracks first, then the race and its moves (race-session.js).
+// The game in the order a shopper meets it: the tracks, the line and the short cuts through them, what is thrown,
+// then the race and its moves (race-session.js).
 import './circuits/fresh-hall-tracks.js';
 import './circuits/frozen-vault-tracks.js';
 import './circuits/loading-bay-tracks.js';
 import './circuits/closing-bell-tracks.js';
+import './racing-line.js';
+import './express-lane.js';
+import './thrown-hazards.js';
+import './rival-throws.js';
 import { createRaceSession } from './race-session.js';
 import { bindRaceInputs } from './input-wiring.js';
 import { runReplayMode } from './replay-boot.js';
