@@ -7,6 +7,7 @@ import { createSaveSlot } from './save-slot.js';
 import { sanitizeUpgrades } from './stamp-card.js';
 
 export const PROGRESS_KEY = 'crash_and_carry_progress_v1';
+const FIRST_DAY_STATES = ['', 'skipped', 'done'];
 
 const wholeNumber = (value) => Math.max(0, Math.round(Number(value) || 0));
 
@@ -16,6 +17,7 @@ export function cleanProgress(raw) {
     bestTotalDue: wholeNumber(saved.bestTotalDue),
     racesCompleted: wholeNumber(saved.racesCompleted),
     wins: wholeNumber(saved.wins),
+    firstDay: FIRST_DAY_STATES.includes(saved.firstDay) ? saved.firstDay : '',
     totalStamps: wholeNumber(saved.totalStamps),
     spentStamps: wholeNumber(saved.spentStamps),
     upgrades: sanitizeUpgrades(saved.upgrades),
@@ -24,6 +26,9 @@ export function cleanProgress(raw) {
     prizesPutAway: cleanPutAway(saved.prizesPutAway),
   };
 }
+
+// Somebody who has neither trained nor finished a race: the title offers them the FIRST DAY.
+export const isNewcomer = ({ firstDay, racesCompleted }) => firstDay === '' && racesCompleted === 0;
 
 export function createShopperProgress(openStorage) {
   const slot = createSaveSlot(PROGRESS_KEY, cleanProgress, openStorage);

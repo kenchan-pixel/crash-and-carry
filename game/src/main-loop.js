@@ -10,7 +10,9 @@ import { createStoreHall } from './store-hall.js';
 import { createEffectsManager } from './race-effects.js';
 import { createRaceStage } from './race-stage.js';
 import { createRaceAnnouncer } from './race-announcer.js';
-import { fileRaceResult, stampAlbumCard } from './race-results.js';
+import { fileFirstDay, fileRaceResult, stampAlbumCard } from './race-results.js';
+import { FIRST_DAY, createFirstDay } from './first-day.js';
+import { RACES_WITH_TIPS, createFirstTips, nothingLearned } from './first-tips.js';
 import { prizesInUse } from './album-prizes.js';
 import { createResumeCount } from './resume-count.js';
 import { createShopperControls } from './shopper-controls.js';
@@ -50,7 +52,8 @@ const chaseCamera = createChaseCamera(camera);
 
 let circuit = null;
 let scenery = null;
-let currentRaceMode = 'quick'; // 'quick' | 'cup' | 'last-basket' | 'time-trial'
+let currentRaceMode = 'quick'; // 'quick' | 'cup' | 'last-basket' | 'time-trial' | 'first-day'
+let houseRules = null;
 let activeCircuitId = 'fresh-hall';
 let activeReverse = false;
 let activeManagerBoss = false;
@@ -72,7 +75,9 @@ let currentSeed = 1977;
 let raceSessionCount = 0;
 let accumulator = 0;
 let lastFrameMs = performance.now();
-const firstTipsDone = { pickup: false, drift: false, throwItem: false };
+const learned = nothingLearned();
+const firstTips = createFirstTips(learned);
+let showsTips = false;
 
 const replayReq = parseReplayQuery(window.location.search);
 const controls = createShopperControls(() => ui.getSettings());
@@ -109,7 +114,7 @@ const announce = createRaceAnnouncer({
   audio,
   hud,
   lapClock,
-  learned: firstTipsDone,
+  learned,
   stampAlbum: (goodId, variant) => stampAlbumCard(ui, goodId, variant),
   honk,
 });
@@ -142,14 +147,18 @@ function applyRendererSettings(settings) {
   document.body.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
 }
 
+function fileResult() {
+  if (currentRaceMode === 'first-day') return fileFirstDay(sim, ui);
+  if (currentRaceMode === 'time-trial') return fileTimeTrial(sim, bestTimes, activeCircuitId, activeReverse);
+  return fileRaceResult(sim, ui, currentRaceMode === 'cup');
+}
+
 function handleRaceEvents(events) {
   announce(events, sim);
   if (!events.some((ev) => ev.type === 'race-complete')) return;
   audio.stopMusic();
   audio.playFinishFanfare();
-  const result = currentRaceMode === 'time-trial'
-    ? fileTimeTrial(sim, bestTimes, activeCircuitId, activeReverse)
-    : fileRaceResult(sim, ui, currentRaceMode === 'cup');
+  const result = fileResult();
   if (!result.timedOut && !result.outAfterLap) lapClock.crossLine(sim.state.player.finishTime);
   hud.hide();
   receipt.show({ ...result, bestLap: lapClock.best() });
@@ -162,15 +171,13 @@ function showRace(dt, events) {
   ghostCart.follow(sim.state.timeTrial?.ghost?.poseAt(sim.state.raceElapsedSec), sim.state.player, dt);
 }
 
-function buildHudPayload() {
-  const snap = sim.getHudSnapshot();
-  let firstTip = '';
-  if (raceSessionCount === 1 && !snap.timeTrial && !isTouchDevice && sim.state.phase === 'racing') {
-    if (!firstTipsDone.pickup) firstTip = 'DRIVE INTO GOODS TO STACK YOUR CART';
-    else if (!firstTipsDone.drift) firstTip = `HOLD ${ui.keyFor('drift')} IN A BEND TO DRIFT FOR BOOST`;
-    else if (!firstTipsDone.throwItem && snap.nextItem) firstTip = `PRESS ${ui.keyFor('throw')} OR CLICK TO THROW TOP ITEM`;
-  }
+function readFirstTip(dt) {
+  if (!showsTips || sim.state.phase !== 'racing') return '';
+  return firstTips.read(sim.state, dt, isTouchDevice ? null : ui.keyFor);
+}
 
+function buildHudPayload(dt) {
+  const snap = sim.getHudSnapshot();
   return {
     ...snap,
     countdownText: resumeCount.text() || snap.countdownText,
@@ -182,13 +189,13 @@ function buildHudPayload() {
     drift: sim.state.player.drift,
     racers: sim.state.racers,
     circuit,
-    firstTip,
+    firstTip: readFirstTip(dt),
   };
 }
 
 // A player who has been sent home keeps the last cards on screen until the receipt covers them.
-function refreshHud() {
-  if (sim.state.racers.includes(sim.state.player)) hud.update(buildHudPayload());
+function refreshHud(dt = 0) {
+  if (sim.state.racers.includes(sim.state.player)) hud.update(buildHudPayload(dt));
 }
 
 function getCameraMode(reducedMotion) {
@@ -200,6 +207,7 @@ function getCameraMode(reducedMotion) {
 }
 
 function houseRulesFor(mode) {
+  if (mode === 'first-day') return createFirstDay();
   if (mode === 'last-basket') return createLastBasket();
   if (mode !== 'time-trial') return null;
   const best = bestTimes.get(activeCircuitId, activeReverse);
@@ -208,10 +216,10 @@ function houseRulesFor(mode) {
 
 function startQuickRace(opts = {}) {
   currentRaceMode = opts?.mode ?? 'quick';
-  activeManagerBoss = false;
-  const targetId = opts?.circuitId || activeCircuitId || 'fresh-hall';
-  const targetRev = Boolean(opts?.reverse);
-  openDepartment(targetId, targetRev);
+  const isTraining = currentRaceMode === 'first-day';
+  activeManagerBoss = isTraining; // MR STACKLEBY teaches in person
+  const targetId = isTraining ? FIRST_DAY.circuitId : opts?.circuitId || activeCircuitId;
+  openDepartment(targetId, Boolean(opts?.reverse));
   startFreshRace();
 }
 
@@ -237,6 +245,7 @@ function leaveReplay() {
 function continueFromReceipt() {
   if (replayReq) return leaveReplay();
   if (currentRaceMode === 'cup') startCupRace(false);
+  else if (currentRaceMode === 'first-day') startQuickRace();
   else startFreshRace();
 }
 
@@ -247,18 +256,24 @@ function isRaceRunning() {
 function startFreshRace(seedOverride = null) {
   raceSessionCount += 1;
   const isTimeTrial = currentRaceMode === 'time-trial';
-  currentSeed = isTimeTrial ? TIME_TRIAL.seed : seedOverride ?? 1977 + raceSessionCount * 17;
+  const isTraining = currentRaceMode === 'first-day';
+  currentSeed = seedOverride ?? 1977 + raceSessionCount * 17;
+  if (isTimeTrial) currentSeed = TIME_TRIAL.seed;
+  if (isTraining) currentSeed = FIRST_DAY.seed;
   paused = false;
   resumeCount.stop();
   accumulator = 0;
   controls.letGo();
   const prog = ui.loadProgress();
+  showsTips = !isTimeTrial && !isTraining && prog.racesCompleted < RACES_WITH_TIPS;
+  firstTips.startOver();
+  houseRules = houseRulesFor(currentRaceMode);
   sim = createRaceSimulation(circuit, {
     seed: currentSeed,
     startInTitle: false,
-    upgrades: isTimeTrial ? {} : prog.upgrades,
+    upgrades: isTimeTrial || isTraining ? {} : prog.upgrades,
     managerBoss: activeManagerBoss,
-    houseRules: houseRulesFor(currentRaceMode),
+    houseRules,
   });
   stage.setTheField(sim, prizesInUse(prog));
   ghostCart.prepare(Boolean(sim.state.timeTrial?.ghost));
@@ -268,7 +283,7 @@ function startFreshRace(seedOverride = null) {
   receipt.hide();
   hud.clearToast();
   hud.show();
-  hud.update(buildHudPayload());
+  refreshHud();
   chaseCamera.snapTo('grid', sim.state.player, circuit);
 }
 
@@ -282,8 +297,15 @@ function honk() {
   audio.playHorn(prizesInUse(ui.loadProgress()).airHorn);
 }
 
+// Whoever skips the training is not offered it as the main button again.
+function leaveTraining() {
+  if (ui.loadProgress().firstDay === '') ui.saveProgress({ firstDay: 'skipped' });
+  currentRaceMode = 'quick';
+}
+
 function returnToTitle() {
   if (replayReq) return leaveReplay();
+  if (currentRaceMode === 'first-day') leaveTraining();
   paused = false;
   resumeCount.stop();
   audio.stopMusic();
@@ -331,6 +353,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     controls.keyDown(e.code);
   }
+  if (e.code === 'Escape' && currentRaceMode === 'first-day' && isRacingOrCounting) return returnToTitle();
   if (!control || e.repeat) return;
   if (isRaceRunning()) controls.tap(control);
   if (control === 'horn' && isRaceRunning()) honk();
@@ -428,14 +451,16 @@ if (replayReq) {
     if (!paused && sim && ['grid', 'racing', 'settling'].includes(sim.state.phase)) {
       accumulator += rawDt;
       while (accumulator >= SIM.fixedDt) {
-        const evs = sim.step(controls.read(), SIM.fixedDt);
+        const input = controls.read();
+        const evs = sim.step(input, SIM.fixedDt);
+        houseRules?.watch?.(input, evs, sim.state, SIM.fixedDt);
         if (evs.length > 0) {
           handleRaceEvents(evs);
           frameEvents.push(...evs);
         }
         accumulator -= SIM.fixedDt;
       }
-      refreshHud();
+      refreshHud(rawDt);
     } else if (resumeCount.isRunning()) {
       resumeCount.update(rawDt);
       refreshHud();

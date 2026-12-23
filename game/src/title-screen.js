@@ -7,6 +7,7 @@ import { goodsPicture } from './goods-pictures.js';
 import { THROW_EFFECTS } from './next-item-card.js';
 import { priceBurst } from './price-burst.js';
 import { dollars, findParts, print, stopwatch } from './price-lettering.js';
+import { isNewcomer } from './shopper-progress.js';
 import { GOODS_CATALOG } from './tuning.js';
 
 function offerCard(goodId) {
@@ -28,8 +29,9 @@ const FRONT_PAGE = `
       <h1 class="flyer-logo"><span>CRASH</span><span><small>&amp;</small>CARRY</span></h1>
       <div class="flyer-burst">${priceBurst({ points: 18, depth: 0.16 })}<b>BUY ONE,<br>GET<br>WRECKED!</b></div>
       <div class="flyer-start">
-        <button type="button" class="print-btn print-btn--primary start-btn" data-part="start"><b>START</b><span data-part="startNote"></span></button>
-        <button type="button" class="print-btn print-btn--teal cup-btn" data-part="cup"><b>5-RACE CUP</b><span data-part="cupNote"></span></button>
+        <button type="button" class="print-btn print-btn--primary start-btn" data-part="firstDay"><b>FIRST DAY</b><span>60 SECONDS WITH THE MANAGER</span></button>
+        <button type="button" class="print-btn print-btn--primary start-btn" data-part="start"><b data-part="startWord"></b><span data-part="startNote"></span></button>
+        <button type="button" class="print-btn print-btn--teal cup-btn" data-part="cup"><b>5&#8288;-&#8288;RACE CUP</b><span data-part="cupNote"></span></button>
         <button type="button" class="print-btn new-cup-btn" data-part="newCup">NEW<br>CUP</button>
       </div>
       <div class="flyer-departments">
@@ -38,6 +40,7 @@ const FRONT_PAGE = `
       </div>
       <div class="flyer-links">
         <button type="button" class="print-btn print-btn--mustard" data-card="howToPlay">HOW TO PLAY</button>
+        <button type="button" class="print-btn" data-part="trainAgain">FIRST DAY</button>
         <button type="button" class="print-btn" data-card="album">GOODS ALBUM <span data-part="album"></span></button>
         <button type="button" class="print-btn" data-card="settings">SETTINGS</button>
         <button type="button" class="print-btn" data-card="credits">CREDITS</button>
@@ -78,7 +81,20 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
     print(parts.record, progress.isKeptAfterVisit() ? record : 'NOT SAVED: THIS VISIT ONLY');
   }
 
+  // On a first visit the training is the big button and the race stands beside it.
+  function showMainButton() {
+    const isNew = isNewcomer(progress.load());
+    root.firstElementChild.classList.toggle('is-newcomer', isNew);
+    print(parts.startWord, isNew ? 'QUICK RACE' : 'START');
+    parts.firstDay.hidden = !isNew;
+    parts.trainAgain.hidden = isNew;
+    return isNew ? parts.firstDay : parts.start;
+  }
+
   const start = () => onStart({ circuitId, reverse });
+  const train = () => onStart({ mode: 'first-day' });
+  parts.firstDay.addEventListener('click', train);
+  parts.trainAgain.addEventListener('click', train);
   parts.start.addEventListener('click', start);
   parts.lastBasket.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'last-basket' }));
   parts.timeTrial.addEventListener('click', () => onStart({ circuitId, reverse, mode: 'time-trial' }));
@@ -93,12 +109,12 @@ export function createTitleScreen(root, { progress, bestTimes, onStart, onCup, o
   }
 
   return {
-    start,
+    pressMain: () => showMainButton().click(),
     show() {
       showChoice();
       showRecords();
       root.hidden = false;
-      parts.start.focus();
+      showMainButton().focus();
     },
     hide: () => { root.hidden = true; },
   };

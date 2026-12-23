@@ -1,0 +1,67 @@
+/* FIRST DAY: the coach card in the left column, off the road, and what it points at. */
+
+.coach-card { position: relative; width: 37rem; }
+.coach-head { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1rem; background: var(--teal); color: var(--paper); border-bottom: 0.3rem solid var(--ink); font-size: 1.9rem; line-height: 1; letter-spacing: 0.03em; }
+.coach-pips { display: flex; gap: 0.35rem; }
+.coach-pips i { width: 1.5rem; height: 1.5rem; border: 0.25rem solid var(--ink); background: var(--paper); }
+.coach-pips .is-done { background: var(--gold); }
+.coach-pips .is-missed { background: var(--paper-light); }
+.coach-pips .is-now { background: var(--tomato); }
+.coach-body { position: relative; display: flex; gap: 1rem; min-height: 16.4rem; padding: 1rem 1rem 0 0; }
+.coach-face { flex: none; align-self: flex-end; width: 11.4rem; margin-left: 0.4rem; }
+.stackleby { display: block; width: 100%; overflow: visible; }
+.stackleby-mouth { transform-box: fill-box; transform-origin: 50% 0; animation: manager-talks 0.34s steps(2, end) infinite; }
+@keyframes manager-talks { 50% { transform: scaleY(0.35); } }
+.coach-words { flex: 1; min-width: 0; padding-bottom: 1rem; }
+.coach-title { display: flex; align-items: baseline; justify-content: space-between; min-height: 2.6rem; color: var(--tomato); font-family: var(--font-display); font-weight: 400; font-size: 2.3rem; line-height: 1.05; white-space: nowrap; }
+.coach-title i { font-style: normal; color: var(--ink); }
+.coach-say { margin: 1.3rem 0 0; text-wrap: balance; font-size: 2.1rem; line-height: 1.08; }
+.is-stuck .coach-say { padding: 0.4rem 0.6rem 0.5rem; background: var(--mustard); }
+.coach-keys { display: flex; gap: 1rem; margin-top: 0.8rem; }
+.coach-keys:empty { display: none; }
+.coach-keys kbd { min-width: 5.6rem; padding: 0.9rem 1.2rem 1rem; background: var(--paper); border: 0.35rem solid var(--ink); border-radius: 0.6rem; box-shadow: 0 0.8rem 0 var(--ink); font-family: var(--font-display); font-weight: 400; font-size: 2.8rem; line-height: 1; text-align: center; white-space: nowrap; animation: key-taps 0.9s infinite; }
+.coach-keys kbd + kbd { animation-delay: 0.45s; }
+.coach-keys kbd.is-held { animation: key-holds 2.2s infinite; }
+@keyframes key-taps { 0%, 55%, 100% { transform: none; background: var(--paper); box-shadow: 0 0.8rem 0 var(--ink); } 20%, 38% { transform: translateY(0.6rem); background: var(--gold); box-shadow: 0 0.2rem 0 var(--ink); } }
+@keyframes key-holds { 0%, 78%, 100% { transform: none; background: var(--paper); box-shadow: 0 0.8rem 0 var(--ink); } 12%, 66% { transform: translateY(0.6rem); background: var(--gold); box-shadow: 0 0.2rem 0 var(--ink); } }
+.coach-stamp { position: absolute; right: 1.4rem; top: 4rem; padding: 0.5rem 1.4rem 0.7rem; background: var(--paper); color: var(--tomato); border: 0.6rem solid var(--tomato); box-shadow: 0 0 0 0.3rem var(--paper); font-family: var(--font-display); font-size: 4.2rem; line-height: 1; white-space: nowrap; transform: rotate(-9deg); }
+.coach-stamp[data-mark='missed'] { color: var(--teal); border-color: var(--teal); font-size: 2.8rem; }
+.coach-skip { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; padding: 0.5rem 1rem; border-top: 0.2rem dashed var(--ink); font-size: 1.6rem; line-height: 1; }
+
+/* The diploma is printed by the same till as every other receipt. */
+.diploma-title { padding: 0.5rem 0 0.7rem; color: var(--teal); font-family: var(--font-display); font-size: 5.2rem; line-height: 1; text-align: center; }
+.diploma-order b { font-weight: 600; color: var(--teal); }
+.diploma-order .is-missed { color: var(--orange-muted, #c85218); }
+.diploma-seal { display: flex; align-items: center; gap: 1.6rem; padding: 1.2rem 0.6rem 0; }
+.diploma-seal .stackleby { flex: none; width: 11rem; }
+.diploma-seal .stackleby-mouth { animation: none; }
+.diploma-seal p { margin: 0; font-size: 1.7rem; line-height: 1.25; }
+.diploma-seal b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 2.6rem; line-height: 1.2; color: var(--tomato); }
+.diploma-seal i { display: block; margin-top: 0.6rem; padding-top: 0.4rem; border-top: 0.2rem solid var(--ink); font-style: italic; }
+
+/* On a first visit the title's big button is the training, with the race and the Cup beside it. */
+.is-newcomer .start-btn b { font-size: 3.8rem; }
+.is-newcomer .start-btn[data-part='start'] { flex: 1; background: var(--teal); color: var(--paper); }
+.is-newcomer .start-btn[data-part='start'] b { font-size: 2.7rem; white-space: nowrap; }
+.is-newcomer .cup-btn { flex: 0 0 auto; background: var(--paper); color: var(--ink); }
+.is-newcomer .cup-btn b { font-size: 1.7rem; line-height: 1.15; width: min-content; }
+.is-newcomer .cup-btn span { display: none; }
+
+/* Only what the lesson needs is on screen; the card in question hops. */
+.is-first-day .gap-tag, .is-first-day .shopping-list { display: none; }
+.is-first-day .aisle-map { border-top: 0.3rem solid var(--ink); }
+.is-first-day[data-order='heavy'] .load-card,
+.is-first-day[data-order='drift'] .drift-meter,
+.is-first-day[data-order='boost'] .fizz-bottle,
+.is-first-day[data-order='swap'] .next-good,
+.is-first-day[data-order='throw'] .next-good,
+.is-first-day[data-order='checkout'] .total-due-sum { animation: look-here 0.6s ease-in-out infinite; }
+.is-first-day[data-order='heavy'] .load-card,
+.is-first-day[data-order='swap'] .next-good,
+.is-first-day[data-order='throw'] .next-good { outline: 0.5rem solid var(--gold); }
+@keyframes look-here { 50% { translate: 0 -0.7rem; } }
+
+@media (pointer: coarse) and (max-height: 520px) {
+  .coach-card { zoom: 1.12; }
+  .is-first-day .speed-row { display: none; }
+}

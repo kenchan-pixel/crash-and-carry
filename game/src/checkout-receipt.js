@@ -1,5 +1,6 @@
 // Checkout receipt: a long till roll that prints line by line down the right side after the race.
 
+import { diplomaPrintout } from './diploma-receipt.js';
 import { createLoyaltyStamps } from './loyalty-stamps.js';
 import { priceBurst } from './price-burst.js';
 import { findParts, ordinalSuffix, print } from './price-lettering.js';
@@ -20,6 +21,11 @@ function elementFrom(html) {
 
 // Each entry: what to print, how long the till waits before it, and the price it beeps for.
 function planPrintout(data, onRedeem) {
+  if (data.diploma) {
+    const lines = diplomaPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
+    if (data.stampsEarned > 0) lines.push({ element: createLoyaltyStamps(data, onRedeem), wait: 0.3 });
+    return lines;
+  }
   if (data.trial) return timeTrialPrintout(data).map(({ html, ...rest }) => ({ element: elementFrom(html), ...rest }));
   const isCup = Boolean(data.cupSummary); // the Cup table needs room: shorter lists above it
   const goods = goodsLines(data.items, isCup ? 3 : 5);
@@ -91,9 +97,16 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     }
   }
 
-  function nextButtonLabel(cup) {
+  function nextButtonLabel({ cupSummary: cup, diploma }) {
+    if (diploma) return 'YOUR FIRST REAL RACE';
     if (!cup) return 'RACE AGAIN';
     return cup.finished ? 'NEW CUP' : 'NEXT CUP RACE';
+  }
+
+  // What the star on the edge of the roll says
+  function sticker({ trial, diploma, rank }) {
+    if (trial) return ['NEW', 'BEST'];
+    return diploma ? ['A', '+'] : [rank, ordinalSuffix(rank)];
   }
 
   function show(data) {
@@ -107,9 +120,11 @@ export function createCheckoutReceipt(container, { onContinue, onMainMenu, onBee
     parts.rank.classList.toggle('is-first', data.rank === 1);
     parts.receipt.classList.toggle('is-gold', Boolean(data.goldPaper));
     parts.rank.classList.toggle('is-record', Boolean(data.trial));
-    print(parts.place, data.trial ? 'NEW' : data.rank);
-    print(parts.suffix, data.trial ? 'BEST' : ordinalSuffix(data.rank));
-    print(parts.next, nextButtonLabel(data.cupSummary));
+    const [place, suffix] = sticker(data);
+    print(parts.place, place);
+    print(parts.suffix, suffix);
+    print(parts.next, nextButtonLabel(data));
+    parts.menu.hidden = Boolean(data.diploma);
     container.hidden = false;
     if (!visible) window.addEventListener('keydown', onKeyDown);
     visible = true;

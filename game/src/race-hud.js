@@ -1,6 +1,7 @@
 // Race HUD: lays the paper cards out in the corners and feeds each one the live race readings.
 
 import { createAisleMinimap } from './aisle-minimap.js';
+import { createCoachCard } from './coach-card.js';
 import { createDriftMeter } from './drift-meter.js';
 import { createLastBasketStrip } from './last-basket-strip.js';
 import { createLiveTotals } from './live-totals.js';
@@ -22,6 +23,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
       <div class="running-order paper-card" data-part="standings"></div>
       <div class="running-order paper-card" data-part="baskets" hidden></div>
       <div class="running-order paper-card" data-part="trialTimes" hidden></div>
+      <div class="coach-card paper-card" data-part="coach" hidden></div>
     </div>
     <div class="map-corner">
       <div class="shopping-list paper-card" data-part="list"><small data-part="listHead"></small><span data-part="listGoal"></span></div>
@@ -40,6 +42,7 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
   const standings = createStandingsStrip(parts.standings);
   const lastBasket = createLastBasketStrip(parts.baskets);
   const timeTrial = createTimeTrialCards({ clockCorner: parts.trialClock, timesCard: parts.trialTimes });
+  const coach = createCoachCard(parts.coach, { touch, keyFor });
   const minimap = createAisleMinimap(parts.map);
   const loadBar = createLoadBar(parts.load, keyFor);
   const totalDue = createTotalDueSum(parts.till);
@@ -65,12 +68,15 @@ export function createRaceHud(container, { touch, keyFor, onSwap }) {
     minimap.update(race.circuit, race.racers, race.timeTrial?.ghostPose); // first: it asks for its size
     position.update(race);
     container.classList.toggle('is-time-trial', Boolean(race.timeTrial));
-    parts.standings.hidden = Boolean(race.lastBasket || race.timeTrial);
+    container.classList.toggle('is-first-day', Boolean(race.firstDay));
+    parts.coach.hidden = !race.firstDay;
+    parts.standings.hidden = Boolean(race.lastBasket || race.timeTrial || race.firstDay);
     parts.baskets.hidden = !race.lastBasket;
     parts.trialTimes.hidden = !race.timeTrial;
     parts.trialClock.hidden = !race.timeTrial || Boolean(race.pushPrompt);
     if (race.lastBasket) lastBasket.update(race, dt);
     else if (race.timeTrial) timeTrial.update(race.timeTrial);
+    else if (race.firstDay) coach.update(race.firstDay);
     else standings.update(totals, dt);
     loadBar.update(race);
     totalDue.update(totals.find(({ racer }) => racer.isPlayer), race, dt);
