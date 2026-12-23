@@ -14,7 +14,7 @@ import { createTrack, describeTrack } from './track-factory.js';
 
 // The first track of each department carries the department's own name and is drawn by its own file.
 const FLAGSHIPS = [
-  [FRESH_HALL, 615, 'THE MAIN AISLE', 'Learn the aisles, then dodge the melon pyramid from lap two.', createFreshHallCircuit, FRESH_HALL_TRACKS],
+  [FRESH_HALL, 690, 'THE MAIN AISLE', 'Learn the aisles, then dodge the melon pyramid from lap two.', createFreshHallCircuit, FRESH_HALL_TRACKS],
   [FROZEN_VAULT, FROZEN_VAULT.targetLength, 'THE CHILLER LOOP', 'Ice through the fast bends, and mist from lap two.', createFrozenVaultCircuit, FROZEN_VAULT_TRACKS],
   [LOADING_BAY, LOADING_BAY.targetLength, 'THE FREIGHT DOCK', 'Ride the belts, and time the forklifts.', createLoadingBayCircuit, LOADING_BAY_TRACKS],
   [CLOSING_BELL, CLOSING_BELL.targetLength, 'THE FINALE', 'Shutters come down lap by lap: a tall load will not fit under.', createClosingBellCircuit, CLOSING_BELL_TRACKS],

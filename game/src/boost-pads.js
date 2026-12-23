@@ -9,6 +9,12 @@ import { BOOST_PAD, CART } from './tuning.js';
 const LOOK_EVERY = 4;
 const SHELF_ROOM = 1.1; // between the strip and where a cart starts to scrape
 const STRAIGHT_ENOUGH = [0.35, 0.7]; // radians of bend over the next 45 m; stricter first
+const AISLE_TURN = 0.6; // radians the aisle itself may turn under a strip and just past it: more throws a cart at a shelf
+
+function aisleTurn(spline, s) {
+  const turn = spline.sampleAtS(s + 18).heading - spline.sampleAtS(s - 4).heading;
+  return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+}
 
 const isNear = (spline, s, place, metres) => Math.abs(spline.signedDeltaS(place, s)) < metres;
 const isWithin = (spline, s, { startS, endS }, margin) =>
@@ -42,6 +48,7 @@ function rateSpots(circuit) {
   const line = racingLineOf(spline);
   const spots = [];
   for (let s = 0; s < spline.totalLength; s += LOOK_EVERY) {
+    if (aisleTurn(spline, s) > AISLE_TURN) continue;
     const reach = spline.sampleAtS(s).halfWidth - CART.radius * 0.85 - SHELF_ROOM - BOOST_PAD.width / 2;
     for (const lateral of [-reach, reach]) {
       const offLine = Math.abs(lateral - line.sideAt(s));

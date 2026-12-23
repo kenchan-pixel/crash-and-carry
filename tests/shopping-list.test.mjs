@@ -11,7 +11,7 @@ import { SIM } from '../game/src/tuning.js';
 const MOST_RACE_TICKS = 12000;
 
 // The replay shopper's driving, plus a thumb on the throw key: drinks soda, and drops oil and paper
-// in front of whoever is close behind. It only presses keys, like a player.
+// in front of whoever is close behind. It also holds a drift for the third tier. It only presses keys, like a player.
 function createKeenShopper(style) {
   const drive = createScriptedInputProvider(style);
   return (sim) => {
@@ -23,7 +23,9 @@ function createKeenShopper(style) {
       return !rival.isPlayer && gap > 3 && gap < 12;
     });
     const useItem = input.useItem || top === 'soda' || ((top === 'oil' || top === 'tp') && isFollowed);
-    return { ...input, useItem };
+    const { active, tier, direction } = player.drift;
+    const holdsOn = active && tier < 3 && !input.drift; // steering out keeps the cart off the inner shelf
+    return { ...input, ...(holdsOn ? { drift: true, steer: -direction } : {}), useItem };
   };
 }
 

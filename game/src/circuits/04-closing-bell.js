@@ -1,4 +1,4 @@
-// Closing Bell (Aisle 4 11:58 Finale) ~855m circuit with 7 named corners, 2 lowering security
+// Closing Bell (Aisle 4 11:58 Finale) ~870m circuit with 7 named corners, 2 lowering security
 // shutters, EXPRESS shortcut bypassing Shutter Two, Lap 2+ warm dim pulse, 11:58 clock, ~120-load goods.
 
 import { CLOSING_BELL, HEX, PALETTE } from '../tuning.js';
@@ -10,7 +10,7 @@ const RAW_CONTROL_POINTS = [
   { x: 0, z: 0, w: 8.2 },         // Checkout finish arch (s=0)
   { x: 0, z: 58, w: 8.4 },        // Home straight launch
   { x: -26, z: 118, w: 8.4 },     // Corner 1: LAST CALL entry
-  { x: -86, z: 136, w: 8.2 },     // LAST CALL sweeping right
+  { x: -94, z: 144, w: 8.2 },     // LAST CALL sweeping right
   { x: -144, z: 106, w: 7.8 },    // Corner 2: TILL ESS left kick
   { x: -124, z: 52, w: 7.6 },     // TILL ESS right flick
   { x: -168, z: 0, w: 7.8 },      // Corner 3: SHUTTER ONE approach
@@ -18,7 +18,7 @@ const RAW_CONTROL_POINTS = [
   { x: -134, z: -126, w: 7.8 },   // Corner 4: CLOCK TURN (~0.50*L giant 11:58 clock + Golden TV!)
   { x: -70, z: -150, w: 8.0 },    // Corner 5: LIGHTS OUT fast backstretch
   { x: -8, z: -160, w: 8.2 },     // Shutter Two bend entry (0.68*L EXPRESS splits inside right)
-  { x: 54, z: -134, w: 8.4 },     // Corner 6: SHUTTER TWO outer arc (~0.75*L)
+  { x: 64, z: -132, w: 8.4 },     // Corner 6: SHUTTER TWO outer arc (~0.75*L)
   { x: 64, z: -70, w: 8.2 },      // SHUTTER TWO exit (0.82*L EXPRESS rejoins)
   { x: 28, z: -56, w: 7.8 },      // Corner 7: HOME STRAIGHT kink
   { x: 0, z: -40, w: 8.0 },       // Straighten onto Checkout grid

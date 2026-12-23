@@ -131,8 +131,10 @@ export function useTopGoodAsItem(racer, itemWorld, { backwards = false } = {}) {
       ownerId: racer.id,
       x: racer.x - fwdX * 2.5,
       z: racer.z - fwdZ * 2.5,
+      s: racer.trackS - 2.5,
+      lateral: racer.lateralOffset,
       radius: isFlour ? 3.2 : 1.9,
-      ttl: isFlour ? SPIN_AND_DROP.flourCloudDurationSec : 24.0,
+      ttl: isFlour ? SPIN_AND_DROP.flourCloudDurationSec : SPIN_AND_DROP.oilLastsSec,
       graceTimer: 0.4,
       hitIds: new Set(),
     });

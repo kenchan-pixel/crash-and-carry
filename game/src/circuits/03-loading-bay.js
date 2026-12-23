@@ -17,11 +17,11 @@ const RAW_CONTROL_POINTS = [
   { x: -184, z: -64, w: 8.0 },    // Conveyor Boost Belt straight
   { x: -166, z: -130, w: 7.6 },   // Corner 4: HIGH RACK inner apex (Golden Turkey!)
   { x: -106, z: -148, w: 7.8 },   // Corner 5: PALLET DIP sweep
-  { x: -64, z: -110, w: 7.8 },    // Pallet dip crest
-  { x: -16, z: -140, w: 8.0 },    // Forklift Crossing 2 straight
+  { x: -64, z: -118, w: 7.8 },    // Pallet dip crest
+  { x: -14, z: -138, w: 8.0 },    // Forklift Crossing 2 straight
   { x: 38, z: -104, w: 8.2 },     // Corner 6: TRUCK BEND (Red Delivery Truck outside)
   { x: 26, z: -50, w: 7.8 },      // Corner 7: TAPE HAIRPIN entry
-  { x: 0, z: -38, w: 8.0 },       // Rejoin Checkout straight cleanly
+  { x: 6, z: -32, w: 8.0 },       // Rejoin Checkout straight cleanly
 ];
 
 export const NAMED_CORNERS = Object.freeze([

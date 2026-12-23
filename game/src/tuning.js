@@ -141,7 +141,7 @@ export const BOOST_PAD = Object.freeze({
 });
 
 export const RAM = Object.freeze({
-  leastClosing: 1.5,
+  leastClosing: 3,
   wobbleSec: 0.35,
   shoveSpeed: 7,
   shoveFadePerSec: 7,
@@ -160,6 +160,7 @@ export const SPIN_AND_DROP = Object.freeze({
   dropScatterSpeedMax: 8.5,
   dropPickupDelaySec: 0.55,
   pickupRadius: 1.55,
+  oilLastsSec: 14,
   oilSlowDurationSec: 0.9,
   oilSlowFactor: 0.58,
   tpSlowDurationSec: 1.0,
@@ -476,7 +477,7 @@ export const FROZEN_VAULT = Object.freeze({
   name: 'FROZEN VAULT',
   subtitle: 'AISLE 2 CHILLER LOOP',
   targetLapSec: 43,
-  targetLength: 782,
+  targetLength: 800,
   expressHalfWidth: 2.6,
   wallHeight: 2.8,
   shelfSpacing: 3.0,
@@ -490,7 +491,7 @@ export const LOADING_BAY = Object.freeze({
   name: 'LOADING BAY',
   subtitle: 'AISLE 3 FREIGHT DOCK',
   targetLapSec: 46,
-  targetLength: 830,
+  targetLength: 860,
   expressHalfWidth: 2.6,
   wallHeight: 3.0,
   shelfSpacing: 3.2,
@@ -506,7 +507,7 @@ export const CLOSING_BELL = Object.freeze({
   name: 'CLOSING BELL',
   subtitle: 'AISLE 4 11:58 FINALE',
   targetLapSec: 47,
-  targetLength: 855,
+  targetLength: 870,
   expressHalfWidth: 2.6,
   wallHeight: 2.9,
   shelfSpacing: 3.1,

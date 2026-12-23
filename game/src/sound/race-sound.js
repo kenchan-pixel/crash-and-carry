@@ -43,6 +43,16 @@ export function createRaceSound(ctx) {
     'tp-snag': (out) => crashes.slither(out),
     'flour-cloud': (out) => crashes.poof(out),
     'pyramid-collapse': (out) => crashes.avalanche(out),
+    'fizz-boost': (out) => crashes.popBottle(out),
+    'boost-pad': (out) => crashes.rollOverArrows(out),
+    ram(out, event) {
+      crashes.ram(out);
+      if (event.goodId) crashes.goodsClatter(out, 1);
+      if (event.isPlayer) desk.duckMusic(0.3, 0.4);
+    },
+    'push-tap': (out, event) => event.isPlayer && crashes.pushCart(out, event.accurate),
+    slipstream: (out, event) => event.isPlayer && crashes.drawInAir(out),
+    restock: (out) => crashes.setDownGood(out),
     'item-used': (out, event) => !event.isPlayer && crashes.throwGood(out, event.goodId),
   };
 
@@ -76,7 +86,7 @@ export function createRaceSound(ctx) {
   function follow({ volumes, musicLap, state, events }) {
     desk.setFaders(volumes);
     music.follow(musicLap);
-    if (state?.phase === 'racing') {
+    if (state?.phase === 'racing' || state?.phase === 'grid') {
       hearEvents(events, state.player);
       followCarts(state);
     } else {

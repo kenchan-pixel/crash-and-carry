@@ -1,17 +1,19 @@
 // Aisle map, top right: track outline and EXPRESS shortcut printed once, eight dots every frame.
 
+import { expressLanesOf } from './express-lane.js';
 import { inkOf } from './sliding-rows.js';
 import { PALETTE } from './tuning.js';
 
 const MARGIN = 0.09;
 
-// Turns world x/z into map pixels with the start straight pointing up; wide circuits lie on their side.
-function fitTrack(samples, width, height) {
+// Turns world x/z into map pixels with the start straight pointing up. Wide circuits lie on their side, except the
+// ones drawn as a picture: a fish is only a fish the right way up.
+function fitTrack({ spline: { samples }, isPicture }, width, height) {
   const across = samples.map((p) => -p.x);
   const down = samples.map((p) => -p.z);
   const spanX = Math.max(...across) - Math.min(...across);
   const spanY = Math.max(...down) - Math.min(...down);
-  const sideways = spanX > spanY;
+  const sideways = spanX > spanY && !isPicture;
   const [spanW, spanH] = sideways ? [spanY, spanX] : [spanX, spanY];
   const inset = Math.min(width, height) * MARGIN;
   const scale = Math.min((width - inset * 2) / spanW, (height - inset * 2) / spanH);
@@ -36,9 +38,9 @@ function strokeThrough(ctx, points, color, thickness, closed) {
 function printAisles(ctx, circuit, place, unit) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const { expressLane, spline } = circuit;
-  if (expressLane) {
-    const shortcut = [expressLane.entryPos, expressLane.midPos, expressLane.exitPos].map(place);
+  const { spline } = circuit;
+  for (const { entryPos, midPos, exitPos } of expressLanesOf(circuit)) {
+    const shortcut = [entryPos, midPos, exitPos].map(place);
     strokeThrough(ctx, shortcut, PALETTE.ink, unit * 1.6, false);
     strokeThrough(ctx, shortcut, PALETTE.avocado, unit, false);
   }
@@ -78,7 +80,7 @@ export function createAisleMinimap(canvas) {
     canvas.width = sheet.width = width;
     canvas.height = sheet.height = height;
     unit = width / 26;
-    place = fitTrack(circuit.spline.samples, width, height);
+    place = fitTrack(circuit, width, height);
     printAisles(sheet.getContext('2d'), circuit, place, unit);
   }
 

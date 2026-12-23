@@ -67,14 +67,17 @@ export function createChaseCamera(camera) {
       const fwdZ = Math.cos(h);
       const rightX = -fwdZ;
       const rightZ = fwdX;
+      // Runs along when the field starts running
+      const gone = playerRacer?.speed > 0 ? Math.max(0, (playerRacer.x - refX) * fwdX + (playerRacer.z - refZ) * fwdZ) : 0;
 
       targetPos.set(
-        refX - fwdX * CAMERA.gridBack + rightX * CAMERA.gridRight,
+        refX + fwdX * (gone - CAMERA.gridBack) + rightX * CAMERA.gridRight,
         CAMERA.gridHeight,
-        refZ - fwdZ * CAMERA.gridBack + rightZ * CAMERA.gridRight
+        refZ + fwdZ * (gone - CAMERA.gridBack) + rightZ * CAMERA.gridRight
       );
-      const lookX = frontSlot ? (refX + frontSlot.x) * 0.5 + fwdX * 6 : refX + fwdX * 14;
-      const lookZ = frontSlot ? (refZ + frontSlot.z) * 0.5 + fwdZ * 6 : refZ + fwdZ * 14;
+      const ahead = gone + (frontSlot ? 6 : 14);
+      const lookX = (frontSlot ? (refX + frontSlot.x) * 0.5 : refX) + fwdX * ahead;
+      const lookZ = (frontSlot ? (refZ + frontSlot.z) * 0.5 : refZ) + fwdZ * ahead;
       targetLook.set(lookX, 1.5, lookZ);
       targetFov = CAMERA.baseFov;
       return;

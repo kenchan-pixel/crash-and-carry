@@ -159,6 +159,9 @@
 .drift-meter[data-tier='2'] i { background: var(--orange); }
 .drift-meter[data-tier='3'] i { background: var(--tomato); }
 
+/* Every card along the bottom edge hangs from this line; a caption band below the picture lifts them all. */
+#hud-root, #touch-root { bottom: var(--below-hud, 0px); }
+
 /* The push-start strip takes the sum's place: there is nothing to add up yet. */
 .push-start { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 2.6rem; padding: 1rem 2.2rem 0.8rem 1.6rem; border-bottom: 0; }
 .push-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.7rem; width: 17rem; height: 9.4rem; }

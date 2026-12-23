@@ -149,8 +149,8 @@ test('deterministic 2-run simulation matches identically and conserves every goo
 test('three laps of Fresh Hall are run in one to two minutes, by winners of every kind', () => {
   const circuit = createFreshHallCircuit();
   assert.ok(
-    circuit.totalLength >= 595 && circuit.totalLength <= 635,
-    `Fresh Hall length ${circuit.totalLength} out of expected ~615m range`
+    circuit.totalLength >= 670 && circuit.totalLength <= 710,
+    `Fresh Hall length ${circuit.totalLength} out of expected ~690m range`
   );
 
   const winners = new Set();

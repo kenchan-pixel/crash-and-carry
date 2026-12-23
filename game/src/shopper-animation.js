@@ -2,6 +2,7 @@
 // panicking in a spin and cheering at the till. Everything is derived from the racer's current state.
 
 import * as THREE from 'three';
+import { PUSH_START } from './push-start.js';
 
 export const SHOPPER_JOINTS = Object.freeze([
   'torso', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'calmFace', 'shockedFace', 'cheeringFace',
@@ -10,7 +11,7 @@ export const SHOPPER_JOINTS = Object.freeze([
 const PUSH_SPOT = [0.52, 0, -2.28];
 const VAULT_SPOT = [0.52, 0.35, -1.9];
 const SEAT_SPOT = [0, 1.0, 0.46];
-const VAULT_SEC = 0.35;
+
 const STANDING_HIPS = 0.7;
 
 function createJoints(shoulderX, hipX) {
@@ -39,12 +40,12 @@ export function createAnimatedShopperRig({ id }) {
     for (const face of ['calmFace', 'shockedFace', 'cheeringFace']) joints[face].scale.setScalar(face === name ? 1 : 0.0001);
   }
 
-  function poseBehindCart(stride, stumble) {
+  function poseBehindCart(stride) {
     const lift = Math.abs(stride);
     group.position.set(...PUSH_SPOT);
     group.rotation.set(0, 0.06, 0);
     hips.position.y = STANDING_HIPS + lift * 0.07;
-    torso.rotation.set(0.5 + lift * 0.05, stride * 0.08, stumble);
+    torso.rotation.set(0.5 + lift * 0.05, stride * 0.08, 0);
     head.rotation.set(-0.42, 0, stride * 0.06);
     leftArm.rotation.set(-2.0 + stride * 0.1, 0, -0.05);
     rightArm.rotation.set(-2.0 - stride * 0.1, 0, 0.05);
@@ -89,9 +90,9 @@ export function createAnimatedShopperRig({ id }) {
     const push = racer.push;
     const mode = push?.mode ?? 'seated';
     const spinning = (racer.spinTimer ?? 0) > 0;
-    if (mode === 'stand-hold') poseBehindCart(Math.sin(clock * 4) * 0.06, 0);
-    else if (mode === 'pushing') poseBehindCart(Math.sin(push.stridePhase ?? 0), push.stumbleTimer > 0 ? Math.sin(clock * 34) * 0.18 : 0);
-    else if (mode === 'vaulting') poseVault(1 - THREE.MathUtils.clamp((push.vaultTimer ?? 0) / VAULT_SEC, 0, 1));
+    if (mode === 'stand-hold') poseBehindCart(push.rockTimer > 0 ? Math.sin((push.rockTimer / PUSH_START.rockSec) * Math.PI) * 0.7 : Math.sin(clock * 4) * 0.06);
+    else if (mode === 'pushing') poseBehindCart(Math.sin(push.stridePhase ?? 0));
+    else if (mode === 'vaulting') poseVault(1 - THREE.MathUtils.clamp((push.vaultTimer ?? 0) / PUSH_START.vaultSec, 0, 1));
     else poseSeated(lean, lean);
 
     if (spinning) {

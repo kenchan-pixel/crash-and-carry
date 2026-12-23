@@ -1,5 +1,5 @@
 // Boosting: two bold flame ribbons, tomato outside and mustard inside, whip out behind the rear tyres,
-// and long brown speed lines rush past the shopper's cart.
+// and long brown speed lines rush past the shopper's cart. In a slipstream the lines hug the cart, in teal.
 
 import * as THREE from 'three';
 import { HEX } from './tuning.js';
@@ -9,6 +9,8 @@ import { createSpeedStreaks } from './speed-streaks.js';
 const RIBBONS_PER_CART = 2;
 const MAX_RIBBONS = 16;
 const LINES = 22;
+const SLIP_LINES = 10;
+const MOST_LINES = 64;
 // Flame edge as [sideways, backwards] in metres
 const FLAME = [
   [-0.3, 0], [-0.42, 0.7], [-0.26, 1.1], [-0.36, 1.75], [-0.12, 1.95], [-0.08, 2.9],
@@ -41,7 +43,7 @@ function flameGeometry() {
 export function createBoostFlames() {
   const group = new THREE.Group();
   const flames = new THREE.InstancedMesh(flameGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), MAX_RIBBONS);
-  const streaks = createSpeedStreaks(LINES);
+  const streaks = createSpeedStreaks(MOST_LINES);
   flames.frustumCulled = false;
   group.add(flames, streaks.mesh);
   const cart = new THREE.Matrix4();
@@ -70,10 +72,21 @@ export function createBoostFlames() {
     }
   }
 
+  // Air bent round the cart by the one in front: close arcs over the flanks and the roof.
+  function drawSlipstream(racer, clock) {
+    for (let i = 0; i < SLIP_LINES; i++) {
+      const run = (scatter(i + 0.1) + clock * (2.1 + scatter(i + 0.6))) % 1;
+      const round = ((i + 0.5) / SLIP_LINES) * Math.PI;
+      const bulge = 1 + 0.35 * Math.sin(run * Math.PI);
+      streaks.draw(racer, Math.cos(round) * 1.35 * bulge, 0.3 + Math.sin(round) * 1.9 * bulge, 3.4 - run * 5.4, 1.5 * racer.slipstream, 0.045, i % 3 ? HEX.teal : HEX.paper);
+    }
+  }
+
   function update(racers, clock, calm) {
     let count = 0;
     streaks.clear();
     for (const racer of racers) {
+      if (racer.slipstream > 0.3 && !calm && !racer.finished) drawSlipstream(racer, clock);
       const left = racer.drift.boostTimer;
       if (left <= 0 || calm || racer.finished || count >= MAX_RIBBONS) continue;
       cart.makeRotationY(racer.heading - racer.drift.visualSlipRad).setPosition(racer.x, 0, racer.z);
