@@ -6,7 +6,7 @@
 //   ?replay=directory        the title screen with the STORE DIRECTORY open
 
 import { EXPRESS_LANE, SIM } from './tuning.js';
-import { createDriverHands, driveToward } from './cart-driver.js';
+import { createDriverHands, dodgeSlicks, driveToward, findStripAhead, isBoostTime } from './cart-driver.js';
 import { getBasketLoad, getGoodPrice, peekTopItem } from './cart-load.js';
 import { getExpressWaypoint } from './express-lane.js';
 import { readPushPrompt } from './push-start.js';
@@ -22,13 +22,14 @@ export const SHOT_REPLAYS = Object.freeze({
 
 const LONGEST_REPLAY_TICKS = 36000; // ten minutes
 
-// How the replayed shopper plays: how much to carry, and whether to dive into EXPRESS or bowl melons.
+// How the replayed shopper plays: how much to carry, whether to dive into EXPRESS or bowl melons, and whether to
+// drift, pop the bottle and aim for the boost strips.
 const DRIVER_STYLES = Object.freeze({
-  cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false, drifts: 1 }),
-  express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false, drifts: 1 }),
-  finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 1 }),
-  // Drives a clean line and never touches the drift key.
-  novice: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0 }),
+  cover: Object.freeze({ targetLoad: 17, bowlsMelons: false, takesExpress: false, sodaWhenBehind: false, drifts: 1, boosts: true }),
+  express: Object.freeze({ targetLoad: 8, bowlsMelons: true, takesExpress: true, sodaWhenBehind: false, drifts: 1, boosts: true }),
+  finish: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 1, boosts: true }),
+  // Drives a clean line and never touches the drift or boost key.
+  novice: Object.freeze({ targetLoad: 13, bowlsMelons: true, takesExpress: false, sodaWhenBehind: true, drifts: 0, boosts: false }),
 });
 
 function rivalInMelonLane(player, racers) {
@@ -75,10 +76,11 @@ export function createScriptedInputProvider(mode) {
     const { spline } = circuit;
     const load = getBasketLoad(player.basket);
     const waypoint = style.takesExpress && load <= EXPRESS_LANE.maxLoad && getExpressWaypoint(player, circuit);
-    const good = load < style.targetLoad && findGoodAhead(player, state, 26);
+    const good = (style.boosts && findStripAhead(player, circuit)) || (load < style.targetLoad && findGoodAhead(player, state, 26));
     const lookAhead = 7 + player.speed * 0.42;
     const s = player.trackS + (good ? Math.max(5, Math.min(lookAhead, good.ahead)) : lookAhead);
-    const target = waypoint ? { x: waypoint.x, z: waypoint.z, isExpress: true } : spline.pointAt(s, good ? good.side : racingLineOf(spline).sideAt(s));
+    const side = dodgeSlicks(player, good ? good.side : racingLineOf(spline).sideAt(s), state);
+    const target = waypoint ? { x: waypoint.x, z: waypoint.z, isExpress: true } : spline.pointAt(s, side);
     const keys = driveToward(target, player, circuit, hands, { drifts: style.drifts });
 
     const top = peekTopItem(player.basket);
@@ -88,7 +90,8 @@ export function createScriptedInputProvider(mode) {
       ((style.bowlsMelons && top?.goodId === 'watermelon' && rivalInMelonLane(player, state.racers)) ||
         (style.sodaWhenBehind && top?.goodId === 'soda' && player.liveRank > 1 && player.lap === 3 && player.drift.boostTimer <= 0));
 
-    return { ...keys, useItem: Boolean(useItem), ...countdownTaps(state) };
+    const boostTap = style.boosts && player.fizz >= 1 && isBoostTime(player, circuit);
+    return { ...keys, useItem: Boolean(useItem), boostTap, ...countdownTaps(state) };
   };
 }
 
